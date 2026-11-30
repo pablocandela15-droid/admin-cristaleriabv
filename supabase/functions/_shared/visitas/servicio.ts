@@ -24,6 +24,7 @@ import { codigoPropuesta, descifrar } from "./claves.ts";
 import { configWhatsApp, enlaceWaMe, enviarPlantilla, puedeTenerWhatsApp } from "./whatsapp.ts";
 
 // deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Db = any;
 export type Env = (n: string) => string | undefined;
 
@@ -436,12 +437,14 @@ export async function optimizarFecha(ctx: Contexto, cfg: ConfigVisitas, fecha: s
 
   for (const franja of franjas) {
     const base: ResultadoFranja = { franja: { inicio: franja.inicio, fin: franja.fin }, resultado: "sin_cambios" };
-    if (!op.simular && yaHechas.has(franja.inicio)) {
+    const ini = aMinutos(franja.inicio);
+    const fin = aMinutos(franja.fin);
+    // La automática, una vez por franja. A mano se puede repetir, salvo con propuestas aún sin responder en la franja.
+    const abiertaEnFranja = visitas.some((v) => conPropuesta.has(v.id) && aMinutos(v.hora_inicio) >= ini && aMinutos(v.hora_inicio) < fin);
+    if (!op.simular && yaHechas.has(franja.inicio) && (!op.manual || abiertaEnFranja)) {
       resultados.push({ ...base, resultado: "ya_optimizada" });
       continue;
     }
-    const ini = aMinutos(franja.inicio);
-    const fin = aMinutos(franja.fin);
     const dentro = visitas.filter((v) => {
       const s = aMinutos(v.hora_inicio);
       return v.estado === "reservada" && !conPropuesta.has(v.id) && s >= ini && s + v.duracion_min <= fin;

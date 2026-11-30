@@ -157,6 +157,8 @@ describe("optimizador y respuesta del cliente", () => {
     expect(db.tabla("notificaciones_dashboard")[0]).toMatchObject({ tipo: "visita_propuesta" });
     // No se vuelve a optimizar la misma franja.
     expect((await optimizarFecha(ctx, cfg, MARTES))[0].resultado).toBe("ya_optimizada");
+    // A mano tampoco, mientras haya propuestas sin responder en la franja.
+    expect((await optimizarFecha(ctx, cfg, MARTES, { manual: true }))[0].resultado).toBe("ya_optimizada");
   });
 
   it("el cliente ve la propuesta; la visita solo se mueve cuando el día cuadra", async () => {

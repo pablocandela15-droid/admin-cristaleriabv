@@ -55,6 +55,8 @@ Tareas de la web (las instalan sus migraciones si hay pg_cron): `sync-trafico-we
 
 Tareas de RRSS (las instala su migración si hay pg_cron): `rrss-programador` (cada 5 minutos, solo si hay algo vencido: publica lo programado en Instagram y Facebook), `rrss-metricas` (5:10 UTC: copia las métricas; sin conexión no llama a Meta) y `rrss-mantenimiento` (3:50 UTC: purga, limpia el cubo `rrss` y avisa si la conexión con Meta va a caducar). A mano: `select public.rrss_disparar('programar');` (o `'metricas'`, `'mantenimiento'`). Ver [RRSS.md](RRSS.md#tareas-programadas).
 
+Tareas de Visitas técnicas (las instala su migración si hay pg_cron): `visitas-programador` (cada hora, al minuto 7: pasa a Google Calendar lo pendiente, cierra las propuestas respondidas o caducadas y, desde las 9:00 de Madrid, calcula la ruta de los días que tocan) y `visitas-mantenimiento` (3:45 UTC: purga). A mano: `select public.visitas_disparar();`. Ver [VISITAS.md](VISITAS.md).
+
 ## 5. Edge Functions
 
 Despliega todas las de `supabase/functions/` (la configuración de `verify_jwt` está en `supabase/config.toml`):
@@ -66,7 +68,7 @@ for f in admin-create-user admin-delete-user admin-set-super-admin admin-set-use
          newsletter-sync-resend ocr-trabajo panel-auth procesar-factura procesar-logs-web registrar-actividad-web \
          registrar-metrica resend-webhook resumen-logs-web rrss-conexion rrss-ia rrss-metricas rrss-oauth \
          rrss-programador rrss-publicar servicios-uso sincronizar-costes-openai sync-trafico-web \
-         web-solicitud-presupuesto; do
+         visitas-google-oauth visitas-panel visitas-programador visitas-web web-solicitud-presupuesto; do
   npx supabase functions deploy "$f" --project-ref <ref>
 done
 ```
@@ -107,6 +109,9 @@ Secretos (*Edge Functions › Secrets*). Obligatorio para el login: ninguno extr
 | `IG_ACCESS_TOKEN`, `IG_USER_ID`, `FB_PAGE_ID` | RRSS, opcionales: token de usuario del sistema de Meta (no caduca). Si están, mandan sobre la conexión del panel | Se usa la conexión del panel |
 | `STRIPE_SECRET_KEY`, `SERVICIOS_HOSTINGER_TOKEN` | Consumo de esos proveedores en Servicios (si se usan) | La tarjeta pide el secreto |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `CONTROL_EXCEL_FILE_ID`, `CONTROL_EXCEL_CLIENTE` | Excel de control del Gestor Gasto ([CONTROL-EXCEL.md](CONTROL-EXCEL.md)) | La pestaña lo dice |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (los mismos) | Visitas técnicas: conectar Google Calendar desde Ajustes. Ver [VISITAS.md](VISITAS.md#puesta-en-marcha) | Las visitas se guardan en el panel y pasan al calendario al conectarlo |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | Visitas técnicas, opcionales: enviar solos los cambios de hora con la API de WhatsApp Business (plantilla aprobada) | Se envían a mano con un clic desde «Cambios de hora» |
+| `ORS_API_KEY`, `VISITAS_CLAVE_TOKENS` | Visitas técnicas, opcionales: tiempos de coche de OpenRouteService y clave para cifrar el permiso de Google | OpenStreetMap público (OSRM) y clave derivada de `GOOGLE_CLIENT_SECRET` |
 
 ## 6. Vercel
 
