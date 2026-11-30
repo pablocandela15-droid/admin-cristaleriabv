@@ -6,7 +6,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
 import { useAlturaDisponible } from "@/hooks/useAlturaDisponible";
-import { useUserRole, type SectionKey } from "@/hooks/useUserRole";
+import { esSeccionSoloSuperAdmin, useUserRole, type SectionKey } from "@/hooks/useUserRole";
 import { useSuperAdmin } from "@/hooks/useSuperAdmin";
 import { FICHAS_AYUDA, esArchivoVideo, type FichaAyuda } from "@/lib/ayuda/centroAyuda";
 import type { EstadoLanzarTour, SeccionAyuda } from "@/lib/ayuda/tours";
@@ -145,8 +145,10 @@ export default function Ayuda() {
   const { permissions } = useUserRole();
   const { isSuperAdmin } = useSuperAdmin();
 
+  // Tráfico web y RRSS son del Super Admin (30/11/2026): el equipo no ve sus fichas.
+  const fichas = FICHAS_AYUDA.filter((f) => isSuperAdmin || !esSeccionSoloSuperAdmin(f.seccion));
   const pedida = searchParams.get("seccion");
-  const activa = FICHAS_AYUDA.some((f) => f.seccion === pedida) ? (pedida as SeccionAyuda) : FICHAS_AYUDA[0].seccion;
+  const activa = fichas.some((f) => f.seccion === pedida) ? (pedida as SeccionAyuda) : fichas[0].seccion;
   const cambiar = (valor: string) => setSearchParams({ seccion: valor }, { replace: true });
 
   const puedeEntrar = (seccion: SeccionAyuda) =>
@@ -169,12 +171,12 @@ export default function Ayuda() {
         </p>
         <Tabs value={activa} onValueChange={cambiar} className="flex min-h-0 flex-1 flex-col">
           <PestanasPagina
-            pestanas={FICHAS_AYUDA.map((f) => {
+            pestanas={fichas.map((f) => {
               const Icono = ICONOS[f.seccion];
               return { valor: f.seccion, etiqueta: f.titulo, icono: <Icono /> };
             })}
           />
-          {FICHAS_AYUDA.map((f) => (
+          {fichas.map((f) => (
             <TabsContent
               key={f.seccion}
               value={f.seccion}
