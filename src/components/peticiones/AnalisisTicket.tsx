@@ -1,5 +1,5 @@
 import { AlertTriangle, Bot, Check, Copy, Loader2, RefreshCw } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -49,6 +49,11 @@ async function copiar(texto: string): Promise<boolean> {
 /** El análisis de la IA en tres bloques: «Qué quieren», «Tarea propuesta (cómo lo haría)» y «Prompt para la IA». */
 export function AnalisisTicket({ peticion, onReanalizar, reanalizando }: Props) {
   const [copiado, setCopiado] = useState(false);
+  const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Al desmontar se cancela el aviso de «copiado» pendiente.
+  useEffect(() => () => {
+    if (temporizador.current) clearTimeout(temporizador.current);
+  }, []);
   const estado = reanalizando ? "analizando" : peticion.analisis_estado;
   const a = estado === "hecho" ? normalizarAnalisis(peticion.analisis) : null;
 
@@ -134,7 +139,8 @@ export function AnalisisTicket({ peticion, onReanalizar, reanalizando }: Props) 
             if (await copiar(a.prompt_ia)) {
               setCopiado(true);
               toast.success("Prompt copiado");
-              setTimeout(() => setCopiado(false), 2000);
+              if (temporizador.current) clearTimeout(temporizador.current);
+              temporizador.current = setTimeout(() => setCopiado(false), 2000);
             } else {
               toast.error("No se ha podido copiar: selecciona el texto y cópialo a mano.");
             }
