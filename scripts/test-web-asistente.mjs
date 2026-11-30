@@ -1,4 +1,5 @@
-// Web › Asistente (supabase/migrations/20261130100000_web_asistente.sql) y su vuelta atrás, encima del núcleo y la web
+// Web › Asistente (supabase/migrations/20261130100000_web_asistente.sql y 20261130120000_web_asistente_mensaje.sql) y sus
+// vueltas atrás, encima del núcleo y la web
 // editable, contra un Postgres en memoria (PGlite). Nunca toca Supabase. Va dentro de `npm run test:nucleo:db`.
 //
 // Cubre: se aplica entera y dos veces; RLS y barrera de sesión; la web (anon) no lee nada; el panel lee con «Ver» en
@@ -18,6 +19,8 @@ const NUCLEO = await leer("supabase/migrations/20261118120000_nucleo_panel.sql")
 const WEB = await leer("supabase/migrations/20261123100000_web_y_presupuestos.sql");
 const MIGRACION = await leer("supabase/migrations/20261130100000_web_asistente.sql");
 const ROLLBACK = await leer("supabase/rollbacks/20261130100000_web_asistente_ROLLBACK.sql");
+const MENSAJE = await leer("supabase/migrations/20261130120000_web_asistente_mensaje.sql");
+const ROLLBACK_MENSAJE = await leer("supabase/rollbacks/20261130120000_web_asistente_mensaje_ROLLBACK.sql");
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;
@@ -85,6 +88,8 @@ await db.exec(adaptar(NUCLEO));
 await aplicar(WEB);
 await aplicar(MIGRACION);
 await aplicar(MIGRACION);
+await aplicar(MENSAJE);
+await aplicar(MENSAJE);
 
 const TABLAS = ["web_asistente", "web_asistente_peticiones"];
 igual((await q("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relname = any($1) and not relrowsecurity",
@@ -97,6 +102,8 @@ igual((await uno("select activo, modelo, max_mensajes_dia, max_mensajes_ip_hora,
   { activo: false, modelo: "gpt-5.4-mini", max_mensajes_dia: 200, max_mensajes_ip_hora: 20, g: "5.00" },
   "de partida: apagado, con el mini y límites prudentes");
 ok((await uno("select instrucciones i from public.web_asistente")).i.includes("Visita técnica"), "con instrucciones de partida");
+igual((await uno("select mensaje_limite m from public.web_asistente")).m, "Si tienes más dudas, pregúntanos por WhatsApp a la oficina: {whatsapp}",
+  "y el mensaje si no puede responder, con el WhatsApp de la oficina");
 igual((await uno("select funcion, activo from public.ia_funciones where funcion = 'web-chat'")), { funcion: "web-chat", activo: true },
   "el asistente registrado en las funciones de IA (Costes)");
 ok(await auditada("web_asistente"), "los ajustes se auditan");
@@ -143,11 +150,15 @@ await falla(q("update public.web_asistente set modelo = 'mal modelo!'"), /check/
 await falla(q("update public.web_asistente set max_mensajes_dia = 0"), /check/i, "los límites, en rango");
 await falla(q("update public.web_asistente set gasto_max_mes_usd = 0"), /check/i, "y el gasto, también");
 await falla(q("update public.web_asistente set instrucciones = repeat('x', 4001)"), /check/i, "las instrucciones, 4000 como mucho");
+await q("update public.web_asistente set mensaje_limite = '¿Más dudas? WhatsApp {whatsapp}'");
+await falla(q("update public.web_asistente set mensaje_limite = '  '"), /check/i, "el mensaje, no vacío");
+await falla(q("update public.web_asistente set mensaje_limite = repeat('x', 501)"), /check/i, "y 500 como mucho");
 await falla(q("select * from public.web_asistente_peticiones"), /permission denied/, "las peticiones no las lee nadie del panel");
 
 // ─── 4. Reserva de la Edge Function ─────────────────────────────────────────
 let r = await reservar();
-igual([r.ok, r.modelo, r.instrucciones], [true, "gpt-4o-mini", "Habla de usted."], "encendido: pasa con el modelo y las instrucciones");
+igual([r.ok, r.modelo, r.instrucciones, r.mensaje_limite], [true, "gpt-4o-mini", "Habla de usted.", "¿Más dudas? WhatsApp {whatsapp}"],
+  "encendido: pasa con el modelo, las instrucciones y el mensaje");
 ok(Number.isInteger(r.id), "y con id para marcar el error");
 await comoFuncion();
 await q("select public.web_asistente_marcar($1, 'error')", [r.id]);
@@ -156,10 +167,11 @@ await q("select public.web_asistente_marcar($1, 'ia')", [r.id]);
 igual((await uno("select resultado from public.web_asistente_peticiones where id = $1", [r.id])).resultado, "error", "y no se puede deshacer");
 r = await reservar();
 igual(r.ok, true, "segunda del mismo visitante: pasa");
-igual(await reservar(), { ok: false, motivo: "limite_ip" }, "tercera en la hora: límite por visitante (los errores cuentan)");
+igual(await reservar(), { ok: false, motivo: "limite_ip", mensaje_limite: "¿Más dudas? WhatsApp {whatsapp}" },
+  "tercera en la hora: límite por visitante (los errores cuentan), con el mensaje");
 r = await reservar(IP_B);
 igual(r.ok, true, "otro visitante pasa");
-igual(await reservar(IP_B), { ok: false, motivo: "limite_dia" }, "cuarta del día: límite diario");
+igual((await reservar(IP_B)).motivo, "limite_dia", "cuarta del día: límite diario");
 r = await reservar(IP_B, true);
 igual([r.ok, r.modelo], [true, "gpt-4o-mini"], "la prueba del panel no mira los límites");
 
@@ -168,7 +180,7 @@ await comoServidor();
 await q(`insert into public.ia_uso (funcion, modelo, prompt_tokens, completion_tokens, llamadas, coste_usd, estado)
          values ('web-chat', 'gpt-4o-mini', 1000, 100, 1, 0.6, 'ok'), ('web-chat', 'gpt-4o-mini', 1000, 100, 1, 0.5, 'ok'),
                 ('otra-funcion', 'gpt-4o-mini', 1000, 100, 1, 9, 'ok')`);
-igual(await reservar(IP_B), { ok: false, motivo: "limite_gasto" }, "con el gasto del mes por encima del máximo: límite de gasto (solo cuenta web-chat)");
+igual((await reservar(IP_B)).motivo, "limite_gasto", "con el gasto del mes por encima del máximo: límite de gasto (solo cuenta web-chat)");
 await ajustar("gasto_max_mes_usd = 2");
 igual((await reservar(IP_B)).ok, true, "subiendo el máximo vuelve a pasar");
 
@@ -187,6 +199,14 @@ await falla(q("select public.web_asistente_gasto_mes()"), /permission denied/, "
 
 // ─── 6. Vuelta atrás y nueva aplicación ─────────────────────────────────────
 await comoServidor();
+await db.exec(adaptar(ROLLBACK_MENSAJE));
+igual(await cuenta("select count(*)::int n from information_schema.columns where table_name = 'web_asistente' and column_name = 'mensaje_limite'"), 0,
+  "la vuelta atrás del mensaje quita la columna");
+igual((await reservar(IP_B, true)).mensaje_limite, undefined, "y la reserva vuelve a la de antes");
+await aplicar(MENSAJE);
+igual((await reservar(IP_B, true)).mensaje_limite, "Si tienes más dudas, pregúntanos por WhatsApp a la oficina: {whatsapp}", "se vuelve a aplicar");
+await comoServidor();
+await db.exec(adaptar(ROLLBACK_MENSAJE));
 await db.exec(adaptar(ROLLBACK));
 igual((await q("select tablename from pg_tables where schemaname = 'public' and tablename = any($1)", [TABLAS])).rows, [], "la vuelta atrás quita sus tablas");
 igual(await cuenta("select count(*)::int n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'web_asistente%'"), 0,
@@ -195,6 +215,7 @@ igual((await uno("select activo from public.ia_funciones where funcion = 'web-ch
 igual(await cuenta("select count(*)::int n from public.ia_uso where funcion = 'web-chat'"), 2, "el gasto registrado sigue");
 ok(await cuenta("select count(*)::int n from public.web_contenido") === 4, "la web sigue");
 await aplicar(MIGRACION);
+await aplicar(MENSAJE);
 igual((await q("select tablename from pg_tables where schemaname = 'public' and tablename = any($1)", [TABLAS])).rows.length, TABLAS.length, "se vuelve a aplicar");
 igual(await reservar(), { ok: false, motivo: "apagado" }, "y arranca apagado");
 igual((await uno("select activo from public.ia_funciones where funcion = 'web-chat'")).activo, true, "con la función de IA activa otra vez");

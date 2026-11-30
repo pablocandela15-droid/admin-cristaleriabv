@@ -2161,6 +2161,7 @@ export type Database = {
           activo: boolean
           modelo: string
           instrucciones: string
+          mensaje_limite: string
           max_mensajes_dia: number
           max_mensajes_ip_hora: number
           gasto_max_mes_usd: number
@@ -2172,6 +2173,7 @@ export type Database = {
           activo?: boolean
           modelo?: string
           instrucciones?: string
+          mensaje_limite?: string
           max_mensajes_dia?: number
           max_mensajes_ip_hora?: number
           gasto_max_mes_usd?: number
@@ -2183,6 +2185,7 @@ export type Database = {
           activo?: boolean
           modelo?: string
           instrucciones?: string
+          mensaje_limite?: string
           max_mensajes_dia?: number
           max_mensajes_ip_hora?: number
           gasto_max_mes_usd?: number

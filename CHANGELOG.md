@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.10.0] - 2026-11-30
+
+Objetivo: El asistente de la web ofrece el WhatsApp de la oficina cuando no puede responder o llega a un límite
+
+### Añadido
+- Web › Asistente: mensaje con el WhatsApp de la oficina si no puede responder ([#20](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/20))
+
 ## [1.9.0] - 2026-11-30
 
 Objetivo: Tráfico web y RRSS, solo para el super admin

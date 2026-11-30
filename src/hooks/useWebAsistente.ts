@@ -17,7 +17,7 @@ export const useAjustesAsistente = () =>
     queryFn: async (): Promise<AjustesAsistente | null> => {
       const { data, error } = await supabase
         .from("web_asistente")
-        .select("activo, modelo, instrucciones, max_mensajes_dia, max_mensajes_ip_hora, gasto_max_mes_usd")
+        .select("activo, modelo, instrucciones, mensaje_limite, max_mensajes_dia, max_mensajes_ip_hora, gasto_max_mes_usd")
         .eq("id", 1)
         .maybeSingle();
       if (error) throw error;
@@ -47,6 +47,7 @@ export function useGuardarAsistente() {
           activo: a.activo,
           modelo: a.modelo.trim(),
           instrucciones: a.instrucciones,
+          mensaje_limite: a.mensaje_limite,
           max_mensajes_dia: a.max_mensajes_dia,
           max_mensajes_ip_hora: a.max_mensajes_ip_hora,
           gasto_max_mes_usd: a.gasto_max_mes_usd,
@@ -89,9 +90,9 @@ async function mensajeDeFuncion(error: unknown): Promise<string> {
 export function useProbarAsistente() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { pregunta: string; modelo: string; instrucciones: string }): Promise<RespuestaPrueba> => {
+    mutationFn: async (p: { pregunta: string; modelo: string; instrucciones: string; mensaje_limite: string }): Promise<RespuestaPrueba> => {
       const { data, error } = await supabase.functions.invoke<RespuestaPrueba>("web-chat", {
-        body: { prueba: true, messages: [{ role: "user", content: p.pregunta }], modelo: p.modelo, instrucciones: p.instrucciones },
+        body: { prueba: true, messages: [{ role: "user", content: p.pregunta }], modelo: p.modelo, instrucciones: p.instrucciones, mensaje_limite: p.mensaje_limite },
       });
       if (error) throw new Error(await mensajeDeFuncion(error));
       if (!data?.reply) throw new Error("El asistente no ha devuelto respuesta.");
