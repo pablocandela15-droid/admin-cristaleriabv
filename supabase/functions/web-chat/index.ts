@@ -36,12 +36,13 @@ Deno.serve((req: Request) =>
     async reservar(ipHash, prueba): Promise<Reserva> {
       const { data, error } = await admin.rpc("web_asistente_reservar", { p_ip_hash: ipHash, p_prueba: prueba });
       if (error) throw new Error(error.message);
-      const r = data as { ok?: boolean; id?: number; modelo?: string; instrucciones?: string; motivo?: string } | null;
+      const r = data as { ok?: boolean; id?: number; modelo?: string; instrucciones?: string; motivo?: string; mensaje_limite?: string } | null;
+      const mensajeLimite = typeof r?.mensaje_limite === "string" ? r.mensaje_limite : null;
       if (r?.ok === true && typeof r.modelo === "string") {
-        return { ok: true, id: typeof r.id === "number" ? r.id : null, modelo: r.modelo, instrucciones: r.instrucciones ?? "" };
+        return { ok: true, id: typeof r.id === "number" ? r.id : null, modelo: r.modelo, instrucciones: r.instrucciones ?? "", mensajeLimite };
       }
       if (r?.ok === false && (r.motivo === "apagado" || r.motivo === "limite_ip" || r.motivo === "limite_dia" || r.motivo === "limite_gasto")) {
-        return { ok: false, motivo: r.motivo };
+        return { ok: false, motivo: r.motivo, mensajeLimite };
       }
       throw new Error("Respuesta inesperada de web_asistente_reservar");
     },

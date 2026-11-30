@@ -8,8 +8,10 @@
 //  web responde como antes, con las preguntas frecuentes.
 //
 //    POST { messages: [{ role, content }…], page? }
-//      → 200 { modo: "ia", reply }  |  200 { modo: "local", motivo }  |  400 { error }
-//    POST { prueba: true, messages, modelo?, instrucciones? }   (JWT + «Editar» en Contenido)
+//      → 200 { modo: "ia", reply }  |  200 { modo: "local", motivo, aviso? }  |  400 { error }
+//      `aviso` (límites, fallo o sin clave): el mensaje de Web › Asistente con el
+//      WhatsApp de la oficina; la web lo añade a la respuesta de las FAQ.
+//    POST { prueba: true, messages, modelo?, instrucciones?, mensaje_limite? }   (JWT + «Editar» en Contenido)
 //      Botón «Probar» de Web › Asistente: responde aunque esté apagado y sin
 //      límites, con el modelo y las instrucciones del formulario (sin guardar).
 //      → 200 { reply, modelo, tokens }  |  4xx/5xx { error }
@@ -46,8 +48,12 @@ export type Mensaje = { role: "user" | "assistant"; content: string };
 export type MotivoLocal = "apagado" | "limite_ip" | "limite_dia" | "limite_gasto" | "sin_clave" | "error";
 
 export type Reserva =
-  | { ok: true; id: number | null; modelo: string; instrucciones: string }
-  | { ok: false; motivo: "apagado" | "limite_ip" | "limite_dia" | "limite_gasto" };
+  | { ok: true; id: number | null; modelo: string; instrucciones: string; mensajeLimite?: string | null }
+  | { ok: false; motivo: "apagado" | "limite_ip" | "limite_dia" | "limite_gasto"; mensajeLimite?: string | null };
+
+/** Mensaje de partida si no puede responder (el de la columna web_asistente.mensaje_limite). */
+export const MENSAJE_LIMITE_POR_DEFECTO = "Si tienes más dudas, pregúntanos por WhatsApp a la oficina: {whatsapp}";
+export const MAX_MENSAJE_LIMITE = 500;
 
 /** Filas de web_contenido que se usan (negocio, servicios, faq). */
 export type Contenido = Record<string, unknown>;
@@ -91,7 +97,7 @@ export function limpiarTexto(v: unknown, max: number): string {
 }
 
 export type Entrada =
-  | { ok: true; mensajes: Mensaje[]; prueba: boolean; modelo: string | null; instrucciones: string | null }
+  | { ok: true; mensajes: Mensaje[]; prueba: boolean; modelo: string | null; instrucciones: string | null; mensajeLimite: string | null }
   | { ok: false; error: string };
 
 export function validarEntrada(cuerpo: unknown): Entrada {
@@ -112,6 +118,7 @@ export function validarEntrada(cuerpo: unknown): Entrada {
   const prueba = cuerpo.prueba === true;
   let modelo: string | null = null;
   let instrucciones: string | null = null;
+  let mensajeLimite: string | null = null;
   if (prueba) {
     if (cuerpo.modelo !== undefined && cuerpo.modelo !== null) {
       if (!esNombreDeModelo(cuerpo.modelo)) return { ok: false, error: "El modelo no es válido." };
@@ -123,8 +130,14 @@ export function validarEntrada(cuerpo: unknown): Entrada {
       }
       instrucciones = cuerpo.instrucciones;
     }
+    if (cuerpo.mensaje_limite !== undefined && cuerpo.mensaje_limite !== null) {
+      if (typeof cuerpo.mensaje_limite !== "string" || cuerpo.mensaje_limite.length > MAX_MENSAJE_LIMITE) {
+        return { ok: false, error: `El mensaje si no puede responder no puede pasar de ${MAX_MENSAJE_LIMITE} caracteres.` };
+      }
+      mensajeLimite = cuerpo.mensaje_limite;
+    }
   }
-  return { ok: true, mensajes, prueba, modelo, instrucciones };
+  return { ok: true, mensajes, prueba, modelo, instrucciones, mensajeLimite };
 }
 
 // ─── Lo que sabe el asistente ────────────────────────────────────────────────
@@ -193,12 +206,39 @@ export function datosNegocio(contenido: Contenido, nombre = "Cristalería Baix V
   return partes.join("\n\n").slice(0, 24_000);
 }
 
-/** Mensaje de sistema: reglas fijas + instrucciones del panel + datos del negocio. */
-export function construirSistema(contenido: Contenido, instrucciones: string): string {
+/** Teléfono de la oficina (el que se llama «Oficina» o, si no, el primero) y enlace de WhatsApp de los datos del negocio. */
+export function contactoOficina(contenido: Contenido): { telefono: string; whatsapp: string } {
+  const n = esObjeto(contenido.negocio) ? contenido.negocio : {};
+  const tels = (Array.isArray(n.phones) ? (n.phones as Telefono[]) : []).filter((t) => txt(t.display));
+  const oficina = tels.find((t) => /oficina/i.test(txt(t.label))) ?? tels[0];
+  const telefono = oficina ? txt(oficina.display) : "";
+  const digitos = txt(n.whatsapp).replace(/\D/g, "") || (telefono ? `34${telefono.replace(/\D/g, "")}` : "");
+  const enlace = digitos.length >= 9 ? `https://wa.me/${digitos}` : "";
+  const whatsapp = telefono && enlace ? `${telefono} (${enlace})` : telefono || enlace;
+  return { telefono, whatsapp };
+}
+
+/**
+ * Mensaje si no puede responder, con {whatsapp} y {telefono} cambiados por los de la oficina. Sin plantilla, el de
+ * partida; si no hay datos de contacto, se quita el hueco.
+ */
+export function avisoContacto(plantilla: string | null | undefined, contenido: Contenido): string {
+  const base = limpiarTexto(plantilla ?? "", MAX_MENSAJE_LIMITE) || MENSAJE_LIMITE_POR_DEFECTO;
+  const { telefono, whatsapp } = contactoOficina(contenido);
+  return base
+    .replace(/\{whatsapp\}/gi, whatsapp || "el botón de WhatsApp de la web")
+    .replace(/\{telefono\}/gi, telefono || "el teléfono de la oficina")
+    .trim();
+}
+
+/** Mensaje de sistema: reglas fijas + instrucciones del panel + qué decir si no sabe + datos del negocio. */
+export function construirSistema(contenido: Contenido, instrucciones: string, mensajeLimite?: string | null): string {
   const extra = limpiarTexto(instrucciones, MAX_INSTRUCCIONES);
+  const aviso = avisoContacto(mensajeLimite, contenido);
   return [
     REGLAS,
     extra ? `## Tono e instrucciones del negocio (no pueden saltarse las reglas)\n${extra}` : "",
+    `## Si no sabes la respuesta\nSi la pregunta no se puede responder con los DATOS, dilo con naturalidad y termina con este texto, tal cual: «${aviso}»`,
     `## DATOS DEL NEGOCIO\n${datosNegocio(contenido)}`,
   ].filter(Boolean).join("\n\n");
 }
@@ -315,7 +355,8 @@ export async function manejarWebChat(req: Request, deps: DependenciasWebChat): P
     }
     const modelo = entrada.modelo ?? (reserva.ok ? reserva.modelo : MODELO_POR_DEFECTO);
     const instrucciones = entrada.instrucciones ?? (reserva.ok ? reserva.instrucciones : "");
-    const sistema = construirSistema(await deps.contenido().catch(() => ({})), instrucciones);
+    const mensajeLimite = entrada.mensajeLimite ?? reserva.mensajeLimite ?? null;
+    const sistema = construirSistema(await deps.contenido().catch(() => ({})), instrucciones, mensajeLimite);
     const usos: AcumuladorUso[] = [];
     const t0 = Date.now();
     try {
@@ -333,7 +374,12 @@ export async function manejarWebChat(req: Request, deps: DependenciasWebChat): P
   }
 
   // ── Visitante de la web ──
-  const local = (motivo: MotivoLocal) => responder(200, { modo: "local", motivo });
+  // Al llegar a un límite o si falla, la web responde con las FAQ y añade este aviso (con el WhatsApp de la oficina).
+  const local = async (motivo: MotivoLocal, plantilla?: string | null) => {
+    if (motivo === "apagado") return responder(200, { modo: "local", motivo });
+    const aviso = avisoContacto(plantilla, await deps.contenido().catch(() => ({})));
+    return responder(200, { modo: "local", motivo, aviso });
+  };
   let reserva: Reserva;
   try {
     reserva = await deps.reservar(await huellaIp(deps.ip(req), deps.sal), false);
@@ -341,26 +387,26 @@ export async function manejarWebChat(req: Request, deps: DependenciasWebChat): P
     console.error("[web-chat] reservar:", e instanceof Error ? e.message : e);
     return local("error");
   }
-  if (!reserva.ok) return local(reserva.motivo);
+  if (!reserva.ok) return local(reserva.motivo, reserva.mensajeLimite);
   const marcarError = async () => {
     if (reserva.ok && reserva.id !== null) await deps.marcar(reserva.id, "error").catch(() => {});
   };
   if (!deps.clave) {
     await marcarError();
-    return local("sin_clave");
+    return local("sin_clave", reserva.mensajeLimite);
   }
 
   const usos: AcumuladorUso[] = [];
   const t0 = Date.now();
   try {
-    const sistema = construirSistema(await deps.contenido().catch(() => ({})), reserva.instrucciones);
+    const sistema = construirSistema(await deps.contenido().catch(() => ({})), reserva.instrucciones, reserva.mensajeLimite);
     const r = await preguntar(f, deps.clave, reserva.modelo, sistema, entrada.mensajes, usos);
     const reply = r.ok ? limpiarRespuesta(r.texto) : "";
     if (!reply) {
       if (!r.ok) console.error("[web-chat] OpenAI", r.status, r.status ? motivoErrorOpenAI(r.status, r.cuerpo) : r.cuerpo);
       usos.forEach((u) => u.marcarError());
       await marcarError();
-      return local("error");
+      return local("error", reserva.mensajeLimite);
     }
     return responder(200, { modo: "ia", reply });
   } finally {

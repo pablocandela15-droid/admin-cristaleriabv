@@ -10,8 +10,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { EstadoErrorCarga } from "@/components/EstadoErrorCarga";
 import { BarraGuardar } from "@/components/web/contenido/BarraGuardar";
 import { useAjustesAsistente, useGuardarAsistente, useProbarAsistente, useResumenAsistente } from "@/hooks/useWebAsistente";
+import { useContenidoWeb } from "@/hooks/useWebContenido";
 import {
-  LIMITES, MAX_INSTRUCCIONES, MODELOS_ASISTENTE, costePorMil, errorAjustes, formatoDolares, mismosAjustes, modeloAsistente,
+  LIMITES, MAX_INSTRUCCIONES, MAX_MENSAJE_LIMITE, MODELOS_ASISTENTE, costePorMil, errorAjustes, formatoDolares, mismosAjustes,
+  modeloAsistente, vistaMensajeLimite,
   type AjustesAsistente,
 } from "@/lib/web/asistente";
 
@@ -45,6 +47,7 @@ export function TabAsistente({ puedeEditar }: { puedeEditar: boolean }) {
   const resumen = useResumenAsistente();
   const guardar = useGuardarAsistente();
   const probar = useProbarAsistente();
+  const contenido = useContenidoWeb();
   const [a, setA] = useState<AjustesAsistente | null>(null);
   const [pregunta, setPregunta] = useState("¿Cuánto cuesta una mampara a medida?");
   useEffect(() => setA(data ?? null), [data]);
@@ -73,7 +76,7 @@ export function TabAsistente({ puedeEditar }: { puedeEditar: boolean }) {
   const enviarPrueba = (e: FormEvent) => {
     e.preventDefault();
     if (!pregunta.trim() || probar.isPending) return;
-    probar.mutate({ pregunta: pregunta.trim(), modelo: a.modelo, instrucciones: a.instrucciones });
+    probar.mutate({ pregunta: pregunta.trim(), modelo: a.modelo, instrucciones: a.instrucciones, mensaje_limite: a.mensaje_limite });
   };
 
   return (
@@ -152,6 +155,27 @@ export function TabAsistente({ puedeEditar }: { puedeEditar: boolean }) {
               maxLength={MAX_INSTRUCCIONES}
               disabled={dis}
               onChange={(e) => set("instrucciones", e.target.value)}
+            />
+          </Campo>
+          <Campo
+            id="asis-mensaje"
+            etiqueta="Mensaje si no puede responder"
+            ayuda={
+              <>
+                Lo dice al llegar a un límite o si falla (debajo de la respuesta de las preguntas frecuentes) y cuando no
+                sabe algo. <code>{"{whatsapp}"}</code> pone el WhatsApp de la oficina con su enlace y{" "}
+                <code>{"{telefono}"}</code>, el teléfono (de Contenido › Datos del negocio). Así lo verá el cliente:{" "}
+                <span className="text-foreground" data-testid="vista-mensaje">«{vistaMensajeLimite(a.mensaje_limite, contenido.data?.negocio)}»</span>
+              </>
+            }
+          >
+            <Textarea
+              id="asis-mensaje"
+              value={a.mensaje_limite}
+              rows={2}
+              maxLength={MAX_MENSAJE_LIMITE}
+              disabled={dis}
+              onChange={(e) => set("mensaje_limite", e.target.value)}
             />
           </Campo>
         </CardContent>
