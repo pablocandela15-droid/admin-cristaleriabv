@@ -52,7 +52,7 @@ describe("tours de ayuda", () => {
 
   it("el tour de Presupuestos enseña la lista (sin pestañas) y explica las solicitudes de la web", () => {
     expect(TOURS.presupuestos.map((p) => p.elemento).filter(Boolean)).toEqual([
-      "presupuestos-nuevo", "presupuestos-filtros", "presupuestos-buscar", "presupuestos-lista", TOUR_BOTON_AYUDA,
+      "presupuestos-filtros", "presupuestos-buscar", "presupuestos-lista", TOUR_BOTON_AYUDA,
     ]);
     expect(pestanasDelTour(TOURS.presupuestos)).toEqual([]);
     expect(TOURS.presupuestos.find((p) => p.elemento === "presupuestos-filtros")?.texto).toMatch(/Solicitudes.*web/);

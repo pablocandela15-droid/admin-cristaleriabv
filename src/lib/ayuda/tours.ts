@@ -218,14 +218,7 @@ export const TOURS: Record<SeccionAyuda, PasoTour[]> = {
     {
       titulo: "Presupuestos",
       texto:
-        "Aquí preparas los presupuestos de los clientes con la misma calculadora de la web y las tarifas que tengas puestas en Web › Tarifas. También llegan aquí, solas, las solicitudes que mandan los clientes desde la calculadora de la web.",
-    },
-    {
-      elemento: "presupuestos-nuevo",
-      titulo: "Nuevo presupuesto",
-      texto: "Pon el nombre del cliente (y, si lo tienes, su teléfono) y se abre con su número, listo para añadir líneas.",
-      opcional: true,
-      lado: "bottom",
+        "Aquí llegan, solas, las solicitudes de presupuesto que mandan los clientes desde la calculadora de la web, con su nombre, su teléfono, su correo, su población y lo que han pedido. Al abrir una la preparas con la misma calculadora y las tarifas de Web › Tarifas.",
     },
     {
       elemento: "presupuestos-filtros",
@@ -245,7 +238,7 @@ export const TOURS: Record<SeccionAyuda, PasoTour[]> = {
       elemento: "presupuestos-lista",
       titulo: "La lista",
       texto:
-        "Toca uno para abrirlo. En las solicitudes ves lo que escribió el cliente y el precio que le dio la web; con «Convertir en borrador» lo coges para trabajarlo.",
+        "Toca uno para abrirlo. En cada uno ves cómo contactar con el cliente (el teléfono y el correo se pueden pulsar), lo que pidió, lo que escribió y el precio que le dio la web; con «Convertir en borrador» coges una solicitud para trabajarla.",
       opcional: true,
       lado: "top",
     },
