@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.8.0] - 2026-11-30
+
+Objetivo: Presupuestos: solo los de la web, con los datos del cliente
+
+### Añadido
+- Presupuestos: solo los de la web, con los datos del cliente ([#15](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/15))
+
 ## [1.7.0] - 2026-11-30
 
 Objetivo: Asistente de la web con IA (modelo mini) configurable desde Web › Asistente
