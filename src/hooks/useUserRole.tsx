@@ -66,7 +66,7 @@ export const SECTIONS = [
  * Secciones que solo ve el super admin (30/11/2026, petición del dueño: «Tráfico web y RRSS muévelo a super
  * admin»). Siguen siendo claves de permiso (las usan la RLS y las Edge Functions), pero ya no se dan desde
  * Usuarios: en la BD, has_section_permission() las niega a quien no es super admin (migración
- * 20261130100000_trafico_rrss_solo_super_admin) y en el panel viven en /super-admin/*.
+ * 20261130110000_trafico_rrss_solo_super_admin) y en el panel viven en /super-admin/*.
  */
 export const SECCIONES_SOLO_SUPER_ADMIN = ["trafico_web", "rrss"] as const satisfies readonly SectionKey[];
 export type SeccionSoloSuperAdmin = (typeof SECCIONES_SOLO_SUPER_ADMIN)[number];

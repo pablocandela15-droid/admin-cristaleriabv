@@ -1,4 +1,4 @@
-// Tráfico web y RRSS solo para el super admin (supabase/migrations/20261130100000_trafico_rrss_solo_super_admin.sql) y su
+// Tráfico web y RRSS solo para el super admin (supabase/migrations/20261130110000_trafico_rrss_solo_super_admin.sql) y su
 // vuelta atrás, encima del núcleo, la web editable, Tráfico web, Logs web, Newsletter y RRSS, contra un Postgres en
 // memoria (PGlite). Nunca toca Supabase. Va dentro de `npm run test:nucleo:db`.
 //
@@ -23,8 +23,8 @@ const PREVIAS = await Promise.all([
   "supabase/migrations/20261124173700_newsletter.sql",
   "supabase/migrations/20261125100000_rrss.sql",
 ].map(leer));
-const MIGRACION = await leer("supabase/migrations/20261130100000_trafico_rrss_solo_super_admin.sql");
-const ROLLBACK = await leer("supabase/rollbacks/20261130100000_trafico_rrss_solo_super_admin_ROLLBACK.sql");
+const MIGRACION = await leer("supabase/migrations/20261130110000_trafico_rrss_solo_super_admin.sql");
+const ROLLBACK = await leer("supabase/rollbacks/20261130110000_trafico_rrss_solo_super_admin_ROLLBACK.sql");
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;

@@ -94,3 +94,23 @@ Edge Function **pública** `web-solicitud-presupuesto` (`verify_jwt = false`, CO
 - En la auditoría sale como «API · service_role · web-solicitud-presupuesto».
 
 Los presupuestos (`presupuestos`, `presupuesto_lineas`) llevan número correlativo por año que pone la base y no se reutiliza (`presupuestos_numeracion`), y la base mantiene `subtotal` (suma de importes) y `total` (con descuento e IVA). Se atienden en **Presupuestos** (`/presupuestos?estado=solicitud`; el aviso de la campana abre la solicitud): ver [PRESUPUESTOS.md](PRESUPUESTOS.md).
+
+## Asistente (chat de la web con IA)
+
+Pestaña **Web › Asistente**, con el permiso de **Web · Contenido** («Ver» consulta; «Editar» cambia y prueba). Tabla `web_asistente` (una fila) de la migración `20261130100000_web_asistente.sql`.
+
+- **Encendido / apagado.** Apagado (así arranca), la web responde como siempre: en local, buscando en las preguntas frecuentes de Contenido.
+- **Modelo:** uno de los «mini» de OpenAI (`gpt-5.4-mini` por defecto; también `gpt-5.4-nano`, `gpt-4.1-mini`, `gpt-4o-mini`, `gpt-5-mini`). Si el elegido no existe o no hay acceso, la función prueba con `gpt-5.4-mini`.
+- **Tono e instrucciones** (4.000 caracteres): van debajo de unas reglas fijas que no se pueden quitar (solo habla del negocio, no inventa precios, manda a la calculadora `/presupuesto` y a `/contacto`, WhatsApp o teléfono, no pide datos personales). Los datos del negocio, servicios y preguntas frecuentes salen de Contenido (60 s de caché).
+- **Límites:** preguntas con IA al día (todos los visitantes, se reinicia a medianoche de España), por visitante y hora (huella de IP con HMAC, nunca la IP) y gasto máximo al mes en dólares (suma de `ia_uso` de la función `web-chat`). Al pasarse, la web contesta en local, sin gasto.
+- **Probar:** pregunta con el modelo y las instrucciones del formulario sin guardarlos y aunque esté apagado. El gasto cuenta como `prueba:panel`.
+- No se guarda el texto de las conversaciones: solo una fila por pregunta (`web_asistente_peticiones`, resultado y hora, 90 días) para los límites y las cifras.
+
+Edge Function `web-chat` (pública, `verify_jwt = false`):
+
+| Petición | Respuesta |
+| --- | --- |
+| `POST { messages: [{ role, content }…], page? }` (la web) | `200 { modo: "ia", reply }` o `200 { modo: "local", motivo }` (`apagado`, `limite_ip`, `limite_dia`, `limite_gasto`, `sin_clave`, `error`); `400 { error }` si no hay pregunta o pasa de 600 caracteres |
+| `POST { prueba: true, messages, modelo?, instrucciones? }` (panel, JWT + «Editar» en Contenido) | `200 { reply, modelo, tokens, latencia_ms }` o `4xx/5xx { error }` |
+
+Secreto: `OPENAI_API_KEY_CHATWEB` (proyecto de OpenAI propio, para ver su gasto aparte) o, si no está, `OPENAI_API_KEY`. Sin clave, la web sigue respondiendo en local.

@@ -1,4 +1,4 @@
--- Vuelta atrás de 20261130100000_trafico_rrss_solo_super_admin.sql: has_section_permission() vuelve a dar
+-- Vuelta atrás de 20261130110000_trafico_rrss_solo_super_admin.sql: has_section_permission() vuelve a dar
 -- 'trafico_web' y 'rrss' a quien tenga el permiso en user_permissions (como antes). Los permisos, roles, secciones
 -- de inicio e interruptores que quitó la migración no se recuperan: hay que volver a darlos desde Usuarios.
 begin;

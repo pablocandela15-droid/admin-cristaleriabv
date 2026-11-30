@@ -14,7 +14,7 @@
 --     del Panel (ya no son módulos del equipo).
 --
 -- Se puede aplicar dos veces. Vuelta atrás:
--- supabase/rollbacks/20261130100000_trafico_rrss_solo_super_admin_ROLLBACK.sql
+-- supabase/rollbacks/20261130110000_trafico_rrss_solo_super_admin_ROLLBACK.sql
 -- ============================================================================
 begin;
 
@@ -41,7 +41,7 @@ AS $function$
 $function$;
 
 comment on function public.has_section_permission(uuid, text, text) is
-  'true si el usuario puede ver/editar la sección. Super admin siempre; trafico_web y rrss solo super admin (20261130100000).';
+  'true si el usuario puede ver/editar la sección. Super admin siempre; trafico_web y rrss solo super admin (20261130110000).';
 
 -- Los permisos de esas secciones ya no sirven: fuera, también de roles, inicio e interruptores.
 delete from public.user_permissions where section_key in ('trafico_web', 'rrss');
