@@ -103,6 +103,7 @@ Pestaña **Web › Asistente**, con el permiso de **Web · Contenido** («Ver» 
 - **Modelo:** uno de los «mini» de OpenAI (`gpt-5.4-mini` por defecto; también `gpt-5.4-nano`, `gpt-4.1-mini`, `gpt-4o-mini`, `gpt-5-mini`). Si el elegido no existe o no hay acceso, la función prueba con `gpt-5.4-mini`.
 - **Tono e instrucciones** (4.000 caracteres): van debajo de unas reglas fijas que no se pueden quitar (solo habla del negocio, no inventa precios, manda a la calculadora `/presupuesto` y a `/contacto`, WhatsApp o teléfono, no pide datos personales). Los datos del negocio, servicios y preguntas frecuentes salen de Contenido (60 s de caché).
 - **Límites:** preguntas con IA al día (todos los visitantes, se reinicia a medianoche de España), por visitante y hora (huella de IP con HMAC, nunca la IP) y gasto máximo al mes en dólares (suma de `ia_uso` de la función `web-chat`). Al pasarse, la web contesta en local, sin gasto.
+- **Mensaje si no puede responder** (500 caracteres, migración `20261130120000_web_asistente_mensaje.sql`): al llegar a un límite o si la IA falla, la web lo añade debajo de la respuesta de las FAQ; y la IA lo usa cuando no sabe algo. `{whatsapp}` se cambia por el WhatsApp de la oficina con su enlace (`https://wa.me/…`) y `{telefono}` por el teléfono «Oficina» de Contenido › Datos del negocio.
 - **Probar:** pregunta con el modelo y las instrucciones del formulario sin guardarlos y aunque esté apagado. El gasto cuenta como `prueba:panel`.
 - No se guarda el texto de las conversaciones: solo una fila por pregunta (`web_asistente_peticiones`, resultado y hora, 90 días) para los límites y las cifras.
 
@@ -110,7 +111,7 @@ Edge Function `web-chat` (pública, `verify_jwt = false`):
 
 | Petición | Respuesta |
 | --- | --- |
-| `POST { messages: [{ role, content }…], page? }` (la web) | `200 { modo: "ia", reply }` o `200 { modo: "local", motivo }` (`apagado`, `limite_ip`, `limite_dia`, `limite_gasto`, `sin_clave`, `error`); `400 { error }` si no hay pregunta o pasa de 600 caracteres |
-| `POST { prueba: true, messages, modelo?, instrucciones? }` (panel, JWT + «Editar» en Contenido) | `200 { reply, modelo, tokens, latencia_ms }` o `4xx/5xx { error }` |
+| `POST { messages: [{ role, content }…], page? }` (la web) | `200 { modo: "ia", reply }` o `200 { modo: "local", motivo, aviso? }` (`apagado`, `limite_ip`, `limite_dia`, `limite_gasto`, `sin_clave`, `error`; salvo apagado, `aviso` es el mensaje si no puede responder ya con el WhatsApp); `400 { error }` si no hay pregunta o pasa de 600 caracteres |
+| `POST { prueba: true, messages, modelo?, instrucciones?, mensaje_limite? }` (panel, JWT + «Editar» en Contenido) | `200 { reply, modelo, tokens, latencia_ms }` o `4xx/5xx { error }` |
 
 Secreto: `OPENAI_API_KEY_CHATWEB` (proyecto de OpenAI propio, para ver su gasto aparte) o, si no está, `OPENAI_API_KEY`. Sin clave, la web sigue respondiendo en local.

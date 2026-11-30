@@ -10,6 +10,8 @@ export interface AjustesAsistente {
   activo: boolean;
   modelo: string;
   instrucciones: string;
+  /** Lo que dice si no puede responder (límite, fallo o no lo sabe). {whatsapp} y {telefono} = los de la oficina. */
+  mensaje_limite: string;
   max_mensajes_dia: number;
   max_mensajes_ip_hora: number;
   gasto_max_mes_usd: number;
@@ -48,6 +50,8 @@ export const MODELOS_ASISTENTE: ModeloAsistente[] = [
 
 export const MODELO_RECOMENDADO = MODELOS_ASISTENTE[0].id;
 export const MAX_INSTRUCCIONES = 4000;
+export const MAX_MENSAJE_LIMITE = 500;
+export const MENSAJE_LIMITE_POR_DEFECTO = "Si tienes más dudas, pregúntanos por WhatsApp a la oficina: {whatsapp}";
 export const LIMITES = {
   dia: { min: 1, max: 5000 },
   ipHora: { min: 1, max: 200 },
@@ -73,6 +77,8 @@ const NOMBRE_MODELO = /^[A-Za-z0-9][A-Za-z0-9._:-]{2,119}$/;
 export function errorAjustes(a: AjustesAsistente): string | null {
   if (!NOMBRE_MODELO.test(a.modelo.trim())) return "Elige un modelo.";
   if (a.instrucciones.length > MAX_INSTRUCCIONES) return `Las instrucciones no pueden pasar de ${MAX_INSTRUCCIONES} caracteres.`;
+  if (!a.mensaje_limite.trim()) return "Escribe el mensaje para cuando no pueda responder.";
+  if (a.mensaje_limite.length > MAX_MENSAJE_LIMITE) return `El mensaje para cuando no pueda responder no puede pasar de ${MAX_MENSAJE_LIMITE} caracteres.`;
   const entero = (n: number, l: { min: number; max: number }) => Number.isInteger(n) && n >= l.min && n <= l.max;
   if (!entero(a.max_mensajes_dia, LIMITES.dia)) return `Mensajes al día: entre ${LIMITES.dia.min} y ${LIMITES.dia.max}.`;
   if (!entero(a.max_mensajes_ip_hora, LIMITES.ipHora)) return `Mensajes por visitante y hora: entre ${LIMITES.ipHora.min} y ${LIMITES.ipHora.max}.`;
@@ -84,6 +90,7 @@ export function errorAjustes(a: AjustesAsistente): string | null {
 
 export function mismosAjustes(a: AjustesAsistente, b: AjustesAsistente): boolean {
   return a.activo === b.activo && a.modelo === b.modelo && a.instrucciones === b.instrucciones
+    && a.mensaje_limite === b.mensaje_limite
     && a.max_mensajes_dia === b.max_mensajes_dia && a.max_mensajes_ip_hora === b.max_mensajes_ip_hora
     && Number(a.gasto_max_mes_usd) === Number(b.gasto_max_mes_usd);
 }
@@ -106,4 +113,23 @@ export function leerResumen(v: unknown): ResumenAsistente {
 export function formatoDolares(n: number): string {
   const dec = n > 0 && n < 0.1 ? 4 : 2;
   return `${n.toLocaleString("es-ES", { minimumFractionDigits: dec, maximumFractionDigits: dec })} $`;
+}
+
+/** WhatsApp y teléfono de la oficina en Web › Contenido › Datos del negocio (para enseñar cómo quedará el mensaje). */
+export function contactoOficina(negocio: unknown): { telefono: string; whatsapp: string } {
+  const n = (negocio && typeof negocio === "object" ? negocio : {}) as { phones?: Array<{ label?: string; display?: string }>; whatsapp?: string };
+  const tels = (Array.isArray(n.phones) ? n.phones : []).filter((t) => (t?.display ?? "").trim());
+  const oficina = tels.find((t) => /oficina/i.test(t.label ?? "")) ?? tels[0];
+  const telefono = (oficina?.display ?? "").trim();
+  const digitos = (n.whatsapp ?? "").replace(/\D/g, "") || (telefono ? `34${telefono.replace(/\D/g, "")}` : "");
+  const enlace = digitos.length >= 9 ? `https://wa.me/${digitos}` : "";
+  return { telefono, whatsapp: telefono && enlace ? `${telefono} (${enlace})` : telefono || enlace };
+}
+
+/** El mensaje como lo verá el cliente (misma regla que la Edge Function web-chat). */
+export function vistaMensajeLimite(plantilla: string, negocio: unknown): string {
+  const { telefono, whatsapp } = contactoOficina(negocio);
+  return (plantilla.trim() || MENSAJE_LIMITE_POR_DEFECTO)
+    .replace(/\{whatsapp\}/gi, whatsapp || "el botón de WhatsApp de la web")
+    .replace(/\{telefono\}/gi, telefono || "el teléfono de la oficina");
 }

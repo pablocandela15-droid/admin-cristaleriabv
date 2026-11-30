@@ -9,14 +9,15 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("https://esm.sh/@supabase/supabase-js@2.57.4", () => ({ createClient: vi.fn() }));
 
 import {
-  construirSistema, cuerpoOpenAI, datosNegocio, limpiarRespuesta, manejarWebChat, validarEntrada,
+  avisoContacto, construirSistema, contactoOficina, cuerpoOpenAI, datosNegocio, limpiarRespuesta, manejarWebChat, validarEntrada,
   MODELO_POR_DEFECTO, REGLAS, type DependenciasWebChat, type Reserva,
 } from "../logica.ts";
 
 const CLAVE = "sk-clave-de-openai-de-pruebas-0123456789";
 const CONTENIDO = {
   negocio: {
-    phones: [{ label: "Oficina", display: "650 06 63 23" }],
+    phones: [{ label: "Jose", display: "649 99 40 07" }, { label: "Oficina", display: "650 06 63 23" }],
+    whatsapp: "34650066323",
     email: "info@ejemplo.es",
     hours: [{ days: "Lunes a viernes", time: "9:00 – 13:30" }],
     address: { street: "C/ Pío XII, 5", postalCode: "03330", city: "Crevillente", province: "Alicante" },
@@ -115,6 +116,13 @@ describe("conocimiento", () => {
     expect(cuerpoOpenAI("gpt-4o-mini", "s", [])).not.toHaveProperty("reasoning_effort");
   });
 
+  it("el aviso usa el teléfono «Oficina» y el WhatsApp de los datos del negocio", () => {
+    expect(contactoOficina(CONTENIDO)).toEqual({ telefono: "650 06 63 23", whatsapp: "650 06 63 23 (https://wa.me/34650066323)" });
+    expect(avisoContacto(null, CONTENIDO)).toBe("Si tienes más dudas, pregúntanos por WhatsApp a la oficina: 650 06 63 23 (https://wa.me/34650066323)");
+    expect(avisoContacto("Escríbenos: {whatsapp}", {})).toBe("Escríbenos: el botón de WhatsApp de la web");
+    expect(construirSistema(CONTENIDO, "", "Pregunta al {telefono}")).toContain("termina con este texto, tal cual: «Pregunta al 650 06 63 23»");
+  });
+
   it("limpia el markdown de la respuesta", () => {
     expect(limpiarRespuesta("## Título\n**Sí**, mira [la calculadora](/presupuesto).\n* uno")).toBe("Título\nSí, mira la calculadora (/presupuesto).\n- uno");
   });
@@ -134,27 +142,38 @@ describe("visitante de la web", () => {
     expect(m.registrar).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["apagado", "limite_ip", "limite_dia", "limite_gasto"] as const)("%s → modo local sin llamar a OpenAI", async (motivo) => {
-    const m = montar({ reserva: { ok: false, motivo } });
+  it("apagado → modo local sin aviso ni llamar a OpenAI", async () => {
+    const m = montar({ reserva: { ok: false, motivo: "apagado" } });
+    const r = await manejarWebChat(pedir(pregunta()), m.deps);
+    expect(await r.json()).toEqual({ modo: "local", motivo: "apagado" });
+    expect(m.llamadas).toHaveLength(0);
+  });
+
+  it.each(["limite_ip", "limite_dia", "limite_gasto"] as const)("%s → modo local con el aviso del WhatsApp de la oficina", async (motivo) => {
+    const m = montar({ reserva: { ok: false, motivo, mensajeLimite: "¿Más dudas? WhatsApp {whatsapp} o llama al {telefono}." } });
     const r = await manejarWebChat(pedir(pregunta()), m.deps);
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ modo: "local", motivo });
+    expect(await r.json()).toEqual({
+      modo: "local", motivo, aviso: "¿Más dudas? WhatsApp 650 06 63 23 (https://wa.me/34650066323) o llama al 650 06 63 23.",
+    });
     expect(m.llamadas).toHaveLength(0);
   });
 
   it("sin clave o si la base falla → modo local", async () => {
     const sinClave = montar({ clave: "" });
-    expect(await (await manejarWebChat(pedir(pregunta()), sinClave.deps)).json()).toEqual({ modo: "local", motivo: "sin_clave" });
+    expect(await (await manejarWebChat(pedir(pregunta()), sinClave.deps)).json()).toMatchObject({ modo: "local", motivo: "sin_clave" });
     expect(sinClave.marcados).toEqual([7]);
     const sinBase = montar({ reserva: "falla" });
-    expect(await (await manejarWebChat(pedir(pregunta()), sinBase.deps)).json()).toEqual({ modo: "local", motivo: "error" });
+    expect(await (await manejarWebChat(pedir(pregunta()), sinBase.deps)).json()).toEqual({
+      modo: "local", motivo: "error", aviso: "Si tienes más dudas, pregúntanos por WhatsApp a la oficina: 650 06 63 23 (https://wa.me/34650066323)",
+    });
   });
 
   it("si OpenAI falla → modo local, se marca el error y la clave no sale", async () => {
     const m = montar({ openai: () => resp(500, { error: { message: `fallo con ${CLAVE}` } }) });
     const r = await manejarWebChat(pedir(pregunta()), m.deps);
     const texto = await r.text();
-    expect(JSON.parse(texto)).toEqual({ modo: "local", motivo: "error" });
+    expect(JSON.parse(texto)).toMatchObject({ modo: "local", motivo: "error" });
     expect(texto).not.toContain("sk-");
     expect(m.marcados).toEqual([7]);
   });
@@ -187,12 +206,13 @@ describe("visitante de la web", () => {
 describe("«Probar» del panel", () => {
   it("usa el modelo y las instrucciones del formulario aunque esté apagado", async () => {
     const m = montar({ reserva: { ok: true, id: 3, modelo: MODELO_POR_DEFECTO, instrucciones: "guardadas" } });
-    const r = await manejarWebChat(pedir({ ...pregunta(), prueba: true, modelo: "gpt-4o-mini", instrucciones: "Habla de usted." }), m.deps);
+    const r = await manejarWebChat(pedir({ ...pregunta(), prueba: true, modelo: "gpt-4o-mini", instrucciones: "Habla de usted.", mensaje_limite: "Llama al {telefono}" }), m.deps);
     const datos = await r.json();
     expect(r.status).toBe(200);
     expect(datos).toMatchObject({ reply: "Hola, sí hacemos mamparas.", modelo: "gpt-4o-mini", tokens: 960 });
     expect(m.reservas[0][1]).toBe(true);
     expect((m.llamadas[0].messages as Array<{ content: string }>)[0].content).toContain("Habla de usted.");
+    expect((m.llamadas[0].messages as Array<{ content: string }>)[0].content).toContain("«Llama al 650 06 63 23»");
   });
 
   it("sin permiso → 403; sin clave → 503 con el aviso", async () => {
