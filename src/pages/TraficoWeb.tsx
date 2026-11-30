@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { format, subDays } from "date-fns";
 import { BarChart3 } from "lucide-react";
-import { DashboardLayout } from "@/components/DashboardLayout";
+import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EstadoErrorCarga } from "@/components/EstadoErrorCarga";
@@ -125,7 +125,7 @@ export default function TraficoWeb() {
   const kpisListos = !serieQ.isError && !serieQ.isLoading && !sinDatos;
 
   return (
-    <DashboardLayout>
+    <SuperAdminLayout>
       <div ref={setRaiz} className="flex flex-col gap-3" style={alto ? { height: alto } : undefined}>
         {/* Título con el «?» del tour (como las demás secciones del Admin Panel); debajo, el periodo a la izquierda y
             «Pesos por página» a la derecha, en una sola fila. El origen de los datos (Vercel Web Analytics, con
@@ -203,6 +203,6 @@ export default function TraficoWeb() {
           )}
         </div>
       </div>
-    </DashboardLayout>
+    </SuperAdminLayout>
   );
 }

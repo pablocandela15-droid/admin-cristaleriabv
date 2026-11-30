@@ -9,6 +9,8 @@ import {
   FileBarChart2,
   FileSearch,
   Ticket,
+  Activity,
+  Share2,
 } from "lucide-react";
 import { useEffect, type ComponentType, type SVGProps } from "react";
 import { NavLink } from "@/components/NavLink";
@@ -68,8 +70,16 @@ const gruposMenuSuperAdmin: { etiqueta: string; items: ItemMenu[] }[] = [
     etiqueta: "Web",
     items: [
       // Logs (24/11/2026): actividad de la web, errores e incidencias con Linear, estadísticas de comportamiento.
-      // Tráfico web es del Admin Panel (sección trafico_web): se llega desde Logs › Estadísticas.
       { title: "Logs", url: "/super-admin/logs", icon: FileSearch },
+      // Tráfico web (30/11/2026): antes era del Admin Panel; ahora solo lo ve el super admin.
+      { title: "Tráfico web", url: "/super-admin/trafico-web", icon: Activity },
+    ],
+  },
+  {
+    etiqueta: "Marketing",
+    items: [
+      // RRSS (30/11/2026): Instagram y Facebook, antes en Marketing del Admin Panel; ahora solo del super admin.
+      { title: "RRSS", url: "/super-admin/rrss", icon: Share2 },
     ],
   },
 ];

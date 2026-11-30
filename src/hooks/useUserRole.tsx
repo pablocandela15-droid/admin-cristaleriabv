@@ -61,6 +61,19 @@ export const SECTIONS = [
   { key: "rrss", label: "RRSS" },
   { key: "usuarios", label: "Usuarios" },
 ] as const;
+
+/**
+ * Secciones que solo ve el super admin (30/11/2026, petición del dueño: «Tráfico web y RRSS muévelo a super
+ * admin»). Siguen siendo claves de permiso (las usan la RLS y las Edge Functions), pero ya no se dan desde
+ * Usuarios: en la BD, has_section_permission() las niega a quien no es super admin (migración
+ * 20261130110000_trafico_rrss_solo_super_admin) y en el panel viven en /super-admin/*.
+ */
+export const SECCIONES_SOLO_SUPER_ADMIN = ["trafico_web", "rrss"] as const satisfies readonly SectionKey[];
+export type SeccionSoloSuperAdmin = (typeof SECCIONES_SOLO_SUPER_ADMIN)[number];
+
+/** ¿Es una sección que solo ve el super admin? */
+export const esSeccionSoloSuperAdmin = (clave: string): clave is SeccionSoloSuperAdmin => (SECCIONES_SOLO_SUPER_ADMIN as readonly string[]).includes(clave);
+
 // Nota: lo del Super Admin (Control del Panel, Auditoría, Servicios, Gestor Gasto…) no forma parte del
 // Admin Panel normal: solo lo ve un super admin.
 
@@ -299,6 +312,8 @@ export function useCanAccessSection(sectionKey: SectionKey, permissionType: "vie
   // único acceso incondicional es el de super admin (tabla super_admins),
   // igual que en has_section_permission() del lado de la base de datos.
   if (isSuperAdmin) return { canAccess: true, loading: false };
+  // Tráfico web y RRSS: solo el super admin, aunque quede un permiso guardado de antes.
+  if (esSeccionSoloSuperAdmin(sectionKey)) return { canAccess: false, loading: false };
 
   const permission = permissions.find(p => p.section_key === sectionKey);
 

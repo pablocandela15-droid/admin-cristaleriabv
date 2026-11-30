@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useUserRole, AppRole, SECTIONS } from "./useUserRole";
+import { useUserRole, AppRole } from "./useUserRole";
 import { SECCIONES_CONFIGURABLES } from "@/components/usuarios/permisosSecciones";
 import { toast } from "sonner";
 import { mensajeErrorUsuarios } from "@/lib/errores-usuarios";
@@ -547,8 +547,9 @@ export function useUsersManagement() {
       if (error) throw error;
 
       // Asignar permisos por defecto según rol. Un usuario nuevo empieza SIN
-      // edición en ninguna sección: la da después un super admin en «Permisos».
-      const defaultPermissions = SECTIONS.map((s) => ({
+      // edición en ninguna sección: la da después un super admin en «Permisos». Sin Tráfico web ni RRSS:
+      // son solo del super admin (30/11/2026).
+      const defaultPermissions = SECCIONES_CONFIGURABLES.map((s) => ({
         user_id: userId,
         section_key: s.key,
         can_view: role === "manager" || s.key === "dashboard",

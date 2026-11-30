@@ -27,7 +27,7 @@ export function PestanaEstadisticas({ entorno }: { entorno: Entorno | null }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" className="h-11 gap-2">
-            <Link to="/trafico-web"><Activity className="h-4 w-4" /> Tráfico web</Link>
+            <Link to="/super-admin/trafico-web"><Activity className="h-4 w-4" /> Tráfico web</Link>
           </Button>
         </div>
       </div>
