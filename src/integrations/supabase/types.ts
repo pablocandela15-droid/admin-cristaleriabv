@@ -2155,6 +2155,42 @@ export type Database = {
         }
         Relationships: []
       }
+      web_asistente: {
+        Row: {
+          id: number
+          activo: boolean
+          modelo: string
+          instrucciones: string
+          max_mensajes_dia: number
+          max_mensajes_ip_hora: number
+          gasto_max_mes_usd: number
+          actualizado_en: string
+          actualizado_por: string | null
+        }
+        Insert: {
+          id?: number
+          activo?: boolean
+          modelo?: string
+          instrucciones?: string
+          max_mensajes_dia?: number
+          max_mensajes_ip_hora?: number
+          gasto_max_mes_usd?: number
+          actualizado_en?: string
+          actualizado_por?: string | null
+        }
+        Update: {
+          id?: number
+          activo?: boolean
+          modelo?: string
+          instrucciones?: string
+          max_mensajes_dia?: number
+          max_mensajes_ip_hora?: number
+          gasto_max_mes_usd?: number
+          actualizado_en?: string
+          actualizado_por?: string | null
+        }
+        Relationships: []
+      }
       web_contenido: {
         Row: {
           clave: string
@@ -2381,6 +2417,10 @@ export type Database = {
       }
     }
     Functions: {
+      web_asistente_resumen: {
+        Args: never
+        Returns: Json
+      }
       audit_tabla_util: {
         Args: {
             p_tabla: string

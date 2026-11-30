@@ -1,6 +1,6 @@
 /**
  * Web (/web) según los permisos (ver lib/web/permisos.ts): una pestaña por sección («Web · Fotos», «Web · Tarifas»,
- * «Web · Contenido»). Con solo «Ver» la pestaña sale con «Solo lectura» y sin poder editar; con «Editar», sin la
+ * «Web · Contenido»; «Asistente» va con la de Contenido). Con solo «Ver» la pestaña sale con «Solo lectura» y sin poder editar; con «Editar», sin la
  * etiqueta; el super admin las ve todas. Las pestañas de verdad tienen sus pruebas: aquí son marcadores.
  */
 import type { ReactNode } from "react";
@@ -17,6 +17,9 @@ vi.mock("@/components/web/tarifas/TabTarifas", () => ({
 }));
 vi.mock("@/components/web/contenido/TabContenido", () => ({
   TabContenido: ({ puedeEditar }: { puedeEditar: boolean }) => <p data-testid="contenido">Contenido {puedeEditar ? "edita" : "lee"}</p>,
+}));
+vi.mock("@/components/web/asistente/TabAsistente", () => ({
+  TabAsistente: ({ puedeEditar }: { puedeEditar: boolean }) => <p data-testid="asistente">Asistente {puedeEditar ? "edita" : "lee"}</p>,
 }));
 
 type Permisos = Record<string, { view?: boolean; edit?: boolean }>;
@@ -61,7 +64,7 @@ describe("Web según los permisos", () => {
 
   it("«Editar» en Fotos y «Ver» en Contenido: dos pestañas; la etiqueta solo donde no edita", () => {
     montar({ web_fotos: { view: true, edit: true }, web_contenido: { view: true } });
-    expect(pestanas()).toEqual(["Fotos", "Contenido"]);
+    expect(pestanas()).toEqual(["Fotos", "Contenido", "Asistente"]);
     expect(screen.getByTestId("fotos")).toHaveTextContent("edita");
     expect(screen.queryByTestId("etiqueta-solo-lectura")).toBeNull();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Contenido" }));
@@ -71,13 +74,15 @@ describe("Web según los permisos", () => {
 
   it("un enlace a una pestaña que no puede ver lleva a la primera que sí", () => {
     montar({ web_contenido: { view: true, edit: true } }, "/web?tab=tarifas");
-    expect(pestanas()).toEqual(["Contenido"]);
+    expect(pestanas()).toEqual(["Contenido", "Asistente"]);
     expect(screen.getByTestId("contenido")).toHaveTextContent("edita");
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Asistente" }));
+    expect(screen.getByTestId("asistente")).toHaveTextContent("edita");
   });
 
   it("el super admin las ve todas y edita", () => {
     montar("superAdmin", "/web?tab=tarifas");
-    expect(pestanas()).toEqual(["Fotos", "Tarifas", "Contenido"]);
+    expect(pestanas()).toEqual(["Fotos", "Tarifas", "Contenido", "Asistente"]);
     expect(screen.getByTestId("tarifas")).toHaveTextContent("edita");
   });
 });
@@ -85,7 +90,7 @@ describe("Web según los permisos", () => {
 describe("lib/web/permisos", () => {
   const nada = { ver: false, editar: false };
   it("editar implica ver; orden fijo; sin ninguna, ninguna", () => {
-    expect(pestanasWeb({ fotos: nada, tarifas: { ver: false, editar: true }, contenido: { ver: true, editar: false } })).toEqual(["tarifas", "contenido"]);
+    expect(pestanasWeb({ fotos: nada, tarifas: { ver: false, editar: true }, contenido: { ver: true, editar: false } })).toEqual(["tarifas", "contenido", "asistente"]);
     expect(pestanasWeb({ fotos: nada, tarifas: nada, contenido: nada })).toEqual([]);
     expect(pestanaWebPermitida("fotos", { fotos: nada, tarifas: nada, contenido: nada })).toBeNull();
   });

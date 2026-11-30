@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Calculator, Clock, FileText, Images } from "lucide-react";
+import { Bot, Calculator, Clock, FileText, Images } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
@@ -8,18 +8,20 @@ import { EtiquetaSoloLectura } from "@/components/panel/EtiquetaSoloLectura";
 import { TabFotos } from "@/components/web/fotos/TabFotos";
 import { TabTarifas } from "@/components/web/tarifas/TabTarifas";
 import { TabContenido } from "@/components/web/contenido/TabContenido";
+import { TabAsistente } from "@/components/web/asistente/TabAsistente";
 import { usePermisosWeb } from "@/hooks/usePermisosWeb";
-import { PESTANAS_WEB, pestanaWebPermitida, pestanasWeb, type PestanaWeb } from "@/lib/web/permisos";
+import { PESTANAS_WEB, permisoPestanaWeb, pestanaWebPermitida, pestanasWeb, type PestanaWeb } from "@/lib/web/permisos";
 import { AVISO_PUBLICACION_WEB } from "@/lib/web/fotos";
 
 // ---------------------------------------------------------------------------
 // Web (/web): lo que se edita de la web de la cristalería. Una pestaña por
 // sección de permisos: «Fotos» (por tipo de trabajo), «Tarifas» (precios y
-// opciones de la calculadora) y «Contenido» (textos e imágenes). Con solo
+// opciones de la calculadora), «Contenido» (textos e imágenes) y «Asistente» (el chat de
+// la web con IA; va con el permiso de Contenido). Con solo
 // «Ver» la pestaña sale en solo lectura. La web lee los cambios cada minuto.
 // ---------------------------------------------------------------------------
 
-const ICONOS: Record<PestanaWeb, JSX.Element> = { fotos: <Images />, tarifas: <Calculator />, contenido: <FileText /> };
+const ICONOS: Record<PestanaWeb, JSX.Element> = { fotos: <Images />, tarifas: <Calculator />, contenido: <FileText />, asistente: <Bot /> };
 
 const Web = () => {
   const permisos = usePermisosWeb();
@@ -38,7 +40,7 @@ const Web = () => {
     }, { replace: true });
   };
 
-  const soloLectura = !permisos.cargando && visibles.includes(activa) && !permisos[activa].editar;
+  const soloLectura = !permisos.cargando && visibles.includes(activa) && !permisoPestanaWeb(permisos, activa).editar;
 
   return (
     <DashboardLayout>
@@ -75,6 +77,11 @@ const Web = () => {
         {visibles.includes("contenido") && (
           <TabsContent value="contenido" className="m-0 outline-none">
             <TabContenido puedeEditar={permisos.contenido.editar} />
+          </TabsContent>
+        )}
+        {visibles.includes("asistente") && (
+          <TabsContent value="asistente" className="m-0 outline-none">
+            <TabAsistente puedeEditar={permisos.contenido.editar} />
           </TabsContent>
         )}
       </Tabs>
