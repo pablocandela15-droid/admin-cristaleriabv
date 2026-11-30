@@ -428,7 +428,7 @@ describe("useCanAccessSection", () => {
 
   it("Tráfico web y RRSS son solo del super admin (30/11/2026): aunque quede un permiso guardado, no se entra", async () => {
     vi.mocked(useAuth).mockReturnValue({
-      user: mockUser("equipo@cristaleria.com") as any,
+      user: mockUser("equipo@cristaleria.com") as unknown as ReturnType<typeof useAuth>["user"],
       session: null,
       loading: false,
       signUp: vi.fn(),
