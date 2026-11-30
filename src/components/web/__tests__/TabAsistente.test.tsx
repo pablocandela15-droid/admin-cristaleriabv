@@ -6,11 +6,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-const AJUSTES = { activo: false, modelo: "gpt-5.4-mini", instrucciones: "Habla de tú.", max_mensajes_dia: 200, max_mensajes_ip_hora: 20, gasto_max_mes_usd: 5 };
+const AJUSTES = { activo: false, modelo: "gpt-5.4-mini", instrucciones: "Habla de tú.", mensaje_limite: "Si tienes más dudas, pregúntanos por WhatsApp a la oficina: {whatsapp}", max_mensajes_dia: 200, max_mensajes_ip_hora: 20, gasto_max_mes_usd: 5 };
 const RESUMEN = { hoy_ia: 4, hoy_error: 0, hoy_limitadas: 1, mes_ia: 37, mes_error: 2, mes_limitadas: 3, mes_pruebas: 5, gasto_mes_usd: 0.0567 };
 const h = vi.hoisted(() => ({ guardar: vi.fn(), probar: vi.fn(), prueba: null as null | { reply: string; modelo: string; tokens: number } }));
 const DATOS = { data: AJUSTES, isLoading: false, error: null, refetch: vi.fn() };
 const DATOS_RESUMEN = { data: RESUMEN };
+const CONTENIDO = { data: { negocio: { whatsapp: "34650066323", phones: [{ label: "Oficina", display: "650 06 63 23" }] } } };
+vi.mock("@/hooks/useWebContenido", () => ({ useContenidoWeb: () => CONTENIDO }));
 vi.mock("@/hooks/useWebAsistente", () => ({
   useAjustesAsistente: () => DATOS,
   useResumenAsistente: () => DATOS_RESUMEN,
@@ -42,6 +44,15 @@ describe("TabAsistente", () => {
     expect(h.guardar).toHaveBeenCalledWith({ ...AJUSTES, activo: true, max_mensajes_dia: 300 });
   });
 
+  it("el mensaje si no puede responder enseña el WhatsApp de la oficina y se guarda", () => {
+    render(<TabAsistente puedeEditar />);
+    expect(screen.getByTestId("vista-mensaje")).toHaveTextContent("650 06 63 23 (https://wa.me/34650066323)");
+    fireEvent.change(screen.getByLabelText("Mensaje si no puede responder"), { target: { value: "¿Dudas? Llama al {telefono}" } });
+    expect(screen.getByTestId("vista-mensaje")).toHaveTextContent("«¿Dudas? Llama al 650 06 63 23»");
+    fireEvent.click(screen.getByRole("button", { name: /Guardar/ }));
+    expect(h.guardar).toHaveBeenCalledWith({ ...AJUSTES, mensaje_limite: "¿Dudas? Llama al {telefono}" });
+  });
+
   it("un límite fuera de rango no deja guardar", () => {
     render(<TabAsistente puedeEditar />);
     fireEvent.change(screen.getByLabelText("Por visitante y hora"), { target: { value: "0" } });
@@ -54,7 +65,7 @@ describe("TabAsistente", () => {
     render(<TabAsistente puedeEditar />);
     fireEvent.change(screen.getByLabelText("Tono e instrucciones"), { target: { value: "Habla de usted." } });
     fireEvent.click(screen.getByRole("button", { name: /Probar/ }));
-    expect(h.probar).toHaveBeenCalledWith({ pregunta: "¿Cuánto cuesta una mampara a medida?", modelo: "gpt-5.4-mini", instrucciones: "Habla de usted." });
+    expect(h.probar).toHaveBeenCalledWith({ pregunta: "¿Cuánto cuesta una mampara a medida?", modelo: "gpt-5.4-mini", instrucciones: "Habla de usted.", mensaje_limite: AJUSTES.mensaje_limite });
     expect(screen.getByTestId("respuesta-prueba")).toHaveTextContent(/1\.?234 tokens/);
   });
 
