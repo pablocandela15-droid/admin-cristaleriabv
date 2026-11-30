@@ -96,6 +96,7 @@ export interface PresupuestoLista
     | "cliente_nombre"
     | "cliente_telefono"
     | "cliente_email"
+    | "cliente_direccion"
     | "cliente_poblacion"
     | "notas_cliente"
     | "fecha"
@@ -110,10 +111,24 @@ export interface PresupuestoLista
   /** Lo que dio la calculadora de la web (solicitudes), o null. */
   precioWeb: number | null;
   numLineas: number;
+  /** Lo que pidió el cliente en la calculadora: la línea de la web (categoría y resumen), o null. */
+  pedido: { descripcion: string; detalle: string | null } | null;
 }
 
 const COLUMNAS_LISTA =
-  "id, numero, estado, origen, cliente_nombre, cliente_telefono, cliente_email, cliente_poblacion, notas_cliente, fecha, validez_dias, subtotal, total, enviado_en, respondido_en, creado_en, actualizado_en, presupuesto_lineas(precio_calculado, cantidad)";
+  "id, numero, estado, origen, cliente_nombre, cliente_telefono, cliente_email, cliente_direccion, cliente_poblacion, notas_cliente, fecha, validez_dias, subtotal, total, enviado_en, respondido_en, creado_en, actualizado_en, presupuesto_lineas(orden, categoria, descripcion, detalle, precio_calculado, cantidad)";
+
+type LineaLista = { orden: unknown; categoria: unknown; descripcion: unknown; detalle: unknown; precio_calculado: unknown; cantidad: unknown };
+
+/** La línea que creó la web (la primera con categoría de la calculadora y precio calculado). */
+function lineaDeLaWeb(lineas: LineaLista[]): PresupuestoLista["pedido"] {
+  const l = [...lineas]
+    .filter((x) => x.categoria && x.precio_calculado != null)
+    .sort((a, b) => num(a.orden) - num(b.orden))[0];
+  if (!l) return null;
+  const detalle = typeof l.detalle === "string" && l.detalle.trim() ? l.detalle : null;
+  return { descripcion: String(l.descripcion ?? "").replace(/^Solicitud web · /, ""), detalle };
+}
 
 export const usePresupuestos = ({ enabled = true }: { enabled?: boolean } = {}) =>
   useQuery({
@@ -121,10 +136,16 @@ export const usePresupuestos = ({ enabled = true }: { enabled?: boolean } = {}) 
     enabled,
     retry: false,
     queryFn: async (): Promise<PresupuestoLista[]> => {
-      const { data, error } = await supabase.from("presupuestos").select(COLUMNAS_LISTA).order("creado_en", { ascending: false }).limit(2000);
+      // Solo los que llegan de la web (la calculadora): la pestaña es la bandeja de solicitudes de los clientes.
+      const { data, error } = await supabase
+        .from("presupuestos")
+        .select(COLUMNAS_LISTA)
+        .eq("origen", "web")
+        .order("creado_en", { ascending: false })
+        .limit(2000);
       if (error) throw error;
       return ((data ?? []) as unknown as Record<string, unknown>[]).map((f) => {
-        const lineas = (Array.isArray(f.presupuesto_lineas) ? f.presupuesto_lineas : []) as { precio_calculado: unknown; cantidad: unknown }[];
+        const lineas = (Array.isArray(f.presupuesto_lineas) ? f.presupuesto_lineas : []) as LineaLista[];
         const { presupuesto_lineas: _l, ...cabecera } = f;
         void _l;
         const p = aPresupuesto(cabecera);
@@ -132,6 +153,7 @@ export const usePresupuestos = ({ enabled = true }: { enabled?: boolean } = {}) 
           ...p,
           precioWeb: p.origen === "web" ? precioWeb(lineas.map((l) => ({ precio_calculado: numONull(l.precio_calculado), cantidad: num(l.cantidad, 1) }))) : null,
           numLineas: lineas.length,
+          pedido: p.origen === "web" ? lineaDeLaWeb(lineas) : null,
         } as PresupuestoLista;
       });
     },

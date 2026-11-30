@@ -171,12 +171,12 @@ export const FICHAS_AYUDA: FichaAyuda[] = [
     titulo: "Presupuestos",
     ruta: "/presupuestos",
     queEs:
-      "Aquí haces los presupuestos de los clientes con la calculadora de la web y tus tarifas, los descargas en PDF con el logotipo y los envías por WhatsApp o por correo. Las solicitudes que mandan los clientes desde la calculadora de la web también llegan aquí.",
+      "Aquí llegan las solicitudes de presupuesto que mandan los clientes desde la calculadora de la web, con sus datos (nombre, teléfono, correo, población) y lo que han pedido. Desde cada una preparas el presupuesto con la calculadora y tus tarifas, lo descargas en PDF con el logotipo y lo envías por WhatsApp o por correo.",
     grupos: [
       {
-        titulo: "Hacer un presupuesto",
+        titulo: "Preparar el presupuesto",
         pasos: [
-          "Pulsa «Nuevo presupuesto», escribe el nombre del cliente (y su teléfono si lo tienes) y pulsa «Crear y abrir». El número (P-2026-0001…) lo pone el panel.",
+          "Abre la solicitud del cliente (el número P-2026-0001… lo pone el panel) y pulsa «Convertir en borrador».",
           "«Añadir desde calculadora»: elige qué es (mampara, espejo, cerramiento…), rellena las medidas y las opciones y pulsa «Añadir al presupuesto». La línea sale con el detalle de lo elegido y el precio de tus tarifas de hoy. Los precios de la calculadora llevan el IVA incluido: la línea lo guarda sin IVA para que el total con IVA sea el precio de la calculadora.",
           "Lo que no está en la calculadora (desplazamiento, retirar un cristal…) va con «Línea manual».",
           "En cada línea puedes cambiar la descripción, el detalle, la cantidad y el precio; se guarda al salir del campo. Ordénalas arrastrando o con las flechas.",
@@ -195,8 +195,9 @@ export const FICHAS_AYUDA: FichaAyuda[] = [
       {
         titulo: "Solicitudes de la web",
         pasos: [
-          "Cuando un cliente pide presupuesto desde la calculadora de la web, te llega un aviso a la campana y sale en «Solicitudes» con lo que escribió y el precio que le dio la web.",
+          "Cuando un cliente pide presupuesto desde la calculadora de la web, te llega un aviso a la campana y sale en «Solicitudes» con su nombre, su teléfono y su correo (se pueden pulsar para llamar o escribir), su población, lo que pidió, lo que escribió y el precio que le dio la web.",
           "Pulsa «Convertir en borrador» para trabajarlo: revisa las medidas con «Recalcular», añade lo que falte y envíaselo.",
+          "En esta pestaña solo salen los presupuestos que llegan de la web.",
         ],
       },
     ],
@@ -213,7 +214,7 @@ export const FICHAS_AYUDA: FichaAyuda[] = [
       },
       {
         pregunta: "¿Qué significa «Caducado»?",
-        respuesta: "Que se envió y ya ha pasado su validez sin que el cliente conteste. Puedes duplicarlo para hacerle uno nuevo con fecha de hoy.",
+        respuesta: "Que se envió y ya ha pasado su validez sin que el cliente conteste. Puedes cambiar la fecha y volver a enviárselo.",
       },
       {
         pregunta: "No puedo cambiar nada, ¿por qué?",

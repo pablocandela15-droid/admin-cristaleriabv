@@ -76,7 +76,7 @@ export const lineaDePrueba = (extra: Partial<LineaPresupuesto> = {}): LineaPresu
   ...extra,
 });
 
-export const deLista = (p: Presupuesto, extra: Partial<PresupuestoLista> = {}): PresupuestoLista => ({ ...p, precioWeb: null, numLineas: 0, ...extra });
+export const deLista = (p: Presupuesto, extra: Partial<PresupuestoLista> = {}): PresupuestoLista => ({ ...p, precioWeb: null, numLineas: 0, pedido: null, ...extra });
 
 /** Una mutación de React Query de mentira: `mutate` llama a `onSuccess` con `resultado`. */
 export function mutacionFalsa<R = void>(resultado?: R) {

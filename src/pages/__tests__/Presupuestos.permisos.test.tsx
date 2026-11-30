@@ -1,6 +1,6 @@
 /**
  * Presupuestos (/presupuestos) según los permisos de la sección «presupuestos»: con solo «Ver», la lista y el
- * presupuesto en lectura («Solo lectura», sin crear, convertir, cambiar de estado ni enviar; el PDF sí); con
+ * presupuesto en lectura («Solo lectura», sin convertir, cambiar de estado ni enviar; el PDF sí); con
  * «Editar», todo. `?id=` abre un presupuesto (el enlace del aviso de la campana) y «Presupuestos» vuelve a la lista.
  */
 import type { ReactNode } from "react";
@@ -95,14 +95,14 @@ describe("Presupuestos según los permisos", () => {
     expect(screen.getByRole("button", { name: "Descargar PDF" })).toBeInTheDocument();
   });
 
-  it("«Editar»: crear, convertir la solicitud y añadir líneas; «Presupuestos» vuelve a la lista", () => {
+  it("«Editar»: convertir la solicitud y añadir líneas; «Presupuestos» vuelve a la lista", () => {
     montar({ presupuestos: { view: true, edit: true } }, "/presupuestos?id=p1&estado=solicitud");
     expect(screen.queryByTestId("etiqueta-solo-lectura")).toBeNull();
     expect(screen.getAllByRole("button", { name: "Convertir en borrador" }).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /Añadir desde calculadora/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Presupuestos$/ }));
     expect(screen.getByTestId("direccion")).toHaveTextContent("/presupuestos?estado=solicitud");
-    expect(screen.getByRole("button", { name: /Nuevo presupuesto/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Nuevo presupuesto/ })).toBeNull();
     // La lista sigue filtrada (solo la solicitud); abrir uno lleva su id a la dirección.
     expect(screen.queryByText("Ana López")).toBeNull();
     fireEvent.click(screen.getByText("Juan Pérez"));
