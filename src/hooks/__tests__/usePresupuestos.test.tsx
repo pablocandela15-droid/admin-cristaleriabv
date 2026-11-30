@@ -88,6 +88,28 @@ describe("usePresupuestos", () => {
     expect(result.current.data![0]).not.toHaveProperty("presupuesto_lineas");
     // Solo las de la web tienen «precio de la web».
     expect(result.current.data![1]).toMatchObject({ precioWeb: null, numLineas: 2 });
+    // La pestaña solo pide los que llegan de la web.
+    expect(h.peticiones[0]).toMatchObject({ tabla: "presupuestos", op: "select", filtros: [["eq", "origen", "web"]] });
+  });
+
+  it("saca lo que pidió el cliente de la línea de la web (sin el «Solicitud web ·» del principio)", async () => {
+    h.responder = () => ({
+      data: [
+        {
+          ...presupuestoDePrueba({ id: "a", origen: "web", estado: "borrador" }),
+          presupuesto_lineas: [
+            { orden: 1, categoria: null, descripcion: "Colocación", detalle: null, precio_calculado: null, cantidad: 1 },
+            { orden: 0, categoria: "mamparas", descripcion: "Solicitud web · Mamparas de ducha", detalle: "Frontal 120 × 190", precio_calculado: "560", cantidad: 1 },
+          ],
+        },
+        { ...presupuestoDePrueba({ id: "b", origen: "web", estado: "solicitud" }), presupuesto_lineas: [] },
+      ],
+      error: null,
+    });
+    const { result } = renderHook(() => usePresupuestos(), { wrapper: envoltorio });
+    await waitFor(() => expect(result.current.data).toHaveLength(2));
+    expect(result.current.data![0].pedido).toEqual({ descripcion: "Mamparas de ducha", detalle: "Frontal 120 × 190" });
+    expect(result.current.data![1].pedido).toBeNull();
   });
 });
 

@@ -1,14 +1,15 @@
 /**
- * Lista de presupuestos con los hooks simulados: filtro por estado (con las solicitudes contadas), búsqueda por
- * número, cliente o teléfono, solicitudes de la web (comentario, precio de la web y «Convertir en borrador»),
- * «Caducado», «Nuevo presupuesto», tarjetas en el móvil y estados vacío y de error.
+ * Lista de presupuestos (solo los de la web) con los hooks simulados: filtro por estado (con las solicitudes
+ * contadas), búsqueda por número, cliente o teléfono, datos del cliente y lo que pidió, solicitudes (comentario,
+ * precio de la web y «Convertir en borrador»), «Caducado», sin «Nuevo presupuesto», tarjetas en el móvil y estados
+ * vacío y de error.
  */
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { PresupuestoLista } from "@/hooks/usePresupuestos";
 import type { FiltroEstado } from "@/lib/presupuestos/filtros";
-import { argumentos, crearMutaciones, deLista, presupuestoDePrueba, type ArgsCrear, type ArgsEstado, type Mutaciones } from "./dobles";
+import { argumentos, crearMutaciones, deLista, presupuestoDePrueba, type ArgsEstado, type Mutaciones } from "./dobles";
 
 const h = vi.hoisted(() => ({
   lista: [] as PresupuestoLista[],
@@ -38,10 +39,13 @@ const filas = () => screen.queryAllByTestId("presupuesto");
 const numeros = () => filas().map((f) => f.textContent?.match(/P-\d{4}-\d{4}/)?.[0]);
 
 const LISTA = [
-  deLista(presupuestoDePrueba({ id: "a", numero: "P-2026-0004", estado: "solicitud", origen: "web", cliente_nombre: "María Ñúñez", cliente_telefono: "611 22 33 44", notas_cliente: "Para el baño pequeño", total: 677.6 }), { precioWeb: 560 }),
-  deLista(presupuestoDePrueba({ id: "b", numero: "P-2026-0003", estado: "enviado", cliente_nombre: "José García", fecha: "2026-01-10", validez_dias: 30, total: 1210 })),
-  deLista(presupuestoDePrueba({ id: "c", numero: "P-2026-0002", estado: "solicitud", origen: "web", cliente_nombre: "Ana López", total: 0 }), { precioWeb: null }),
-  deLista(presupuestoDePrueba({ id: "d", numero: "P-2026-0001", estado: "aceptado", cliente_nombre: "Pedro Ruiz", total: 302.5 })),
+  deLista(
+    presupuestoDePrueba({ id: "a", numero: "P-2026-0004", estado: "solicitud", origen: "web", cliente_nombre: "María Ñúñez", cliente_telefono: "611 22 33 44", cliente_email: "maria@example.com", cliente_poblacion: "Crevillent", cliente_direccion: "C/ Mayor 3", notas_cliente: "Para el baño pequeño", total: 677.6 }),
+    { precioWeb: 560, pedido: { descripcion: "Mamparas de ducha", detalle: "Frontal 120 × 190 cm, vidrio transparente" } },
+  ),
+  deLista(presupuestoDePrueba({ id: "b", numero: "P-2026-0003", estado: "enviado", origen: "web", cliente_nombre: "José García", fecha: "2026-01-10", validez_dias: 30, total: 1210 })),
+  deLista(presupuestoDePrueba({ id: "c", numero: "P-2026-0002", estado: "solicitud", origen: "web", cliente_nombre: "Ana López", cliente_email: null, cliente_poblacion: null, total: 0 }), { precioWeb: null }),
+  deLista(presupuestoDePrueba({ id: "d", numero: "P-2026-0001", estado: "aceptado", origen: "web", cliente_nombre: "Pedro Ruiz", total: 302.5 })),
 ];
 
 beforeEach(() => {
@@ -63,7 +67,6 @@ describe("lista de presupuestos", () => {
     expect(within(enviado).getByTestId("caducado")).toBeInTheDocument();
     expect(within(enviado).getByText("1.210,00 €")).toBeInTheDocument();
     expect(within(filas()[0]).getByTestId("origen-web")).toBeInTheDocument();
-    expect(within(filas()[3]).queryByTestId("origen-web")).toBeNull();
     expect(screen.getByText("4 presupuestos")).toBeInTheDocument();
   });
 
@@ -110,29 +113,36 @@ describe("lista de presupuestos", () => {
     expect(onAbrir).toHaveBeenCalledWith("a");
   });
 
+  it("datos del cliente (teléfono y correo pulsables, población y dirección) y lo que pidió", () => {
+    render(<Envoltorio />);
+    const datos = within(filas()[0]).getByTestId("datos-cliente");
+    expect(within(datos).getByRole("link", { name: /611 22 33 44/ })).toHaveAttribute("href", "tel:611223344");
+    expect(within(datos).getByRole("link", { name: /maria@example.com/ })).toHaveAttribute("href", "mailto:maria@example.com");
+    expect(datos).toHaveTextContent("C/ Mayor 3, Crevillent");
+    const pedido = within(filas()[0]).getByTestId("pedido-web");
+    expect(pedido).toHaveTextContent("Ha pedido: Mamparas de ducha");
+    expect(pedido).toHaveTextContent("Frontal 120 × 190 cm, vidrio transparente");
+    fireEvent.click(within(datos).getByRole("link", { name: /maria@example.com/ }));
+    expect(onAbrir).not.toHaveBeenCalled();
+    // Ya atendido: sigue enseñando lo que pidió, pero sin «Convertir en borrador».
+    expect(within(filas()[1]).getByTestId("solicitud-web")).toBeInTheDocument();
+    expect(within(filas()[1]).queryByRole("button", { name: "Convertir en borrador" })).toBeNull();
+  });
+
   it("abrir uno al pulsar su fila", () => {
     render(<Envoltorio />);
     fireEvent.click(within(filas()[3]).getByText("Pedro Ruiz"));
     expect(onAbrir).toHaveBeenCalledWith("d");
   });
 
-  it("«Nuevo presupuesto» con el nombre del cliente lo crea con las condiciones de siempre y lo abre", () => {
+  it("sin «Nuevo presupuesto» (solo llegan de la web)", () => {
     render(<Envoltorio />);
-    fireEvent.click(screen.getByRole("button", { name: /Nuevo presupuesto/ }));
-    expect(screen.getByRole("button", { name: "Crear y abrir" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/^Cliente/), { target: { value: "Lucía Sempere" } });
-    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "699 00 00 00" } });
-    fireEvent.click(screen.getByRole("button", { name: "Crear y abrir" }));
-    const args = argumentos<ArgsCrear>(h.mut.crear.mutate);
-    expect(args.cabecera).toMatchObject({ cliente_nombre: "Lucía Sempere", cliente_telefono: "699 00 00 00", cliente_email: null, validez_dias: 30 });
-    expect(args.cabecera.condiciones).toMatch(/Precio orientativo/);
-    expect(onAbrir).toHaveBeenCalledWith("p-nuevo");
+    expect(screen.queryByRole("button", { name: /Nuevo presupuesto/ })).toBeNull();
   });
 
-  it("solo lectura: sin «Nuevo presupuesto» ni «Convertir en borrador»", () => {
+  it("solo lectura: sin «Convertir en borrador»", () => {
     render(<Envoltorio puedeEditar={false} />);
     expect(screen.getByTestId("etiqueta-solo-lectura")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Nuevo presupuesto/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Convertir en borrador" })).toBeNull();
     expect(within(filas()[0]).getByTestId("solicitud-web")).toHaveTextContent("Precio web (IVA incl.): 560,00 €");
   });
@@ -149,7 +159,7 @@ describe("lista de presupuestos", () => {
   it("vacía y con error", () => {
     h.lista = [];
     const { unmount } = render(<Envoltorio />);
-    expect(screen.getByTestId("sin-presupuestos")).toHaveTextContent("Aún no hay ningún presupuesto.");
+    expect(screen.getByTestId("sin-presupuestos")).toHaveTextContent("Aún no ha llegado ninguna solicitud desde la web.");
     unmount();
     h.error = new Error("sin red");
     render(<Envoltorio />);
