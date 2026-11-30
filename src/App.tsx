@@ -1,7 +1,7 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { lazy, Suspense, type ReactNode } from "react";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { SuperAdminRoute } from "./components/SuperAdminRoute";
@@ -22,9 +22,7 @@ const Usuarios = lazy(CARGADORES_SECCION["/usuarios"]);
 const Facturas = lazy(CARGADORES_SECCION["/facturas"]);
 const Web = lazy(CARGADORES_SECCION["/web"]);
 const Presupuestos = lazy(CARGADORES_SECCION["/presupuestos"]);
-const TraficoWeb = lazy(CARGADORES_SECCION["/trafico-web"]);
 const Newsletter = lazy(CARGADORES_SECCION["/newsletter"]);
-const RRSS = lazy(CARGADORES_SECCION["/rrss"]);
 const Ayuda = lazy(CARGADORES_SECCION["/ayuda"]);
 const Avisos = lazy(CARGADORES_SECCION["/avisos"]);
 const Peticiones = lazy(CARGADORES_SECCION["/peticiones"]);
@@ -37,6 +35,9 @@ const SuperAdminServicios = lazy(() => import("./pages/SuperAdminServicios"));
 const SuperAdminInformes = lazy(() => import("./pages/SuperAdminInformes"));
 const SuperAdminTickets = lazy(() => import("./pages/SuperAdminTickets"));
 const SuperAdminLogs = lazy(() => import("./pages/SuperAdminLogs"));
+// Tráfico web y RRSS son del Super Admin desde el 30/11/2026 (antes, secciones del Admin Panel).
+const TraficoWeb = lazy(() => import("./pages/TraficoWeb"));
+const RRSS = lazy(() => import("./pages/RRSS"));
 
 /**
  * Valores por defecto pensados para redes lentas (móvil o wifi del local):
@@ -75,6 +76,16 @@ function CargandoPagina() {
       <span className="sr-only">Cargando…</span>
     </div>
   );
+}
+
+/**
+ * Direcciones viejas de Tráfico web y RRSS (antes del 30/11/2026) → su sitio en el Super Admin, con la misma
+ * consulta (`?tab=conexion&conexion=ok` de la vuelta de Meta, enlaces de los avisos…). Quien no es super admin
+ * se queda fuera en SuperAdminRoute.
+ */
+function RedirigirConConsulta({ a }: { a: string }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={`${a}${search}${hash}`} replace />;
 }
 
 const bajoDemanda = (contenido: ReactNode) => <Suspense fallback={<CargandoPagina />}>{contenido}</Suspense>;
@@ -151,12 +162,8 @@ const App = () => (
                     <Route path="/web" element={pagina(<Web />, ["web_fotos", "web_tarifas", "web_contenido"])} />
                     {/* Gestor de presupuestos (y solicitudes de la calculadora de la web): «Ver» lee, «Editar» todo. */}
                     <Route path="/presupuestos" element={pagina(<Presupuestos />, "presupuestos")} />
-                    {/* Visitas de la web (Vercel Web Analytics) y comportamiento de los visitantes: «Ver» lee, «Editar» los pesos. */}
-                    <Route path="/trafico-web" element={pagina(<TraficoWeb />, "trafico_web")} />
                     {/* Marketing › Newsletter: «Ver» consulta suscriptores, envíos y estadísticas; «Editar» crea, envía y cambia. */}
                     <Route path="/newsletter" element={pagina(<Newsletter />, "newsletter")} />
-                    {/* Marketing › RRSS (Instagram, Facebook y métricas): «Ver» consulta; «Editar» crea, publica, programa y conecta. */}
-                    <Route path="/rrss" element={pagina(<RRSS />, "rrss")} />
                     <Route path="/usuarios" element={pagina(<Usuarios />, "usuarios")} />
                     {/* Historial de avisos (campana): para todos los roles. */}
                     <Route path="/avisos" element={pagina(<Avisos />)} />
@@ -178,6 +185,13 @@ const App = () => (
                   <Route path="/super-admin/tickets" element={paginaSuperAdmin(<SuperAdminTickets />)} />
                   {/* Logs de la web: actividad, errores agrupados en incidencias (tickets en Linear) y estadísticas. */}
                   <Route path="/super-admin/logs" element={paginaSuperAdmin(<SuperAdminLogs />)} />
+                  {/* Visitas de la web (Vercel Web Analytics) y comportamiento de los visitantes. */}
+                  <Route path="/super-admin/trafico-web" element={paginaSuperAdmin(<TraficoWeb />)} />
+                  {/* RRSS: Instagram, Facebook, programador, IA y métricas. */}
+                  <Route path="/super-admin/rrss" element={paginaSuperAdmin(<RRSS />)} />
+                  {/* Direcciones de antes (vuelta de Meta, avisos, marcadores): llevan al Super Admin. */}
+                  <Route path="/trafico-web" element={<RedirigirConConsulta a="/super-admin/trafico-web" />} />
+                  <Route path="/rrss" element={<RedirigirConConsulta a="/super-admin/rrss" />} />
                   <Route path="*" element={bajoDemanda(<NotFound />)} />
                 </Routes>
               </RouteErrorBoundary>

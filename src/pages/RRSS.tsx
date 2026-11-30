@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { BarChart3, CalendarDays, Lightbulb, Link2, ListChecks, PenSquare } from "lucide-react";
-import { DashboardLayout } from "@/components/DashboardLayout";
+import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
 import { EtiquetaSoloLectura } from "@/components/panel/EtiquetaSoloLectura";
@@ -51,7 +51,7 @@ export default function RRSS() {
   const yaAbierto = useCallback(() => setAbrir(null), []);
 
   return (
-    <DashboardLayout>
+    <SuperAdminLayout>
       <div ref={setRaiz} className="flex flex-col gap-2" style={alto ? { height: alto } : undefined}>
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-semibold">RRSS</h1>
@@ -95,6 +95,6 @@ export default function RRSS() {
           </TabsContent>
         </Tabs>
       </div>
-    </DashboardLayout>
+    </SuperAdminLayout>
   );
 }

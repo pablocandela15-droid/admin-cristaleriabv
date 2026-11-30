@@ -425,4 +425,35 @@ describe("useCanAccessSection", () => {
     expect(result.current.loading).toBe(true);
     expect(result.current.canAccess).toBe(false);
   });
+
+  it("Tráfico web y RRSS son solo del super admin (30/11/2026): aunque quede un permiso guardado, no se entra", async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: mockUser("equipo@cristaleria.com") as any,
+      session: null,
+      loading: false,
+      signUp: vi.fn(),
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+    });
+    vi.mocked(useSuperAdmin).mockReturnValue({ isSuperAdmin: false, loading: false });
+    const guardados = ["trafico_web", "rrss", "presupuestos"].map((section_key) => ({ section_key, can_view: true, can_edit: true }));
+    (supabase.from as ReturnType<typeof vi.fn>).mockImplementation((table: string) => ({
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      single: vi.fn().mockResolvedValue({ data: table === "user_roles" ? { role: "manager" } : null, error: null }),
+      then: (onfulfilled: (v: unknown) => unknown) => Promise.resolve({ data: guardados, error: null }).then(onfulfilled),
+    }));
+
+    const { result } = renderHook(
+      () => ({
+        trafico: useCanAccessSection("trafico_web", "view"),
+        rrss: useCanAccessSection("rrss", "edit"),
+        presupuestos: useCanAccessSection("presupuestos", "edit"),
+      }),
+      { wrapper: UserRoleProvider },
+    );
+    await waitFor(() => expect(result.current.presupuestos.canAccess).toBe(true));
+    expect(result.current.trafico.canAccess).toBe(false);
+    expect(result.current.rrss.canAccess).toBe(false);
+  });
 });

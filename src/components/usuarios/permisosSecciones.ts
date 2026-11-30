@@ -15,7 +15,7 @@
  *     (`puedeConcederEdicion` en los componentes; en la BD, la RLS de
  *     user_permissions solo deja escribir a super admins).
  */
-import { SECTIONS, type AppRole } from "@/hooks/useUserRole";
+import { SECTIONS, esSeccionSoloSuperAdmin, type AppRole, type SeccionSoloSuperAdmin } from "@/hooks/useUserRole";
 import type { ManagedUser } from "@/hooks/useUsersManagement";
 
 export interface PermisoSeccion {
@@ -25,14 +25,16 @@ export interface PermisoSeccion {
 }
 
 type Seccion = (typeof SECTIONS)[number];
-type SeccionConfigurable = Seccion;
+/** Las que se dan desde Usuarios: todas menos las del Super Admin (Tráfico web y RRSS, 30/11/2026). */
+type SeccionConfigurable = Exclude<Seccion, { key: SeccionSoloSuperAdmin }>;
 
 /**
  * Secciones que se configuran desde Usuarios. Desde el 06/11/2026 también
  * «usuarios» (antes iba por el rol admin): un solo interruptor, «Puede ver», que
  * deja consultar la lista en el admin panel; gestionarla es solo del super admin.
+ * Desde el 30/11/2026 sin Tráfico web ni RRSS: son solo del super admin (SECCIONES_SOLO_SUPER_ADMIN).
  */
-export const SECCIONES_CONFIGURABLES: SeccionConfigurable[] = [...SECTIONS];
+export const SECCIONES_CONFIGURABLES: SeccionConfigurable[] = SECTIONS.filter((s): s is SeccionConfigurable => !esSeccionSoloSuperAdmin(s.key));
 
 /**
  * Qué desbloquea «Puede editar» en cada sección, tal como está HOY el panel. Si una sección empieza a
@@ -53,12 +55,8 @@ export const AYUDA_EDICION: Record<SeccionConfigurable["key"], string> = {
     "cambiar los textos de la web (datos del negocio, servicios y preguntas frecuentes) y sus imágenes, y subir fotos sueltas para ellas. Con solo «Ver» se consultan.",
   presupuestos:
     "crear, modificar, enviar y borrar presupuestos y atender las solicitudes que llegan de la web. Con solo «Ver» se consultan.",
-  trafico_web:
-    "cambiar los pesos por página de la estimación de transferencia. Con solo «Ver» se consultan las visitas de la web y lo que hacen los visitantes (calculadora, solicitudes, WhatsApp…).",
   newsletter:
     "crear y enviar newsletters (también la prueba y «Crear con IA»), guardar plantillas, añadir, importar, dar de baja y borrar suscriptores y cambiar los ajustes de envío. Con solo «Ver» se consultan los suscriptores, los envíos y las estadísticas, y se exportan.",
-  rrss:
-    "crear, publicar y programar en Instagram y Facebook (también con las fotos de la web y la ayuda de la IA), aceptar campañas, conectar o desconectar la cuenta de Meta y cambiar el estilo de los textos. Con solo «Ver» se consultan las publicaciones, el calendario, las métricas y la conexión.",
   usuarios:
     "consultar en el admin panel la lista de usuarios y sus permisos. Crear, borrar, bloquear y cambiar permisos es solo del super admin.",
 };
