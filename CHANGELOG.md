@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.9.0] - 2026-11-30
+
+Objetivo: Tráfico web y RRSS, solo para el super admin
+
+### Añadido
+- Tráfico web y RRSS pasan al Super Admin (solo super admin) ([#17](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/17))
+
 ## [1.8.0] - 2026-11-30
 
 Objetivo: Presupuestos: solo los de la web, con los datos del cliente
