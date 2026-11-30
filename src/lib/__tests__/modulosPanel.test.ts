@@ -36,7 +36,7 @@ describe("catálogo completo: cada ruta de App.tsx está en un módulo o fuera c
   it("lee las rutas de App.tsx (si cambia la forma de escribirlas, hay que cambiar esta prueba)", () => {
     expect(App).toBeTypeOf("function");
     expect(rutasApp.length).toBeGreaterThan(10);
-    expect(paginasEquipo).toEqual(["/", "/dashboard", "/facturas", "/web", "/presupuestos", "/newsletter", "/usuarios", "/avisos", "/ayuda", "/peticiones"]);
+    expect(paginasEquipo).toEqual(["/", "/dashboard", "/facturas", "/web", "/presupuestos", "/visitas", "/newsletter", "/usuarios", "/avisos", "/ayuda", "/peticiones"]);
   });
 
   it.each(rutasApp)("%s", (ruta) => {
@@ -114,7 +114,7 @@ describe("forma del catálogo", () => {
   });
 
   it("el menú lateral, en el orden de siempre", () => {
-    expect(MODULOS_MENU.map((m) => m.nombre)).toEqual(["Dashboard", "Facturas", "Web", "Presupuestos", "Newsletter", "Usuarios", "Nueva petición", "Ayuda"]);
+    expect(MODULOS_MENU.map((m) => m.nombre)).toEqual(["Dashboard", "Facturas", "Web", "Presupuestos", "Visitas técnicas", "Newsletter", "Usuarios", "Nueva petición", "Ayuda"]);
   });
 
   it("Facturas: se puede apagar y sale con «Ver» en Facturas o con solo «Facturas · Subida»", () => {
@@ -154,10 +154,10 @@ describe("forma del catálogo", () => {
     expect(fuenteApp).toMatch(/path="\/trafico-web" element=\{<RedirigirConConsulta a="\/super-admin\/trafico-web" \/>\}/);
   });
 
-  it("Newsletter: se puede apagar, va tras Presupuestos en su grupo «Marketing» y sale con «Ver» en Newsletter", () => {
+  it("Newsletter: se puede apagar, va tras Visitas técnicas en su grupo «Marketing» y sale con «Ver» en Newsletter", () => {
     const n = moduloPorClave("newsletter")!;
     expect(n).toMatchObject({ rutas: ["/newsletter"], desactivable: true, enMenu: true, grupo: "marketing", secciones: ["newsletter"] });
-    expect(MODULOS_PANEL.map((m) => m.clave).indexOf("newsletter")).toBe(MODULOS_PANEL.map((m) => m.clave).indexOf("presupuestos") + 1);
+    expect(MODULOS_PANEL.map((m) => m.clave).indexOf("newsletter")).toBe(MODULOS_PANEL.map((m) => m.clave).indexOf("visitas") + 1);
     expect(tienePermisoModulo(n, [{ section_key: "newsletter", can_view: true }], false)).toBe(true);
     expect(tienePermisoModulo(n, [{ section_key: "presupuestos", can_view: true }], false)).toBe(false);
     expect(tienePermisoModulo(n, [], true)).toBe(true);
@@ -188,6 +188,7 @@ describe("moduloDeRuta", () => {
     ["/facturas", "facturas"],
     ["/web", "web"],
     ["/presupuestos", "presupuestos"],
+    ["/visitas", "visitas"],
     ["/newsletter", "newsletter"],
     ["/peticiones", "peticiones"],
     ["/avisos", "avisos"],

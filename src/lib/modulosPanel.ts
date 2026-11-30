@@ -17,7 +17,7 @@
 // ============================================================================
 import type { ComponentType, SVGProps } from "react";
 import { matchPath } from "react-router-dom";
-import { Bell, FileText, Globe, HelpCircle, LayoutDashboard, Mail, MessageSquarePlus, Receipt, Shield, UserRound } from "lucide-react";
+import { Bell, CalendarClock, FileText, Globe, HelpCircle, LayoutDashboard, Mail, MessageSquarePlus, Receipt, Shield, UserRound } from "lucide-react";
 import type { SectionKey } from "@/hooks/useUserRole";
 
 export type IconoModulo = ComponentType<SVGProps<SVGSVGElement>>;
@@ -114,6 +114,17 @@ export const MODULOS_PANEL: readonly ModuloPanel[] = [
     icono: FileText,
     grupo: "web",
     secciones: ["presupuestos"],
+    desactivable: true,
+    enMenu: true,
+  },
+  {
+    clave: "visitas",
+    nombre: "Visitas técnicas",
+    descripcion: "Visitas técnicas que reservan los clientes en la web en las franjas del jefe, con Google Calendar y la ruta de cada día optimizada (con confirmación del cliente).",
+    rutas: ["/visitas"],
+    icono: CalendarClock,
+    grupo: "web",
+    secciones: ["visitas"],
     desactivable: true,
     enMenu: true,
   },

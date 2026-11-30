@@ -253,3 +253,16 @@ verify_jwt = true
 # Ver supabase/functions/web-chat/logica.ts.
 [functions.web-chat]
 verify_jwt = false
+
+# Visitas técnicas (docs/VISITAS.md). visitas-web es PÚBLICA (la web reserva y el cliente responde a un cambio de
+# hora): campo trampa, validación y límites por huella de IP (visitas_pasar_limite); el enlace del cliente va firmado
+# con HMAC. visitas-google-oauth es la vuelta del permiso de Google (state de un solo uso). visitas-programador la
+# llama pg_cron con x-ocr-secret. visitas-panel exige JWT + sección «visitas».
+[functions.visitas-web]
+verify_jwt = false
+
+[functions.visitas-google-oauth]
+verify_jwt = false
+
+[functions.visitas-programador]
+verify_jwt = false

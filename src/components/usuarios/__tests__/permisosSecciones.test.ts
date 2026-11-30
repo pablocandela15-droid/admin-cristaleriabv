@@ -47,6 +47,7 @@ describe("SECCIONES_CONFIGURABLES", () => {
       ["web_tarifas", "Web · Tarifas"],
       ["web_contenido", "Web · Contenido"],
       ["presupuestos", "Presupuestos"],
+      ["visitas", "Visitas técnicas"],
       ["newsletter", "Newsletter"],
       ["usuarios", "Usuarios"],
     ]);
@@ -92,6 +93,7 @@ describe("permisosParaEditar", () => {
       permiso("web_tarifas", false, false),
       permiso("web_contenido", false, false),
       permiso("presupuestos", false, false),
+      permiso("visitas", false, false),
       permiso("newsletter", false, false),
       permiso("usuarios", false, false),
     ]);
@@ -109,7 +111,7 @@ describe("permisosParaEditar", () => {
       permiso("trabajadores", true, true),
     ]);
     expect(permisos.map((p) => p.section_key)).toEqual([
-      "dashboard", "facturas", "facturas_subida", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "newsletter", "usuarios",
+      "dashboard", "facturas", "facturas_subida", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter", "usuarios",
     ]);
     expect(permisos.every((p) => !p.can_view && !p.can_edit)).toBe(true);
   });
@@ -126,7 +128,7 @@ describe("«Usuarios» y «Facturas · Subida»: un solo interruptor (en can_vie
 
   it("Facturas: «Puede editar» cuenta para el rol; «Facturas · Subida» no", () => {
     // Admin si edita en todas las que cuentan (Facturas, las tres de Web, Presupuestos y Newsletter); en alguna, manager.
-    expect(rolSegunPermisos(["facturas", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "newsletter"].map((k) => permiso(k, true, true)))).toBe("admin");
+    expect(rolSegunPermisos(["facturas", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter"].map((k) => permiso(k, true, true)))).toBe("admin");
     expect(rolSegunPermisos([permiso("facturas", true, true)])).toBe("manager");
     expect(rolSegunPermisos([permiso("facturas", true, false), permiso("facturas_subida", true, false)])).toBe("staff");
     expect(AYUDA_EDICION.facturas_subida).toMatch(/Cargar/);

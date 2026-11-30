@@ -55,6 +55,8 @@ export const AYUDA_EDICION: Record<SeccionConfigurable["key"], string> = {
     "cambiar los textos de la web (datos del negocio, servicios y preguntas frecuentes) y sus imágenes, y subir fotos sueltas para ellas. Con solo «Ver» se consultan.",
   presupuestos:
     "crear, modificar, enviar y borrar presupuestos y atender las solicitudes que llegan de la web. Con solo «Ver» se consultan.",
+  visitas:
+    "apuntar, cambiar de hora y cancelar visitas, optimizar la ruta de un día, enviar las propuestas de cambio por WhatsApp, conectar Google Calendar y cambiar las franjas y duraciones. Con solo «Ver» se consultan la agenda y las propuestas.",
   newsletter:
     "crear y enviar newsletters (también la prueba y «Crear con IA»), guardar plantillas, añadir, importar, dar de baja y borrar suscriptores y cambiar los ajustes de envío. Con solo «Ver» se consultan los suscriptores, los envíos y las estadísticas, y se exportan.",
   usuarios:
