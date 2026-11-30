@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   Calculator,
-  Copy,
   Download,
   FileQuestion,
   Loader2,
@@ -29,7 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EstadoErrorCarga } from "@/components/EstadoErrorCarga";
 import { EtiquetaSoloLectura } from "@/components/panel/EtiquetaSoloLectura";
 import { BarraGuardar } from "@/components/web/contenido/BarraGuardar";
@@ -44,7 +43,6 @@ import {
   useBorrarPresupuesto,
   useCambiarEstado,
   useCambiarLinea,
-  useCrearPresupuesto,
   useGuardarPresupuesto,
   useOrdenarLineas,
   usePresupuesto,
@@ -54,7 +52,7 @@ import { useContenidoWeb } from "@/hooks/useWebContenido";
 import { cn } from "@/lib/utils";
 import { condicionesConValidez, condicionesPorDefecto, negocioParaDocumentos } from "@/lib/presupuestos/documento";
 import { enlaceEmail, enlaceWhatsApp } from "@/lib/presupuestos/envio";
-import { accionesDeEstado, fechaCorta, hoyIso, validoHasta, type AccionEstado } from "@/lib/presupuestos/estados";
+import { accionesDeEstado, fechaCorta, validoHasta, type AccionEstado } from "@/lib/presupuestos/estados";
 import {
   cambiosFormulario,
   erroresFormulario,
@@ -83,7 +81,7 @@ interface EditorPresupuestoProps {
 /**
  * Presupuestos › un presupuesto (`/presupuestos?id=…`): cliente, líneas (calculadora o a mano), totales con descuento
  * e IVA, condiciones y notas internas; estado (solicitud → borrador → enviado → aceptado o rechazado), PDF, WhatsApp,
- * correo, duplicar y borrar. Con solo «Ver», todo en lectura (y el PDF se puede descargar).
+ * correo y borrar (sin «Duplicar»: la copia no llegaría de la web y no saldría en la lista). Con solo «Ver», todo en lectura (y el PDF se puede descargar).
  */
 export function EditorPresupuesto({ id, puedeEditar, cargandoPermisos, onVolver, onAbrir }: EditorPresupuestoProps) {
   const { data, isLoading, error, refetch } = usePresupuesto(id);
@@ -140,7 +138,6 @@ function Editor({ p, puedeEditar, cargandoPermisos, volver, onVolver, onAbrir }:
 
   const guardar = useGuardarPresupuesto();
   const cambiarEstado = useCambiarEstado();
-  const crear = useCrearPresupuesto();
   const borrar = useBorrarPresupuesto();
   const anadirLinea = useAnadirLinea();
   const cambiarLinea = useCambiarLinea();
@@ -171,7 +168,7 @@ function Editor({ p, puedeEditar, cargandoPermisos, volver, onVolver, onAbrir }:
   const enPantalla = useMemo(() => presupuestoEnPantalla(p, form), [p, form]);
   const totales = calcularTotales(p.lineas, enPantalla.descuento_pct, enPantalla.iva_pct);
   const esSolicitud = p.estado === "solicitud";
-  const ocupado = guardar.isPending || cambiarEstado.isPending || crear.isPending || borrar.isPending;
+  const ocupado = guardar.isPending || cambiarEstado.isPending || borrar.isPending;
 
   const guardarCabecera = async () => {
     const cambios = cambiosFormulario(form, p);
@@ -229,43 +226,13 @@ function Editor({ p, puedeEditar, cargandoPermisos, volver, onVolver, onAbrir }:
     if (cambios.length) ordenarLineas.mutate({ presupuestoId: p.id, cambios });
   };
 
-  // ── Estado, duplicar y borrar ───────────────────────────────────────────
+  // ── Estado y borrar ───────────────────────────────────────────
   const aplicarEstado = (accion: AccionEstado) =>
     cambiarEstado.mutate({
       presupuesto: p,
       destino: accion.destino,
       condicionesSiFaltan: esSolicitud && accion.destino === "borrador" && !form.condiciones.trim() ? condicionesPorDefecto(tarifas.precios.priceNote, enPantalla.validez_dias) : undefined,
     });
-
-  const duplicar = async () => {
-    if (!(await asegurarGuardado())) return;
-    const copia = presupuestoEnPantalla(p, form);
-    crear.mutate(
-      {
-        cabecera: {
-          cliente_nombre: copia.cliente_nombre,
-          cliente_telefono: copia.cliente_telefono,
-          cliente_email: copia.cliente_email,
-          cliente_direccion: copia.cliente_direccion,
-          cliente_poblacion: copia.cliente_poblacion,
-          condiciones: copia.condiciones,
-          notas_internas: copia.notas_internas,
-          validez_dias: copia.validez_dias,
-          descuento_pct: copia.descuento_pct,
-          iva_pct: copia.iva_pct,
-          fecha: hoyIso(),
-          estado: "borrador",
-        },
-        lineas: copiarLineas(p.lineas),
-      },
-      {
-        onSuccess: ({ id, numero }) => {
-          toast.success(`Copia creada: ${numero}`, { description: `Es un borrador nuevo con las líneas de ${p.numero}.` });
-          onAbrir(id);
-        },
-      },
-    );
-  };
 
   // ── PDF y envíos ────────────────────────────────────────────────────────
   const descargarPdf = async (): Promise<string | null> => {
@@ -346,11 +313,6 @@ function Editor({ p, puedeEditar, cargandoPermisos, volver, onVolver, onAbrir }:
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => void duplicar()}>
-                    <Copy className="mr-2 h-4 w-4" aria-hidden="true" />
-                    Duplicar
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
                   <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setABorrar(true)}>
                     <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
                     Borrar…

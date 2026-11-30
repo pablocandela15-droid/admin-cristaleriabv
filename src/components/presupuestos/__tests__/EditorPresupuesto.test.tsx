@@ -236,18 +236,6 @@ describe("estado", () => {
     expect(h.mut.borrar.mutate).toHaveBeenCalledWith(expect.objectContaining({ id: "p1", numero: "P-2026-0001" }), expect.anything());
     expect(onVolver).toHaveBeenCalled();
   });
-
-  it("duplicar crea un borrador con las mismas líneas y lo abre", async () => {
-    montar(conLineas({ estado: "aceptado", lineas: [lineaDePrueba()] }));
-    fireEvent.keyDown(screen.getByRole("button", { name: "Más acciones" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("menuitem", { name: /Duplicar/ }));
-    await vi.waitFor(() => expect(h.mut.crear.mutate).toHaveBeenCalled());
-    const args = argumentos<ArgsCrear>(h.mut.crear.mutate);
-    expect(args.cabecera).toMatchObject({ cliente_nombre: "Juan Pérez", estado: "borrador" });
-    expect(args.lineas).toHaveLength(1);
-    expect(args.lineas?.[0]).not.toHaveProperty("id");
-    expect(onAbrir).toHaveBeenCalledWith("p-nuevo");
-  });
 });
 
 describe("PDF y envíos", () => {

@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ChevronRight, FilePlus2, FileText, Inbox, Loader2, MessageSquareQuote, Search, X } from "lucide-react";
+import { useMemo, type MouseEvent } from "react";
+import { ChevronRight, FileText, Inbox, Loader2, Mail, MapPin, MessageSquareQuote, Phone, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs } from "@/components/ui/tabs";
@@ -9,7 +9,6 @@ import { EstadoErrorCarga } from "@/components/EstadoErrorCarga";
 import { BotonAyuda } from "@/components/ayuda/BotonAyuda";
 import { EtiquetaSoloLectura } from "@/components/panel/EtiquetaSoloLectura";
 import { EtiquetasPresupuesto } from "@/components/presupuestos/Etiquetas";
-import { NuevoPresupuestoDialog } from "@/components/presupuestos/NuevoPresupuestoDialog";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useCambiarEstado, usePresupuestos, type PresupuestoLista } from "@/hooks/usePresupuestos";
 import { useTarifasCalculadora } from "@/hooks/useTarifasCalculadora";
@@ -30,16 +29,15 @@ interface ListaPresupuestosProps {
 }
 
 /**
- * Presupuestos › lista: número, cliente, fecha, estado (y «Caducado», y «Web» si llegó de la calculadora) y total.
- * Filtro por estado con las solicitudes pendientes contadas, búsqueda por número, cliente o teléfono y «Nuevo
- * presupuesto». Las solicitudes de la web enseñan lo que escribió el cliente y el precio que vio, y se convierten en
- * borrador con un clic. Tabla en pantallas anchas; tarjetas en el móvil.
+ * Presupuestos › lista: solo los que llegan desde la calculadora de la web (petición del dueño, 30/11/2026), con los
+ * datos del cliente (nombre, teléfono, correo, población y dirección), lo que pidió, su comentario y el precio que vio.
+ * Filtro por estado con las solicitudes pendientes contadas y búsqueda por número, cliente o teléfono. Las
+ * solicitudes se convierten en borrador con un clic. Tabla en pantallas anchas; tarjetas en el móvil.
  */
 export function ListaPresupuestos({ puedeEditar, cargandoPermisos, onAbrir, estado, onEstado, busqueda, onBusqueda }: ListaPresupuestosProps) {
   const { data: todos = [], isLoading, error, refetch } = usePresupuestos();
   const cambiarEstado = useCambiarEstado();
   const { precios } = useTarifasCalculadora({ enabled: puedeEditar });
-  const [nuevo, setNuevo] = useState(false);
   const movil = useIsMobile();
   const hoy = hoyIso();
 
@@ -70,17 +68,11 @@ export function ListaPresupuestos({ puedeEditar, cargandoPermisos, onAbrir, esta
             {!puedeEditar && !cargandoPermisos && <EtiquetaSoloLectura />}
           </div>
           <p className="text-sm text-muted-foreground">
-            Prepara presupuestos con la calculadora de la web (con las tarifas de hoy), descárgalos en PDF y envíalos por WhatsApp o
-            correo. Aquí llegan también las solicitudes de la calculadora de la web.
+            Las solicitudes de presupuesto que mandan los clientes desde la calculadora de la web, con sus datos de contacto y lo
+            que han pedido. Ábrelas para preparar el presupuesto, descargarlo en PDF y enviarlo por WhatsApp o correo.
           </p>
         </div>
         <div className="flex items-center gap-1">
-          {puedeEditar && (
-            <Button onClick={() => setNuevo(true)} className="gap-1.5" data-tour="presupuestos-nuevo">
-              <FilePlus2 className="h-4 w-4" aria-hidden="true" />
-              Nuevo presupuesto
-            </Button>
-          )}
           <BotonAyuda seccion="presupuestos" />
         </div>
       </header>
@@ -130,9 +122,9 @@ export function ListaPresupuestos({ puedeEditar, cargandoPermisos, onAbrir, esta
                 ? busqueda
                   ? `Ningún presupuesto coincide con «${busqueda}».`
                   : "No hay presupuestos en este estado."
-                : "Aún no hay ningún presupuesto."}
+                : "Aún no ha llegado ninguna solicitud desde la web."}
             </p>
-            {!todos.length && puedeEditar && <p className="text-xs">Crea el primero con «Nuevo presupuesto». Las solicitudes de la web aparecerán aquí solas.</p>}
+            {!todos.length && <p className="text-xs">Cuando un cliente pida presupuesto en la calculadora de la web, aparecerá aquí solo.</p>}
           </div>
         ) : movil ? (
           <ul className="space-y-2" aria-label="Presupuestos">
@@ -167,12 +159,8 @@ export function ListaPresupuestos({ puedeEditar, cargandoPermisos, onAbrir, esta
                     </TableCell>
                     <TableCell className="min-w-0">
                       <div className="font-medium">{p.cliente_nombre}</div>
-                      {(p.cliente_telefono || p.cliente_poblacion) && (
-                        <div className="text-xs text-muted-foreground">{[p.cliente_telefono, p.cliente_poblacion].filter(Boolean).join(" · ")}</div>
-                      )}
-                      {p.estado === "solicitud" && (
-                        <Solicitud p={p} onConvertir={puedeEditar ? convertir : undefined} convirtiendo={cambiarEstado.isPending} />
-                      )}
+                      <DatosCliente p={p} />
+                      <Solicitud p={p} onConvertir={puedeEditar && p.estado === "solicitud" ? convertir : undefined} convirtiendo={cambiarEstado.isPending} />
                     </TableCell>
                     <TableCell className="tabular-nums text-muted-foreground">{fechaCorta(p.fecha)}</TableCell>
                     <TableCell>
@@ -194,18 +182,60 @@ export function ListaPresupuestos({ puedeEditar, cargandoPermisos, onAbrir, esta
           </p>
         )}
       </div>
-
-      {puedeEditar && <NuevoPresupuestoDialog abierto={nuevo} onCerrar={() => setNuevo(false)} onCreado={onAbrir} notaPrecio={precios.priceNote} />}
     </div>
   );
 }
 
 const cuantos = (n: number) => (n === 1 ? "1 presupuesto" : `${n.toLocaleString("es-ES")} presupuestos`);
 
-/** Lo que escribió el cliente en la web, el precio que vio y «Convertir en borrador». */
-function Solicitud({ p, onConvertir, convirtiendo }: { p: PresupuestoLista; onConvertir?: (p: PresupuestoLista) => void; convirtiendo: boolean }) {
+const parar = (e: MouseEvent) => e.stopPropagation();
+
+/** Cómo contactar con el cliente: teléfono y correo (se pueden pulsar), población y dirección. */
+function DatosCliente({ p }: { p: PresupuestoLista }) {
+  const lugar = [p.cliente_direccion, p.cliente_poblacion].filter(Boolean).join(", ");
+  if (!p.cliente_telefono && !p.cliente_email && !lugar) return null;
   return (
-    <div className="mt-2 space-y-2 rounded-md border border-amber-200 bg-amber-50/60 p-2 text-xs dark:border-amber-900 dark:bg-amber-950/30" data-testid="solicitud-web">
+    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="datos-cliente">
+      {p.cliente_telefono && (
+        <a href={`tel:${p.cliente_telefono.replace(/[^\d+]/g, "")}`} onClick={parar} className="inline-flex items-center gap-1 hover:text-foreground hover:underline">
+          <Phone className="h-3 w-3" aria-hidden="true" />
+          {p.cliente_telefono}
+        </a>
+      )}
+      {p.cliente_email && (
+        <a href={`mailto:${p.cliente_email}`} onClick={parar} className="inline-flex min-w-0 items-center gap-1 break-all hover:text-foreground hover:underline">
+          <Mail className="h-3 w-3 shrink-0" aria-hidden="true" />
+          {p.cliente_email}
+        </a>
+      )}
+      {lugar && (
+        <span className="inline-flex items-center gap-1">
+          <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+          {lugar}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Lo que pidió el cliente en la web (y lo que escribió), el precio que vio y, si sigue sin atender, «Convertir en borrador». */
+function Solicitud({ p, onConvertir, convirtiendo }: { p: PresupuestoLista; onConvertir?: (p: PresupuestoLista) => void; convirtiendo: boolean }) {
+  const pendiente = p.estado === "solicitud";
+  return (
+    <div
+      className={
+        pendiente
+          ? "mt-2 space-y-2 rounded-md border border-amber-200 bg-amber-50/60 p-2 text-xs dark:border-amber-900 dark:bg-amber-950/30"
+          : "mt-2 space-y-2 rounded-md border bg-muted/40 p-2 text-xs"
+      }
+      data-testid="solicitud-web"
+    >
+      {p.pedido && (
+        <div className="space-y-0.5" data-testid="pedido-web">
+          <p className="font-medium text-foreground">Ha pedido: {p.pedido.descripcion}</p>
+          {p.pedido.detalle && <p className="line-clamp-4 whitespace-pre-wrap break-words text-muted-foreground">{p.pedido.detalle}</p>}
+        </div>
+      )}
       {p.notas_cliente ? (
         <p className="flex gap-1.5 whitespace-pre-wrap break-words text-foreground">
           <MessageSquareQuote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -258,15 +288,13 @@ function TarjetaPresupuesto({
           <span className="font-semibold tabular-nums">{eurosCentimos(p.total)}</span>
         </div>
         <div className="mt-0.5 truncate font-medium">{p.cliente_nombre}</div>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-          <span className="tabular-nums">{fechaCorta(p.fecha)}</span>
-          {p.cliente_telefono && <span>· {p.cliente_telefono}</span>}
-        </div>
+        <div className="mt-1 text-xs tabular-nums text-muted-foreground">{fechaCorta(p.fecha)}</div>
         <div className="mt-2">
           <EtiquetasPresupuesto presupuesto={p} hoy={hoy} />
         </div>
       </button>
-      {p.estado === "solicitud" && <Solicitud p={p} onConvertir={onConvertir} convirtiendo={convirtiendo} />}
+      <DatosCliente p={p} />
+      <Solicitud p={p} onConvertir={p.estado === "solicitud" ? onConvertir : undefined} convirtiendo={convirtiendo} />
     </div>
   );
 }
