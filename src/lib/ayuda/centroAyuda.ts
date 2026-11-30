@@ -225,7 +225,7 @@ export const FICHAS_AYUDA: FichaAyuda[] = [
   {
     seccion: "trafico_web",
     titulo: "Tráfico web",
-    ruta: "/trafico-web",
+    ruta: "/super-admin/trafico-web",
     queEs:
       "Aquí ves cuánta gente entra en la web de la cristalería y qué hace en ella: las visitas de cada día, las páginas más vistas, de dónde llegan y cuántos usan la calculadora, piden presupuesto, pulsan WhatsApp o llaman. Las cifras se ponen al día solas cada noche.",
     grupos: [
@@ -342,7 +342,7 @@ export const FICHAS_AYUDA: FichaAyuda[] = [
   {
     seccion: "rrss",
     titulo: "RRSS",
-    ruta: "/rrss",
+    ruta: "/super-admin/rrss",
     queEs:
       "Aquí publicas en Instagram y en la página de Facebook de la cristalería: fotos de los trabajos, carruseles, reels e historias, al momento o programadas. La IA te ayuda con los textos, las ideas y las campañas, y ves qué funciona mejor.",
     grupos: [

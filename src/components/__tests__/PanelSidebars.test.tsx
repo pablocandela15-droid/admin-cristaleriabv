@@ -133,7 +133,7 @@ function renderSuperAdmin(ruta = "/super-admin", { defaultOpen = true } = {}) {
 }
 
 describe("menú del Super Admin", () => {
-  it("los módulos agrupados: «Administración», «Costes» y «Web», sin «Más módulos»", () => {
+  it("los módulos agrupados: «Administración», «Costes», «Web» y «Marketing», sin «Más módulos»", () => {
     renderSuperAdmin();
     expect(screen.getAllByRole("link").map((l) => l.getAttribute("aria-label"))).toEqual([
       "Control del Panel", "Usuarios", "Auditoría",
@@ -144,6 +144,8 @@ describe("menú del Super Admin", () => {
       "Gestor Gasto", "Servicios",
       // Logs (24/11/2026): actividad de la web, errores e incidencias.
       "Logs",
+      // Tráfico web y RRSS (30/11/2026): antes del Admin Panel, ahora solo del super admin.
+      "Tráfico web", "RRSS",
     ]);
     expect(
       within(screen.getByRole("list", { name: "Administración" })).getAllByRole("link").map((l) => l.getAttribute("aria-label")),
@@ -153,6 +155,8 @@ describe("menú del Super Admin", () => {
     ).toEqual(["Gestor Gasto", "Servicios"]);
     const logs = within(screen.getByRole("list", { name: "Web" })).getByRole("link", { name: "Logs" });
     expect(logs).toHaveAttribute("href", "/super-admin/logs");
+    expect(within(screen.getByRole("list", { name: "Web" })).getByRole("link", { name: "Tráfico web" })).toHaveAttribute("href", "/super-admin/trafico-web");
+    expect(within(screen.getByRole("list", { name: "Marketing" })).getByRole("link", { name: "RRSS" })).toHaveAttribute("href", "/super-admin/rrss");
     expect(screen.queryByTestId("mas-modulos")).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Web y clientes" })).not.toBeInTheDocument();
   });
@@ -316,7 +320,7 @@ describe("menú del panel normal · cabecera con el negocio", () => {
       </MemoryRouter>,
     );
     expect(screen.getAllByRole("link").map((l) => l.getAttribute("aria-label"))).toEqual([
-      "Dashboard", "Facturas", "Web", "Presupuestos", "Tráfico web", "Newsletter", "RRSS", "Usuarios", "Nueva petición", "Ayuda",
+      "Dashboard", "Facturas", "Web", "Presupuestos", "Newsletter", "Usuarios", "Nueva petición", "Ayuda",
     ]);
   });
 });

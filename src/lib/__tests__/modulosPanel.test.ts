@@ -36,7 +36,7 @@ describe("catálogo completo: cada ruta de App.tsx está en un módulo o fuera c
   it("lee las rutas de App.tsx (si cambia la forma de escribirlas, hay que cambiar esta prueba)", () => {
     expect(App).toBeTypeOf("function");
     expect(rutasApp.length).toBeGreaterThan(10);
-    expect(paginasEquipo).toEqual(["/", "/dashboard", "/facturas", "/web", "/presupuestos", "/trafico-web", "/newsletter", "/rrss", "/usuarios", "/avisos", "/ayuda", "/peticiones"]);
+    expect(paginasEquipo).toEqual(["/", "/dashboard", "/facturas", "/web", "/presupuestos", "/newsletter", "/usuarios", "/avisos", "/ayuda", "/peticiones"]);
   });
 
   it.each(rutasApp)("%s", (ruta) => {
@@ -114,7 +114,7 @@ describe("forma del catálogo", () => {
   });
 
   it("el menú lateral, en el orden de siempre", () => {
-    expect(MODULOS_MENU.map((m) => m.nombre)).toEqual(["Dashboard", "Facturas", "Web", "Presupuestos", "Tráfico web", "Newsletter", "RRSS", "Usuarios", "Nueva petición", "Ayuda"]);
+    expect(MODULOS_MENU.map((m) => m.nombre)).toEqual(["Dashboard", "Facturas", "Web", "Presupuestos", "Newsletter", "Usuarios", "Nueva petición", "Ayuda"]);
   });
 
   it("Facturas: se puede apagar y sale con «Ver» en Facturas o con solo «Facturas · Subida»", () => {
@@ -141,32 +141,26 @@ describe("forma del catálogo", () => {
     expect(tienePermisoModulo(p, [{ section_key: "web_tarifas", can_view: true }], false)).toBe(false);
   });
 
-  it("Tráfico web: se puede apagar, va tras Presupuestos («Web y clientes») y sale con «Ver» en Tráfico web", () => {
-    const t = moduloPorClave("trafico_web")!;
-    expect(t).toMatchObject({ rutas: ["/trafico-web"], desactivable: true, enMenu: true, grupo: "web", secciones: ["trafico_web"] });
-    expect(MODULOS_PANEL.map((m) => m.clave).indexOf("trafico_web")).toBe(MODULOS_PANEL.map((m) => m.clave).indexOf("presupuestos") + 1);
-    expect(tienePermisoModulo(t, [{ section_key: "trafico_web", can_view: true }], false)).toBe(true);
-    expect(tienePermisoModulo(t, [{ section_key: "presupuestos", can_view: true }], false)).toBe(false);
-    // Super Admin › Logs no es del equipo: fuera del catálogo.
-    expect(moduloDeRuta("/super-admin/logs")).toBeUndefined();
+  it("Tráfico web y RRSS son del Super Admin (30/11/2026): fuera del catálogo; sus direcciones viejas redirigen", () => {
+    expect(moduloPorClave("trafico_web")).toBeUndefined();
+    expect(moduloPorClave("rrss")).toBeUndefined();
+    for (const ruta of ["/super-admin/trafico-web", "/super-admin/rrss", "/super-admin/logs", "/trafico-web", "/rrss"]) {
+      expect(moduloDeRuta(ruta), ruta).toBeUndefined();
+      expect(rutaFueraDelCatalogo(ruta), ruta).toEqual(expect.any(String));
+    }
+    expect(fuenteApp).toMatch(/path="\/super-admin\/trafico-web" element=\{paginaSuperAdmin\(/);
+    expect(fuenteApp).toMatch(/path="\/super-admin\/rrss" element=\{paginaSuperAdmin\(/);
+    expect(fuenteApp).toMatch(/path="\/rrss" element=\{<RedirigirConConsulta a="\/super-admin\/rrss" \/>\}/);
+    expect(fuenteApp).toMatch(/path="\/trafico-web" element=\{<RedirigirConConsulta a="\/super-admin\/trafico-web" \/>\}/);
   });
 
-  it("Newsletter: se puede apagar, va tras Tráfico web en su grupo «Marketing» y sale con «Ver» en Newsletter", () => {
+  it("Newsletter: se puede apagar, va tras Presupuestos en su grupo «Marketing» y sale con «Ver» en Newsletter", () => {
     const n = moduloPorClave("newsletter")!;
     expect(n).toMatchObject({ rutas: ["/newsletter"], desactivable: true, enMenu: true, grupo: "marketing", secciones: ["newsletter"] });
-    expect(MODULOS_PANEL.map((m) => m.clave).indexOf("newsletter")).toBe(MODULOS_PANEL.map((m) => m.clave).indexOf("trafico_web") + 1);
+    expect(MODULOS_PANEL.map((m) => m.clave).indexOf("newsletter")).toBe(MODULOS_PANEL.map((m) => m.clave).indexOf("presupuestos") + 1);
     expect(tienePermisoModulo(n, [{ section_key: "newsletter", can_view: true }], false)).toBe(true);
-    expect(tienePermisoModulo(n, [{ section_key: "trafico_web", can_view: true }], false)).toBe(false);
+    expect(tienePermisoModulo(n, [{ section_key: "presupuestos", can_view: true }], false)).toBe(false);
     expect(tienePermisoModulo(n, [], true)).toBe(true);
-  });
-
-  it("RRSS: se puede apagar, va tras Newsletter en su grupo «Marketing» y sale con «Ver» en RRSS", () => {
-    const r = moduloPorClave("rrss")!;
-    expect(r).toMatchObject({ rutas: ["/rrss"], desactivable: true, enMenu: true, grupo: "marketing", secciones: ["rrss"] });
-    expect(MODULOS_PANEL.map((m) => m.clave).indexOf("rrss")).toBe(MODULOS_PANEL.map((m) => m.clave).indexOf("newsletter") + 1);
-    expect(tienePermisoModulo(r, [{ section_key: "rrss", can_view: true }], false)).toBe(true);
-    expect(tienePermisoModulo(r, [{ section_key: "newsletter", can_view: true }], false)).toBe(false);
-    expect(tienePermisoModulo(r, [], true)).toBe(true);
   });
 
   it("los permisos de cada módulo existen", () => {
@@ -194,9 +188,7 @@ describe("moduloDeRuta", () => {
     ["/facturas", "facturas"],
     ["/web", "web"],
     ["/presupuestos", "presupuestos"],
-    ["/trafico-web", "trafico_web"],
     ["/newsletter", "newsletter"],
-    ["/rrss", "rrss"],
     ["/peticiones", "peticiones"],
     ["/avisos", "avisos"],
     ["/ayuda", "ayuda"],
