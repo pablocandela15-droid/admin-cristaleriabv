@@ -1,0 +1,54 @@
+// web-chat: asistente virtual de la web con IA (pública, verify_jwt = false). La lógica está en ./logica.ts; aquí solo
+// los clientes de Supabase. Los ajustes (encendido, modelo, instrucciones y límites) se editan en Web › Asistente.
+// Secreto: OPENAI_API_KEY_CHATWEB o, si no está, OPENAI_API_KEY. Sin clave, la web responde en local con las FAQ.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
+import { exigirPermiso } from "../_shared/autorizacion.ts";
+import { claveOpenAI } from "../_shared/clave-openai.ts";
+import { ipCliente } from "../_shared/ip-cliente.ts";
+import { registrarUso } from "../_shared/registrar-uso-ia.ts";
+import { CORS, FUNCION, manejarWebChat, type Contenido, type Reserva } from "./logica.ts";
+
+const URL_SB = Deno.env.get("SUPABASE_URL") ?? "";
+const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const admin = createClient(URL_SB, SERVICIO, {
+  auth: { persistSession: false, autoRefreshToken: false },
+  global: { headers: { "x-audit-source": FUNCION } },
+});
+
+// web_contenido cambia poco: se guarda 60 s por instancia.
+let contenidoCache: { hasta: number; datos: Contenido } | null = null;
+async function leerContenido(): Promise<Contenido> {
+  if (contenidoCache && contenidoCache.hasta > Date.now()) return contenidoCache.datos;
+  const { data, error } = await admin.from("web_contenido").select("clave, valor").in("clave", ["negocio", "servicios", "faq"]);
+  if (error) throw new Error(error.message);
+  const datos: Contenido = {};
+  for (const fila of data ?? []) datos[fila.clave as string] = fila.valor;
+  contenidoCache = { hasta: Date.now() + 60_000, datos };
+  return datos;
+}
+
+Deno.serve((req: Request) =>
+  manejarWebChat(req, {
+    clave: claveOpenAI("chatweb"),
+    ip: ipCliente,
+    sal: SERVICIO,
+    autorizarPrueba: (r) => exigirPermiso(r, "web_contenido", "edit", { crearCliente: createClient, corsHeaders: CORS }),
+    async reservar(ipHash, prueba): Promise<Reserva> {
+      const { data, error } = await admin.rpc("web_asistente_reservar", { p_ip_hash: ipHash, p_prueba: prueba });
+      if (error) throw new Error(error.message);
+      const r = data as { ok?: boolean; id?: number; modelo?: string; instrucciones?: string; motivo?: string } | null;
+      if (r?.ok === true && typeof r.modelo === "string") {
+        return { ok: true, id: typeof r.id === "number" ? r.id : null, modelo: r.modelo, instrucciones: r.instrucciones ?? "" };
+      }
+      if (r?.ok === false && (r.motivo === "apagado" || r.motivo === "limite_ip" || r.motivo === "limite_dia" || r.motivo === "limite_gasto")) {
+        return { ok: false, motivo: r.motivo };
+      }
+      throw new Error("Respuesta inesperada de web_asistente_reservar");
+    },
+    async marcar(id, resultado) {
+      await admin.rpc("web_asistente_marcar", { p_id: id, p_resultado: resultado });
+    },
+    contenido: leerContenido,
+    registrar: (uso, opciones) => registrarUso(uso, { ...opciones, cliente: admin }),
+  }),
+);

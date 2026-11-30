@@ -245,3 +245,11 @@ verify_jwt = false
 # y día. Secreto OPENAI_API_KEY (sin él responde 503 «ia_no_disponible»). Ver rrss-ia/ia.ts.
 [functions.rrss-ia]
 verify_jwt = true
+
+# Web pública › asistente virtual con IA (20261130100000_web_asistente.sql): lo llama el chat de la web (cristaleriabv)
+# desde el navegador de cualquier visitante, sin sesión y con la clave publicable (no es un JWT). Pública a propósito y
+# con su propio control de abuso: límites por huella de IP y hora, por día y de gasto al mes en web_asistente_reservar()
+# (solo service role), historial y pregunta recortados. «Probar» (prueba: true) exige JWT + «Editar» en Contenido.
+# Ver supabase/functions/web-chat/logica.ts.
+[functions.web-chat]
+verify_jwt = false
