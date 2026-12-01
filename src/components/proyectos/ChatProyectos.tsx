@@ -5,9 +5,75 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { TextoFormateado } from "./TextoFormateado";
+import { FotoCatalogo } from "./FotoCatalogo";
 
 export type MensajeChat = { rol: "usuario" | "asistente"; texto: string; fuentes?: FuenteChat[]; error?: boolean };
-export type FuenteChat = { titulo: string; proveedor: string; pagina: number; url: string | null; uso_interno: boolean };
+export type FuenteChat = {
+  ref?: string; catalogo_id?: string; titulo: string; proveedor: string; pagina: number; url: string | null; uso_interno: boolean;
+  foto?: { marcar: string[] };
+};
+
+const REFS = /\[(c\d{1,3})\]/g;
+const sinRefs = (t: string) => t.replace(/\s*\[c\d{1,3}\]/g, "");
+
+/** Enlace a una página de catálogo. */
+function EnlaceFuente({ f }: { f: FuenteChat }) {
+  return (
+    <span className="flex items-start gap-1">
+      <BookOpen className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+      {f.url ? (
+        <a className="underline" href={`${f.url}#page=${f.pagina}`} target="_blank" rel="noreferrer">{f.proveedor} · {f.titulo}, pág. {f.pagina}</a>
+      ) : (
+        <span>{f.proveedor} · {f.titulo}, pág. {f.pagina}</span>
+      )}
+      {f.uso_interno && <span className="text-amber-700 dark:text-amber-400">(solo uso interno)</span>}
+    </span>
+  );
+}
+
+/** Respuesta del asistente: formato, y debajo de cada punto los enlaces (y la foto) de las páginas que cita. */
+function RespuestaAsistente({ m }: { m: MensajeChat }) {
+  const fuentes = m.fuentes ?? [];
+  const porRef = new Map(fuentes.filter((f) => f.ref).map((f) => [f.ref!, f]));
+  const citadas = new Set([...m.texto.matchAll(REFS)].map((x) => x[1]).filter((r) => porRef.has(r)));
+  const sueltas = fuentes.filter((f) => !f.ref || !citadas.has(f.ref));
+  const fotosPuestas = new Set<string>();
+  return (
+    <>
+      <TextoFormateado
+        texto={m.texto}
+        debajo={(refs) => {
+          const fs = refs.map((r) => porRef.get(r)).filter((f): f is FuenteChat => !!f);
+          if (!fs.length) return null;
+          return (
+            <div className="mt-1 space-y-1 text-xs" aria-label="Páginas del catálogo">
+              {fs.map((f) => {
+                const conFoto = f.foto && f.catalogo_id && !fotosPuestas.has(f.ref!);
+                if (conFoto) fotosPuestas.add(f.ref!);
+                return (
+                  <div key={f.ref}>
+                    <EnlaceFuente f={f} />
+                    {conFoto && <FotoCatalogo catalogoId={f.catalogo_id!} pagina={f.pagina} marcar={f.foto!.marcar} titulo={f.titulo} enlace={f.url} />}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        }}
+      />
+      {sueltas.length > 0 && citadas.size === 0 && (
+        <ul className="mt-2 space-y-0.5 border-t pt-2 text-xs" aria-label="Fuentes">
+          {sueltas.map((f) => (
+            <li key={`${f.titulo}-${f.pagina}`}>
+              <EnlaceFuente f={f} />
+              {f.foto && f.catalogo_id && <FotoCatalogo catalogoId={f.catalogo_id} pagina={f.pagina} marcar={f.foto.marcar} titulo={f.titulo} enlace={f.url} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
 
 const SUGERENCIAS = [
   "¿Qué manillas oscilobatientes con llave tiene VBH?",
@@ -50,7 +116,7 @@ export function ChatProyectos() {
     setPensando(true);
     try {
       const { data, error } = await supabase.functions.invoke<{ respuesta: string; fuentes: FuenteChat[] }>("proyectos-chat", {
-        body: { mensajes: historial.map(({ rol, texto: t }) => ({ rol, texto: t })) },
+        body: { mensajes: historial.map(({ rol, texto: t }) => ({ rol, texto: rol === "asistente" ? sinRefs(t) : t })) },
       });
       if (error || !data?.respuesta) throw error ?? new Error("vacío");
       setMensajes((m) => [...m, { rol: "asistente", texto: data.respuesta, fuentes: data.fuentes ?? [] }]);
@@ -85,22 +151,7 @@ export function ChatProyectos() {
           <div key={i} className={cn("flex", m.rol === "usuario" ? "justify-end" : "justify-start")}>
             <div className={cn("max-w-[85%] rounded-lg px-3 py-2 text-sm",
               m.rol === "usuario" ? "bg-primary text-primary-foreground" : m.error ? "border border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" : "bg-muted")}>
-              {m.rol === "asistente" && !m.error ? <TextoFormateado texto={m.texto} /> : <p className="whitespace-pre-wrap">{m.texto}</p>}
-              {m.fuentes && m.fuentes.length > 0 && (
-                <ul className="mt-2 space-y-0.5 border-t pt-2 text-xs" aria-label="Fuentes">
-                  {m.fuentes.map((f) => (
-                    <li key={`${f.titulo}-${f.pagina}`} className="flex items-start gap-1">
-                      <BookOpen className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                      {f.url ? (
-                        <a className="underline" href={`${f.url}#page=${f.pagina}`} target="_blank" rel="noreferrer">{f.proveedor} · {f.titulo}, pág. {f.pagina}</a>
-                      ) : (
-                        <span>{f.proveedor} · {f.titulo}, pág. {f.pagina}</span>
-                      )}
-                      {f.uso_interno && <span className="text-amber-700 dark:text-amber-400">(solo uso interno)</span>}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {m.rol === "asistente" && !m.error ? <RespuestaAsistente m={m} /> : <p className="whitespace-pre-wrap">{m.texto}</p>}
             </div>
           </div>
         ))}

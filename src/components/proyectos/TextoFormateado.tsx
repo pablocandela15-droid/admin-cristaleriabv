@@ -5,20 +5,46 @@ import { Fragment, type ReactNode } from "react";
  * listas con «-», «*» o «1.», **negrita**, *cursiva* y `código`. Se monta con elementos de React,
  * sin HTML, así que el texto nunca se interpreta como código.
  */
-export function TextoFormateado({ texto }: { texto: string }) {
-  return <div className="space-y-2">{bloques(texto)}</div>;
+export function TextoFormateado({ texto, debajo }: {
+  texto: string;
+  /** Qué poner debajo de un punto o párrafo que lleva referencias [c1], [c2]… (enlaces y fotos del catálogo). */
+  debajo?: (refs: string[]) => ReactNode;
+}) {
+  return <div className="space-y-2">{bloques(texto, debajo)}</div>;
+}
+
+const REF = /\s*\[(c\d{1,3})\]/g;
+
+/** Quita las referencias [cN] de un texto y las devuelve aparte. */
+function sacarRefs(texto: string): { limpio: string; refs: string[] } {
+  const refs: string[] = [];
+  const limpio = texto.replace(REF, (_, r: string) => {
+    if (!refs.includes(r)) refs.push(r);
+    return "";
+  });
+  return { limpio, refs };
 }
 
 type Item = { texto: string; hijos: string[] };
 
-function bloques(texto: string): ReactNode[] {
+function bloques(texto: string, debajo?: (refs: string[]) => ReactNode): ReactNode[] {
+  const pie = (refs: string[]) => (debajo && refs.length ? debajo(refs) : null);
   const lineas = texto.replace(/\r\n?/g, "\n").split("\n");
   const salida: ReactNode[] = [];
   let parrafo: string[] = [];
   let lista: { ordenada: boolean; items: Item[] } | null = null;
 
   const cerrarParrafo = () => {
-    if (parrafo.length) salida.push(<p key={salida.length}>{conSaltos(parrafo)}</p>);
+    if (parrafo.length) {
+      const partes = parrafo.map(sacarRefs);
+      const refs = [...new Set(partes.flatMap((x) => x.refs))];
+      salida.push(
+        <div key={salida.length}>
+          <p>{conSaltos(partes.map((x) => x.limpio))}</p>
+          {pie(refs)}
+        </div>,
+      );
+    }
     parrafo = [];
   };
   const cerrarLista = () => {
@@ -26,12 +52,18 @@ function bloques(texto: string): ReactNode[] {
     const Tag = lista.ordenada ? "ol" : "ul";
     salida.push(
       <Tag key={salida.length} className={lista.ordenada ? "list-decimal space-y-1 pl-5" : "list-disc space-y-1 pl-5"}>
-        {lista.items.map((it, i) => (
-          <li key={i}>
-            {enLinea(it.texto)}
-            {it.hijos.length > 0 && <div className="text-muted-foreground">{conSaltos(it.hijos)}</div>}
-          </li>
-        ))}
+        {lista.items.map((it, i) => {
+          const cab = sacarRefs(it.texto);
+          const hijos = it.hijos.map(sacarRefs);
+          const refs = [...new Set([...cab.refs, ...hijos.flatMap((x) => x.refs)])];
+          return (
+            <li key={i}>
+              {enLinea(cab.limpio)}
+              {hijos.length > 0 && <div className="text-muted-foreground">{conSaltos(hijos.map((x) => x.limpio))}</div>}
+              {pie(refs)}
+            </li>
+          );
+        })}
       </Tag>,
     );
     lista = null;
@@ -48,7 +80,7 @@ function bloques(texto: string): ReactNode[] {
     if (titulo) {
       cerrarParrafo();
       cerrarLista();
-      salida.push(<p key={salida.length} className="font-semibold">{enLinea(titulo[2])}</p>);
+      salida.push(<p key={salida.length} className="font-semibold">{enLinea(sacarRefs(titulo[2]).limpio)}</p>);
     } else if (vineta || numero) {
       cerrarParrafo();
       const ordenada = !!numero;

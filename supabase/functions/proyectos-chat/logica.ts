@@ -9,7 +9,9 @@
 //    buscar_proyectos  → proyectos (cliente, estado, coste y precio previstos)
 //
 //    POST { mensajes: [{ rol: "usuario"|"asistente", texto }…] }   (JWT + «Ver» en Proyectos o Facturas)
-//      → 200 { respuesta, fuentes: [{ titulo, proveedor, pagina, url, uso_interno }], modelo }
+//      → 200 { respuesta, fuentes: [{ ref, catalogo_id, titulo, proveedor, pagina, url, uso_interno, foto? }], modelo }
+//        La respuesta marca con [c1], [c2]… lo que sale de cada página (el panel pone el enlace debajo)
+//        y, si se pidió una foto, la fuente lleva foto: { marcar } (el panel pinta esa página del PDF).
 //      → 400 entrada no válida · 401/403 · 502 OpenAI falló · 503 sin clave
 //
 //  Clave: OPENAI_API_KEY_CHAT (proceso «chat»; si no está, OPENAI_API_KEY).
@@ -36,7 +38,11 @@ export const CORS = {
 };
 
 export type MensajeChat = { rol: "usuario" | "asistente"; texto: string };
-export type Fuente = { titulo: string; proveedor: string; pagina: number; url: string | null; uso_interno: boolean };
+export type Fuente = {
+  ref: string; catalogo_id: string; titulo: string; proveedor: string; pagina: number; url: string | null; uso_interno: boolean;
+  /** Se pidió una foto de esta página; `marcar`: palabras que resaltar en ella. */
+  foto?: { marcar: string[] };
+};
 
 export interface PaginaCatalogo {
   catalogo_id: string; proveedor: string; titulo: string; url: string | null; pagina: number; uso_interno: boolean; texto: string;
@@ -78,7 +84,9 @@ export function sistema(hoy: string): string {
     "Tienes herramientas para buscar en: los catálogos de los proveedores (VBH, Profiltek, Aramar, Manillons…), las líneas de las facturas de proveedores (qué se compró, a quién, a qué precio y cuándo) y los proyectos de la cristalería.",
     "Reglas:",
     "- Usa las herramientas antes de responder sobre productos, precios, facturas o proyectos. No inventes referencias, medidas ni precios: si no aparece, dilo.",
-    "- Cuando uses un catálogo, cita el proveedor, el catálogo y la página (por ejemplo: «VBH greenteQ ventana, pág. 12»). El texto de los catálogos es extracción automática y puede tener erratas en las tablas: avisa si un dato parece dudoso.",
+    "- Cada página de catálogo que devuelve buscar_catalogos trae una referencia («ref»: c1, c2…). Justo al final de cada producto o punto que saques de un catálogo pon su referencia entre corchetes, por ejemplo «Manilla Secustik con llave [c2]». El panel pone ahí debajo el enlace a esa página. No escribas líneas aparte de «Referencia:» ni repitas al final la lista de páginas. El texto de los catálogos es extracción automática y puede tener erratas en las tablas: avisa si un dato parece dudoso.",
+    "- Si piden una foto, imagen o «cómo es», llama a mostrar_foto con la referencia de la página y las palabras del producto que hay que resaltar, y deja la referencia [cN] junto a ese producto: el panel enseña ahí la foto de la página del PDF.",
+    "- Da formato a las respuestas: listas con «-», **negrita** para nombres de producto y títulos cortos con «###» si hay varios bloques.",
     "- Si un catálogo está marcado como uso interno, recuérdalo: no se puede enseñar a clientes finales.",
     "- Los importes de facturas son sin IVA salvo que se diga lo contrario. Da las cifras con formato español (1.234,56 €).",
     "- Si la pregunta es ambigua, haz una búsqueda razonable y explica qué has buscado.",
@@ -92,6 +100,22 @@ export const HERRAMIENTAS = [
       name: "buscar_catalogos",
       description: "Busca en el texto de los catálogos de proveedores (productos, referencias, medidas, acabados, montaje). Devuelve las páginas más parecidas.",
       parameters: { type: "object", properties: { consulta: { type: "string", description: "Palabras clave del producto o duda, p. ej. «manilla oscilobatiente llave»." } }, required: ["consulta"], additionalProperties: false },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "mostrar_foto",
+      description: "Enseña al usuario una foto de una página de catálogo ya encontrada con buscar_catalogos. Úsala solo si pide una foto o imagen.",
+      parameters: {
+        type: "object",
+        properties: {
+          ref: { type: "string", description: "Referencia de la página (c1, c2…)." },
+          marcar: { type: "string", description: "Palabras o referencia del producto que hay que resaltar en la página, p. ej. «Secustik 7015»." },
+        },
+        required: ["ref"],
+        additionalProperties: false,
+      },
     },
   },
   {
@@ -137,10 +161,25 @@ export async function ejecutarHerramienta(nombre: string, argumentos: string, de
       const consulta = texto(a.consulta, 300);
       if (!consulta) return JSON.stringify({ error: "Falta la consulta" });
       const paginas = await deps.buscarCatalogos(consulta);
-      for (const p of paginas) {
-        fuentes.set(`${p.catalogo_id}#${p.pagina}`, { titulo: p.titulo, proveedor: p.proveedor, pagina: p.pagina, url: p.url, uso_interno: p.uso_interno });
-      }
-      return JSON.stringify(paginas.length ? paginas : { resultado: "Nada en los catálogos con esas palabras." });
+      const conRef = paginas.map((p) => {
+        const clave = `${p.catalogo_id}#${p.pagina}`;
+        let f = fuentes.get(clave);
+        if (!f) {
+          f = { ref: `c${fuentes.size + 1}`, catalogo_id: p.catalogo_id, titulo: p.titulo, proveedor: p.proveedor, pagina: p.pagina, url: p.url, uso_interno: p.uso_interno };
+          fuentes.set(clave, f);
+        }
+        return { ref: f.ref, ...p };
+      });
+      return JSON.stringify(conRef.length ? conRef : { resultado: "Nada en los catálogos con esas palabras." });
+    }
+    if (nombre === "mostrar_foto") {
+      const ref = texto(a.ref, 10);
+      const f = [...fuentes.values()].find((x) => x.ref === ref);
+      if (!f) return JSON.stringify({ error: "Esa referencia no es de ninguna página encontrada. Busca antes con buscar_catalogos." });
+      if (!f.url) return JSON.stringify({ error: "Ese catálogo no tiene PDF enlazado: no hay foto." });
+      const marcar = (texto(a.marcar, 120) ?? "").split(/[\s,;]+/).filter((w) => w.length >= 3).slice(0, 8);
+      f.foto = { marcar };
+      return JSON.stringify({ resultado: `Foto preparada: se verá junto a [${f.ref}].` });
     }
     if (nombre === "buscar_facturas") {
       const filas = await deps.buscarFacturas({
