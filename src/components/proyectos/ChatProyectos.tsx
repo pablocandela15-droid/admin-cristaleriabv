@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+import { TextoFormateado } from "./TextoFormateado";
 
 export type MensajeChat = { rol: "usuario" | "asistente"; texto: string; fuentes?: FuenteChat[]; error?: boolean };
 export type FuenteChat = { titulo: string; proveedor: string; pagina: number; url: string | null; uso_interno: boolean };
@@ -84,7 +85,7 @@ export function ChatProyectos() {
           <div key={i} className={cn("flex", m.rol === "usuario" ? "justify-end" : "justify-start")}>
             <div className={cn("max-w-[85%] rounded-lg px-3 py-2 text-sm",
               m.rol === "usuario" ? "bg-primary text-primary-foreground" : m.error ? "border border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" : "bg-muted")}>
-              <p className="whitespace-pre-wrap">{m.texto}</p>
+              {m.rol === "asistente" && !m.error ? <TextoFormateado texto={m.texto} /> : <p className="whitespace-pre-wrap">{m.texto}</p>}
               {m.fuentes && m.fuentes.length > 0 && (
                 <ul className="mt-2 space-y-0.5 border-t pt-2 text-xs" aria-label="Fuentes">
                   {m.fuentes.map((f) => (
