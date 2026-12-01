@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.21.2] - 2026-12-01
+
+Objetivo: Confirmaciones de borrar en ventana propia del panel en lugar del aviso del navegador
+
+### Cambiado
+- Ui: confirmaciones de borrar en ventana del panel ([#40](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/40))
+
 ## [1.21.0] - 2026-12-01
 
 Objetivo: Facturas que llegan por correo, leídas con el OCR y guardadas en Drive
