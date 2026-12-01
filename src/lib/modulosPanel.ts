@@ -73,7 +73,7 @@ export const MODULOS_PANEL: readonly ModuloPanel[] = [
   {
     clave: "dashboard",
     nombre: "Dashboard",
-    descripcion: "Portada del panel: avisos y accesos rápidos.",
+    descripcion: "Portada del panel: accesos rápidos, resumen del día (visitas, solicitudes, proyectos y gasto) y avisos.",
     rutas: ["/dashboard", "/"],
     icono: LayoutDashboard,
     grupo: "dia",

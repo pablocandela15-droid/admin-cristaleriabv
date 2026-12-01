@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.15.0] - 2026-12-01
+
+Objetivo: Dashboard con resumen del día: visitas, solicitudes web, proyectos y gasto en facturas
+
+### Añadido
+- Dashboard: resumen «Hoy en la cristalería» con visitas, solicitudes, proyectos y gasto ([33c1b4e](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/33c1b4eed3eaa98ee6df11c55977aa4edcf3ea9d))
+
 ## [1.14.0] - 2026-12-01
 
 Objetivo: Vista de calendario (semana y mes) en Visitas técnicas
