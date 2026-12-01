@@ -32,6 +32,8 @@ const MIGRACION = await leer("supabase/migrations/20261201100000_proyectos.sql")
 const ROLLBACK = await leer("supabase/rollbacks/20261201100000_proyectos_ROLLBACK.sql");
 const MIGRACION_PP = await leer("supabase/migrations/20261201120000_proyectos_presupuestos_proveedor.sql");
 const ROLLBACK_PP = await leer("supabase/rollbacks/20261201120000_proyectos_presupuestos_proveedor_ROLLBACK.sql");
+const MIGRACION_CHAT = await leer("supabase/migrations/20261201140000_proyectos_chat.sql");
+const ROLLBACK_CHAT = await leer("supabase/rollbacks/20261201140000_proyectos_chat_ROLLBACK.sql");
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;
@@ -83,6 +85,8 @@ await aplicar(MIGRACION);
 await aplicar(MIGRACION);
 await aplicar(MIGRACION_PP);
 await aplicar(MIGRACION_PP);
+await aplicar(MIGRACION_CHAT);
+await aplicar(MIGRACION_CHAT);
 
 const TABLAS = ["proyectos_config", "clientes", "proyectos", "proyecto_lineas", "proyecto_horas", "proyecto_facturas",
   "facturas_stock", "proyectos_numeracion"];
@@ -201,6 +205,30 @@ await falla(q("insert into public.proyecto_presupuestos_proveedor (proyecto_id, 
 await falla(q("select public.proyectos_crear_proveedor('Otro')"), /permiso/, "con «Ver» no se crean proveedores");
 await comoUsuario(STAFF);
 igual(await cuenta("select count(*)::int n from public.proyecto_presupuestos_proveedor"), 0, "sin la sección no se ven");
+
+// Chat (20261201140000): catálogos con buscador y búsquedas para la IA (solo service_role).
+await comoServidor();
+await q(`insert into public.catalogos_paginas (catalogo_id, proveedor, titulo, url, pagina, texto) values
+  ('vbh--greenteq-ventana', 'VBH Iberia', 'greenteQ ventana', 'https://www.vbh.com.es/v.pdf', 3, 'Manillas de ventana con llave. Cremonas oscilobatientes de aluminio.'),
+  ('vbh--greenteq-ventana', 'VBH Iberia', 'greenteQ ventana', 'https://www.vbh.com.es/v.pdf', 4, 'Bisagras para puertas correderas.'),
+  ('profiltek--seleccion', 'Profiltek', 'Selección 2026-27', null, 10, 'Mamparas de baño con perfilería de aluminio y vidrio templado.')`);
+const cat = await q("select catalogo_id, pagina from public.chat_buscar_catalogos('¿Qué manillas oscilobatientes tenéis para ventanas?', 6)");
+igual(cat.rows[0], { catalogo_id: "vbh--greenteq-ventana", pagina: 3 }, "el buscador encuentra la página de manillas (plurales y sin acentos)");
+igual((await q("select pagina from public.chat_buscar_catalogos('mampára', 6)")).rows.map((x) => x.pagina), [10], "sin importar el acento");
+igual((await q("select * from public.chat_buscar_catalogos('', 6)")).rows, [], "sin palabras no busca nada");
+await q("insert into public.productos_factura (factura_id, nombre, cantidad, unidad, precio_unitario, total) values ($1, 'Vidrio laminado 4+4 incoloro', 3, 'm2', 30, 90)", [fac.id]);
+igual((await q("select producto, proveedor from public.chat_buscar_facturas('laminado 4+4', null, null, null, 40)")).rows,
+  [{ producto: "Vidrio laminado 4+4 incoloro", proveedor: "Sedatec SL" }], "busca líneas de facturas por producto");
+igual((await q("select producto from public.chat_buscar_facturas(null, 'sedatec', null, null, 40)")).rows.length, 1, "y por proveedor");
+igual((await q("select producto from public.chat_buscar_facturas('templado', null, null, null, 40)")).rows, [], "sin coincidencias, nada");
+const pry = await uno("select numero, cliente, coste_previsto::float c from public.chat_buscar_proyectos('sant antoni', 15)");
+igual([pry.numero, pry.cliente], [p1.numero, "Vaper Ilice"], "busca proyectos por nombre, con su cliente");
+await comoUsuario(VER);
+igual(await cuenta("select count(*)::int n from public.catalogos_paginas"), 3, "con «Ver» se leen los catálogos");
+await falla(q("select * from public.chat_buscar_catalogos('manillas', 6)"), /permission denied/, "las búsquedas del chat, solo para el servidor");
+await falla(q("insert into public.catalogos_paginas (catalogo_id, proveedor, titulo, pagina, texto) values ('x-y', 'X', 'X', 1, 'x')"), /row-level security|permission/, "nadie del panel escribe catálogos");
+await comoUsuario(STAFF);
+igual(await cuenta("select count(*)::int n from public.catalogos_paginas"), 0, "sin la sección no se leen los catálogos");
 await comoUsuario(EDITA);
 
 // ─── 4. Visitas técnicas ────────────────────────────────────────────────────
@@ -209,6 +237,8 @@ igual(await cuenta("select count(*)::int n from pg_constraint where conname in (
 
 // ─── 5. Vuelta atrás y reaplicación ─────────────────────────────────────────
 await comoServidor();
+await db.exec(adaptar(ROLLBACK_CHAT));
+igual(await cuenta("select count(*)::int n from pg_class where relname = 'catalogos_paginas'"), 0, "la vuelta atrás del chat quita los catálogos");
 await db.exec(adaptar(ROLLBACK_PP));
 igual(await cuenta("select count(*)::int n from pg_class where relname = 'proyecto_presupuestos_proveedor'"), 0, "la vuelta atrás de presupuestos de proveedores quita su tabla");
 await db.exec(adaptar(ROLLBACK));
@@ -218,6 +248,7 @@ igual(await cuenta("select count(*)::int n from public.facturas"), 2, "y deja la
 igual(await cuenta("select count(*)::int n from pg_constraint where conname like 'visitas_tecnicas_%_fk'"), 0, "y las visitas sin FK");
 await aplicar(MIGRACION);
 await aplicar(MIGRACION_PP);
+await aplicar(MIGRACION_CHAT);
 igual(await cuenta("select count(*)::int n from public.proyectos_config"), 1, "y se vuelve a aplicar");
 
 console.log(`test-proyectos: ${comprobaciones} comprobaciones OK`);
