@@ -8,6 +8,7 @@ import { CONFIG_POR_DEFECTO, etiquetaPartida, type Cliente, type LineaProyecto, 
 import { cn } from "@/lib/utils";
 import { tono } from "./comunes";
 import { DialogoLinea } from "./DialogoLinea";
+import { confirmar } from "@/components/ui/confirmar";
 
 const conIva = (n: number, iva: number) => Math.round(n * (1 + iva / 100) * 100) / 100;
 
@@ -27,7 +28,7 @@ export function PresupuestoProyecto({ proyecto: p, cliente, puedeEditar }: { pro
   const motivosIva0 = [...new Set(lineas.filter((l) => Number(l.iva_pct) === 0 && l.motivo_iva).map((l) => l.motivo_iva as string))];
 
   async function quitar(l: LineaProyecto) {
-    if (!window.confirm(`¿Quitar «${l.descripcion}» del presupuesto?`)) return;
+    if (!(await confirmar({ titulo: "Quitar línea", descripcion: `¿Quitar «${l.descripcion}» del presupuesto?`, accion: "Quitar" }))) return;
     try {
       await borrar.mutateAsync({ id: l.id, proyecto_id: p.id });
     } catch (e) {
