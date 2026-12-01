@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { ShoppingCart, Upload } from "lucide-react";
+import { Mail, ShoppingCart, Upload } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { SubidaFacturas } from "@/components/facturas/SubidaFacturas";
 import { TabCompras } from "@/components/facturas/compras/TabCompras";
+import { TabCorreo } from "@/components/facturas/correo/TabCorreo";
 import { CosteLecturaMes } from "@/components/facturas/CosteLecturaMes";
 import { BotonAyuda } from "@/components/ayuda/BotonAyuda";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -16,8 +17,9 @@ import { useContadorDocumentos } from "@/hooks/useContadorDocumentos";
 import { useAlturaDisponible } from "@/hooks/useAlturaDisponible";
 import { useColaSubidaOpcional } from "@/hooks/useColaSubida";
 
-// Dos pestañas: «Compras» (Documentos · Productos · Proveedores) y «Cargar» (subir y leer facturas).
-const PESTANAS = ["compras", "cargar"] as const;
+// «Compras» (Documentos · Productos · Proveedores), «Cargar» (subir y leer facturas) y «Correo» (las cuentas de
+// correo de las que se leen solas; solo con «Editar»).
+const PESTANAS = ["compras", "cargar", "correo"] as const;
 /** Pestaña al entrar en /facturas sin `?tab=`. */
 const PESTANA_INICIAL: PestanaFacturas = "compras";
 /** Alto mínimo de la página: por debajo, la página hace scroll en vez de apretar más las listas. */
@@ -116,6 +118,7 @@ const Facturas = () => {
   const [comprasMontada, setComprasMontada] = useState(activeTab === "compras");
   const veCompras = visibles.includes("compras");
   const veCargar = visibles.includes("cargar");
+  const veCorreo = visibles.includes("correo");
   // «Solo lectura» en Compras para quien la consulta sin «Editar» (en Cargar sube y corrige lo suyo).
   const soloLectura = permisos.consultar && !permisos.editar && activeTab !== "cargar";
   useEffect(() => {
@@ -143,6 +146,7 @@ const Facturas = () => {
                 contadorEnMovil: true,
                 tour: "facturas-pestana-cargar",
               },
+              { valor: "correo", etiqueta: "Correo", icono: <Mail /> },
             ].filter((p) => visibles.includes(p.valor as PestanaFacturas))}
             acciones={
               <>
@@ -177,6 +181,13 @@ const Facturas = () => {
                     <SubidaFacturas />
                   </div>
                 </div>
+              </TabsContent>
+            )}
+
+            {/* CORREO: cuentas de correo de las que se leen las facturas solas (solo «Editar»). */}
+            {veCorreo && (
+              <TabsContent value="correo" className="m-0 h-full outline-none data-[state=inactive]:hidden">
+                {activeTab === "correo" && <TabCorreo />}
               </TabsContent>
             )}
           </div>
