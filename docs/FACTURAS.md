@@ -13,7 +13,7 @@ Módulo del Admin Panel para guardar las facturas de los proveedores de Cristale
 |---|---|
 | **Compras** | Un buscador y tres formas de mirar lo comprado: *Documentos* (facturas por meses, con su original al lado), *Productos* (catálogo con categorías, gasto, «Subieron de precio», gráfica de precio por proveedor, fusionar y clasificar) y *Proveedores* (de más a menos gasto; cada uno se despliega con qué se le compra y sus facturas). |
 | **Cargar** | Subir PDF o fotos (también varias páginas de una misma factura), ver cómo van, decidir sobre las repetidas y corregir lo leído. |
-| **Correo** | Solo con «Editar»: las cuentas de correo de las que se leen las facturas solas y lo último que ha llegado ([CORREO-FACTURAS.md](CORREO-FACTURAS.md)). |
+| **Correo y Drive** | Solo con «Editar»: las cuentas de correo de las que se leen las facturas solas, *Importar desde Drive* (pegar el enlace de una carpeta y leer todas sus facturas) y lo último que ha llegado ([CORREO-FACTURAS.md](CORREO-FACTURAS.md)). |
 
 | Permiso (Usuarios) | Puede |
 |---|---|
