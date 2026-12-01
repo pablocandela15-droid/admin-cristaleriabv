@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.11.0] - 2026-12-01
+
+Objetivo: Reservas de visitas técnicas desde la web con Google Calendar y ruta optimizada con confirmación del cliente
+
+### Añadido
+- Visitas: reservas de visitas técnicas con Google Calendar y ruta optimizada ([#23](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/23))
+
 ## [1.10.0] - 2026-11-30
 
 Objetivo: El asistente de la web ofrece el WhatsApp de la oficina cuando no puede responder o llega a un límite

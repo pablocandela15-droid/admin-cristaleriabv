@@ -1,4 +1,4 @@
-import { AlertTriangle, Bot, FileText, Info, MessageSquareWarning, Receipt, TrendingUp } from "lucide-react";
+import { AlertTriangle, Bot, CalendarClock, FileText, Info, MessageSquareWarning, Receipt, TrendingUp } from "lucide-react";
 import type { NotificacionDashboard } from "@/hooks/useNotificacionesDashboard";
 
 /** Adónde lleva un aviso (null = no tiene origen al que ir). Lo comparten la campana y la página «Avisos». */
@@ -75,6 +75,10 @@ export const TIPO_ICON: Record<string, typeof AlertTriangle> = {
   // RRSS: la conexión con Meta caduca pronto o ya no vale, y lo programado que no se pudo publicar (rrss-programador).
   rrss_conexion: AlertTriangle,
   rrss_publicacion_error: AlertTriangle,
+  // Visitas técnicas: reservas nuevas, propuestas de cambio de hora por la ruta y respuestas de los clientes.
+  visita_nueva: CalendarClock,
+  visita_propuesta: CalendarClock,
+  visita_respuesta: CalendarClock,
 };
 
 /** Avisos con caducidad ya pasada: no se enseñan. `ahora` inyectable para pruebas. */
@@ -90,4 +94,6 @@ export function avisoCaducado(n: Pick<NotificacionDashboard, "caduca_en">, ahora
 export const TIPOS_AVISO_TELEGRAM: { tipo: string; etiqueta: string }[] = [
   { tipo: "peticion_urgente", etiqueta: "Peticiones urgentes" },
   { tipo: "sistema", etiqueta: "Avisos del sistema" },
+  { tipo: "visita_nueva", etiqueta: "Visitas técnicas reservadas" },
+  { tipo: "visita_respuesta", etiqueta: "Respuestas a cambios de hora" },
 ];

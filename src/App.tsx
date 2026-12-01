@@ -22,6 +22,7 @@ const Usuarios = lazy(CARGADORES_SECCION["/usuarios"]);
 const Facturas = lazy(CARGADORES_SECCION["/facturas"]);
 const Web = lazy(CARGADORES_SECCION["/web"]);
 const Presupuestos = lazy(CARGADORES_SECCION["/presupuestos"]);
+const Visitas = lazy(CARGADORES_SECCION["/visitas"]);
 const Newsletter = lazy(CARGADORES_SECCION["/newsletter"]);
 const Ayuda = lazy(CARGADORES_SECCION["/ayuda"]);
 const Avisos = lazy(CARGADORES_SECCION["/avisos"]);
@@ -162,6 +163,8 @@ const App = () => (
                     <Route path="/web" element={pagina(<Web />, ["web_fotos", "web_tarifas", "web_contenido"])} />
                     {/* Gestor de presupuestos (y solicitudes de la calculadora de la web): «Ver» lee, «Editar» todo. */}
                     <Route path="/presupuestos" element={pagina(<Presupuestos />, "presupuestos")} />
+                    {/* Visitas técnicas (reservas de la web, Google Calendar y rutas): «Ver» consulta, «Editar» todo. */}
+                    <Route path="/visitas" element={pagina(<Visitas />, "visitas")} />
                     {/* Marketing › Newsletter: «Ver» consulta suscriptores, envíos y estadísticas; «Editar» crea, envía y cambia. */}
                     <Route path="/newsletter" element={pagina(<Newsletter />, "newsletter")} />
                     <Route path="/usuarios" element={pagina(<Usuarios />, "usuarios")} />
