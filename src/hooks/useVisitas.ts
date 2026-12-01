@@ -157,11 +157,21 @@ export function useConfigVisitas() {
   });
 }
 
+/** Columnas de `visitas_config` con permiso de escritura desde el panel (las mismas que el `grant update` de la migración). */
+export const CAMPOS_CONFIG_EDITABLES = [
+  "activo", "franjas", "tipos", "antelacion_min_dias", "antelacion_max_dias", "paso_minutos", "margen_minutos",
+  "fechas_bloqueadas", "origen_direccion", "origen_lat", "origen_lng", "optimizar_activo", "dias_optimizacion",
+  "ahorro_minimo", "horas_respuesta", "envio_automatico", "whatsapp_plantilla", "whatsapp_idioma", "web_url",
+  "google_calendario_id",
+] as const;
+
 export function useGuardarConfigVisitas() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (cambios: Partial<Omit<ConfigVisitas, "actualizado_en">>) => {
-      const { error } = await sb.from("visitas_config").update(cambios).eq("id", 1);
+      // Solo las columnas que el panel puede cambiar (las demás, como `id`, no tienen permiso de escritura).
+      const fila = Object.fromEntries(Object.entries(cambios).filter(([k]) => (CAMPOS_CONFIG_EDITABLES as readonly string[]).includes(k)));
+      const { error } = await sb.from("visitas_config").update(fila).eq("id", 1);
       if (error) throw new Error(error.message.includes("check") ? "Hay un valor no válido (revisa franjas, duraciones y antelación)." : error.message);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: CLAVE_VISITAS }),
