@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.14.0] - 2026-12-01
+
+Objetivo: Vista de calendario (semana y mes) en Visitas técnicas
+
+### Añadido
+- Visitas: vista de calendario (semana y mes) en la Agenda ([#27](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/27))
+
 ## [1.13.0] - 2026-12-01
 
 Objetivo: Proyectos: pasos con «Siguiente», pestañas arregladas y presupuestos de proveedores
