@@ -48,3 +48,9 @@ Los textos de los catálogos (`/mnt/project-files/proyectos/catalogos-texto/<id>
 una migración generada: `node scripts/catalogos-a-sql.mjs <carpeta> supabase/migrations/<versión>_catalogos_textos_<tema>.sql
 supabase/rollbacks/<versión>_catalogos_textos_<tema>_ROLLBACK.sql`. Hace upsert, así que repetir un catálogo lo
 actualiza. Los `gme--…` quedan marcados de uso interno. La primera carga es `20261201150000_catalogos_textos.sql`.
+
+En las respuestas, la IA marca con `[c1]`, `[c2]`… lo que saca de cada página (la herramienta `buscar_catalogos` da la
+referencia) y el panel pone el enlace a esa página justo debajo del punto. Si se pide una foto, la herramienta
+`mostrar_foto` marca la página y el panel la pinta con pdf.js (resaltando las palabras del producto): el PDF llega por la
+función `catalogo-pdf` (solo URLs de `catalogos_paginas`, con rangos) y la imagen se guarda 1 hora en el cubo privado
+`chat-fotos` (migración `20261201310000_chat_fotos.sql`); al guardar una foto se borran las de más de 1 hora.
