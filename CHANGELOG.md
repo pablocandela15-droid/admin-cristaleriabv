@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.25.1] - 2026-12-01
+
+Objetivo: Importar desde Drive: carpetas de 25 en 25 y sin el tope de 2.000 subcarpetas
+
+### Cambiado
+- Facturas: importar desde Drive mira las carpetas de 25 en 25 y admite muchas más ([635b57d](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/635b57dd181695cb601ef311c50783406fe3a35c))
+
 ## [1.25.0] - 2026-12-01
 
 Objetivo: Chat de Proyectos: referencias de producto, búsqueda por código e historial de conversaciones
