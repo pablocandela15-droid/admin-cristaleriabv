@@ -1,0 +1,2 @@
+-- Vuelta atrás de 20261201150000_catalogos_textos.sql: quita las páginas de estos catálogos.
+delete from public.catalogos_paginas where catalogo_id in ('aramar--catalogo-6-0', 'aramar--catalogo-de-novedades-6-1', 'manillons--espejos-bano-2024-2025', 'profiltek--catalogo-seleccion-2026-27', 'vbh--catalogo-de-dispositivos-greenteq-wave', 'vbh--greenteq-montaje-nov-2024', 'vbh--greenteq-puerta-nov-2024', 'vbh--greenteq-ventana-nov-2024');
