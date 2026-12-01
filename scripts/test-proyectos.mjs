@@ -34,8 +34,8 @@ const MIGRACION_PP = await leer("supabase/migrations/20261201120000_proyectos_pr
 const ROLLBACK_PP = await leer("supabase/rollbacks/20261201120000_proyectos_presupuestos_proveedor_ROLLBACK.sql");
 const MIGRACION_CHAT = await leer("supabase/migrations/20261201140000_proyectos_chat.sql");
 const ROLLBACK_CHAT = await leer("supabase/rollbacks/20261201140000_proyectos_chat_ROLLBACK.sql");
-const MIGRACION_FOTOS = await leer("supabase/migrations/20261201310000_chat_fotos.sql");
-const ROLLBACK_FOTOS = await leer("supabase/rollbacks/20261201310000_chat_fotos_ROLLBACK.sql");
+const MIGRACION_FOTOS = await leer("supabase/migrations/20261201410000_chat_fotos.sql");
+const ROLLBACK_FOTOS = await leer("supabase/rollbacks/20261201410000_chat_fotos_ROLLBACK.sql");
 const MIGRACION_TEXTOS = await leer("supabase/migrations/20261201150000_catalogos_textos.sql");
 const ROLLBACK_TEXTOS = await leer("supabase/rollbacks/20261201150000_catalogos_textos_ROLLBACK.sql");
 const sinAuditoria =(sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
@@ -247,7 +247,7 @@ ok((await q("select 1 from public.chat_buscar_catalogos('Hegox corredera', 6) wh
 await db.exec(ROLLBACK_TEXTOS);
 igual(await cuenta("select count(*)::int n from public.catalogos_paginas"), paginasAntes, "la vuelta atrás quita solo esas páginas");
 
-// Fotos del chat (20261201310000): cubo privado de caché; lo usa quien ve Proyectos o Facturas, con nombres fijos.
+// Fotos del chat (20261201410000): cubo privado de caché; lo usa quien ve Proyectos o Facturas, con nombres fijos.
 await aplicar(MIGRACION_FOTOS);
 await aplicar(MIGRACION_FOTOS);
 igual(await uno("select public, allowed_mime_types from storage.buckets where id = 'chat-fotos'"), { public: false, allowed_mime_types: ["image/png"] }, "cubo privado, solo PNG");

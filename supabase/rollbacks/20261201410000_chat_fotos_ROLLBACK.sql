@@ -1,4 +1,4 @@
--- Vuelta atrás de 20261201310000_chat_fotos.sql. El cubo se vacía antes desde el panel de Supabase (Storage) si tiene fotos.
+-- Vuelta atrás de 20261201410000_chat_fotos.sql. El cubo se vacía antes desde el panel de Supabase (Storage) si tiene fotos.
 do $$
 begin
   if to_regclass('storage.objects') is not null then
