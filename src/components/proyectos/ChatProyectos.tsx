@@ -35,7 +35,10 @@ export function ChatProyectos() {
   const [texto, setTexto] = useState("");
   const [pensando, setPensando] = useState(false);
   const fin = useRef<HTMLDivElement>(null);
-  useEffect(() => fin.current?.scrollIntoView?.({ block: "end" }), [mensajes, pensando]);
+  // Con llaves: en Chrome reciente scrollIntoView devuelve una promesa y React la tomaría por la función de limpieza.
+  useEffect(() => {
+    fin.current?.scrollIntoView?.({ block: "end" });
+  }, [mensajes, pensando]);
 
   async function enviar(pregunta = texto) {
     const limpia = pregunta.trim();

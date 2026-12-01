@@ -230,4 +230,22 @@ describe("chat", () => {
     expect(invoke).toHaveBeenCalledWith("proyectos-chat", { body: { mensajes: [{ rol: "usuario", texto: "¿Manillas con llave?" }] } });
     expect(screen.getByRole("link", { name: /VBH Iberia · greenteQ ventana, pág. 3/ }).getAttribute("href")).toBe("https://vbh/v.pdf#page=3");
   });
+
+  it("no se rompe en navegadores donde scrollIntoView devuelve una promesa (Chrome reciente)", async () => {
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve()) as never;
+    try {
+      h.invoke.mockResolvedValue({ data: { respuesta: "Hola.", fuentes: [] }, error: null } as never);
+      const { ChatProyectos } = await import("../ChatProyectos");
+      render(<ChatProyectos />);
+      fireEvent.change(screen.getByLabelText("Pregunta"), { target: { value: "¿Algo?" } });
+      fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+      expect(await screen.findByText("Hola.")).toBeTruthy();
+      fireEvent.change(screen.getByLabelText("Pregunta"), { target: { value: "¿Otra?" } });
+      fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+      await waitFor(() => expect(screen.getAllByText("Hola.")).toHaveLength(2));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
 });
