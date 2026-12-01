@@ -1,0 +1,253 @@
+// ============================================================================
+//  proyectos-chat · lógica (sin Deno ni red: se prueba con vitest)
+// ----------------------------------------------------------------------------
+//  Chat interno de facturas y proyectos (Proyectos › Chat). La IA responde con
+//  tres herramientas que buscan en la base (funciones solo para service_role,
+//  migración 20261201140000_proyectos_chat):
+//    buscar_catalogos  → páginas de los catálogos de proveedores
+//    buscar_facturas   → líneas de facturas de proveedores (precio, fecha)
+//    buscar_proyectos  → proyectos (cliente, estado, coste y precio previstos)
+//
+//    POST { mensajes: [{ rol: "usuario"|"asistente", texto }…] }   (JWT + «Ver» en Proyectos o Facturas)
+//      → 200 { respuesta, fuentes: [{ titulo, proveedor, pagina, url, uso_interno }], modelo }
+//      → 400 entrada no válida · 401/403 · 502 OpenAI falló · 503 sin clave
+//
+//  Clave: OPENAI_API_KEY_CHAT (proceso «chat»; si no está, OPENAI_API_KEY).
+//  Modelo: Super Admin › Servicios › Modelos, función «chat-facturas»; por
+//  defecto gpt-5.4-mini. Máximo 5 llamadas por pregunta. No guarda la conversación.
+// ============================================================================
+
+import { esErrorDeModelo, parametrosChat } from "../_shared/modelo-funcion.ts";
+import { motivoErrorOpenAI } from "../_shared/error-openai.ts";
+import { AcumuladorUso, type OpcionesRegistro, type UsageBruto } from "../_shared/registrar-uso-ia.ts";
+
+export const FUNCION = "chat-facturas";
+export const MODELO_POR_DEFECTO = "gpt-5.4-mini";
+export const MAX_PASOS = 5;
+export const MAX_HISTORIAL = 16;
+export const MAX_TEXTO = 4000;
+const MAX_TOKENS = 1200;
+const OPENAI = "https://api.openai.com/v1/chat/completions";
+
+export const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+export type MensajeChat = { rol: "usuario" | "asistente"; texto: string };
+export type Fuente = { titulo: string; proveedor: string; pagina: number; url: string | null; uso_interno: boolean };
+
+export interface PaginaCatalogo {
+  catalogo_id: string; proveedor: string; titulo: string; url: string | null; pagina: number; uso_interno: boolean; texto: string;
+}
+
+export interface DependenciasChat {
+  clave: string;
+  fetch?: typeof fetch;
+  autorizar: (req: Request) => Promise<{ ok: true; userId: string } | { ok: false; response: Response }>;
+  modelo: () => Promise<{ modelo: string; respaldo: string | null }>;
+  buscarCatalogos: (texto: string) => Promise<PaginaCatalogo[]>;
+  buscarFacturas: (a: { texto?: string; proveedor?: string; desde?: string; hasta?: string }) => Promise<unknown[]>;
+  buscarProyectos: (texto?: string) => Promise<unknown[]>;
+  registrar: (uso: AcumuladorUso | AcumuladorUso[], opciones?: OpcionesRegistro) => Promise<void>;
+  hoy?: () => string;
+}
+
+const responder = (status: number, datos: unknown) =>
+  new Response(JSON.stringify(datos), { status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+
+export function validarEntrada(cuerpo: unknown): { ok: true; mensajes: MensajeChat[] } | { ok: false; error: string } {
+  const lista = (cuerpo as { mensajes?: unknown } | null)?.mensajes;
+  if (!Array.isArray(lista) || lista.length === 0) return { ok: false, error: "Falta la pregunta." };
+  const mensajes: MensajeChat[] = [];
+  for (const m of lista.slice(-MAX_HISTORIAL)) {
+    const rol = (m as { rol?: unknown })?.rol;
+    const texto = (m as { texto?: unknown })?.texto;
+    if ((rol !== "usuario" && rol !== "asistente") || typeof texto !== "string" || !texto.trim()) return { ok: false, error: "Mensaje no válido." };
+    mensajes.push({ rol, texto: texto.trim().slice(0, MAX_TEXTO) });
+  }
+  if (mensajes[mensajes.length - 1].rol !== "usuario") return { ok: false, error: "El último mensaje tiene que ser la pregunta." };
+  return { ok: true, mensajes };
+}
+
+export function sistema(hoy: string): string {
+  return [
+    "Eres el asistente interno de Cristalería Baix Vinalopó (cristalería y aluminio en Elche y alrededores). Hablas con el equipo, en español de España, claro y breve.",
+    `Hoy es ${hoy}.`,
+    "Tienes herramientas para buscar en: los catálogos de los proveedores (VBH, Profiltek, Aramar, Manillons…), las líneas de las facturas de proveedores (qué se compró, a quién, a qué precio y cuándo) y los proyectos de la cristalería.",
+    "Reglas:",
+    "- Usa las herramientas antes de responder sobre productos, precios, facturas o proyectos. No inventes referencias, medidas ni precios: si no aparece, dilo.",
+    "- Cuando uses un catálogo, cita el proveedor, el catálogo y la página (por ejemplo: «VBH greenteQ ventana, pág. 12»). El texto de los catálogos es extracción automática y puede tener erratas en las tablas: avisa si un dato parece dudoso.",
+    "- Si un catálogo está marcado como uso interno, recuérdalo: no se puede enseñar a clientes finales.",
+    "- Los importes de facturas son sin IVA salvo que se diga lo contrario. Da las cifras con formato español (1.234,56 €).",
+    "- Si la pregunta es ambigua, haz una búsqueda razonable y explica qué has buscado.",
+  ].join("\n");
+}
+
+export const HERRAMIENTAS = [
+  {
+    type: "function",
+    function: {
+      name: "buscar_catalogos",
+      description: "Busca en el texto de los catálogos de proveedores (productos, referencias, medidas, acabados, montaje). Devuelve las páginas más parecidas.",
+      parameters: { type: "object", properties: { consulta: { type: "string", description: "Palabras clave del producto o duda, p. ej. «manilla oscilobatiente llave»." } }, required: ["consulta"], additionalProperties: false },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "buscar_facturas",
+      description: "Busca líneas de facturas de proveedores por producto y/o proveedor y fechas. Útil para precios pagados, cuándo se compró algo o comparar proveedores.",
+      parameters: {
+        type: "object",
+        properties: {
+          producto: { type: "string", description: "Palabras del producto (todas deben aparecer), p. ej. «laminado 4+4»." },
+          proveedor: { type: "string", description: "Parte del nombre del proveedor." },
+          desde: { type: "string", description: "Fecha AAAA-MM-DD desde la que buscar." },
+          hasta: { type: "string", description: "Fecha AAAA-MM-DD hasta la que buscar." },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "buscar_proyectos",
+      description: "Busca proyectos de la cristalería por número, nombre, cliente o población. Sin texto, los más recientes.",
+      parameters: { type: "object", properties: { texto: { type: "string" } }, additionalProperties: false },
+    },
+  },
+] as const;
+
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const texto = (v: unknown, max = 200) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
+
+/** Ejecuta una herramienta; devuelve el JSON para la IA y apunta las fuentes de catálogo. */
+export async function ejecutarHerramienta(nombre: string, argumentos: string, deps: DependenciasChat, fuentes: Map<string, Fuente>): Promise<string> {
+  let a: Record<string, unknown> = {};
+  try {
+    a = JSON.parse(argumentos || "{}");
+  } catch {
+    return JSON.stringify({ error: "Argumentos no válidos" });
+  }
+  try {
+    if (nombre === "buscar_catalogos") {
+      const consulta = texto(a.consulta, 300);
+      if (!consulta) return JSON.stringify({ error: "Falta la consulta" });
+      const paginas = await deps.buscarCatalogos(consulta);
+      for (const p of paginas) {
+        fuentes.set(`${p.catalogo_id}#${p.pagina}`, { titulo: p.titulo, proveedor: p.proveedor, pagina: p.pagina, url: p.url, uso_interno: p.uso_interno });
+      }
+      return JSON.stringify(paginas.length ? paginas : { resultado: "Nada en los catálogos con esas palabras." });
+    }
+    if (nombre === "buscar_facturas") {
+      const filas = await deps.buscarFacturas({
+        texto: texto(a.producto), proveedor: texto(a.proveedor),
+        desde: typeof a.desde === "string" && FECHA.test(a.desde) ? a.desde : undefined,
+        hasta: typeof a.hasta === "string" && FECHA.test(a.hasta) ? a.hasta : undefined,
+      });
+      return JSON.stringify(filas.length ? filas : { resultado: "No hay líneas de facturas con esos filtros." });
+    }
+    if (nombre === "buscar_proyectos") {
+      const filas = await deps.buscarProyectos(texto(a.texto));
+      return JSON.stringify(filas.length ? filas : { resultado: "No hay proyectos con ese texto." });
+    }
+    return JSON.stringify({ error: `Herramienta desconocida: ${nombre}` });
+  } catch (e) {
+    console.error(`[${FUNCION}] ${nombre}:`, e instanceof Error ? e.message : e);
+    return JSON.stringify({ error: "La búsqueda ha fallado." });
+  }
+}
+
+type MensajeOpenAI = { role: string; content: string | null; tool_calls?: Array<{ id: string; type: string; function: { name: string; arguments: string } }>; tool_call_id?: string };
+
+export async function manejarChat(req: Request, deps: DependenciasChat): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return responder(405, { error: "Método no permitido." });
+  const auth = await deps.autorizar(req);
+  if (!auth.ok) return auth.response;
+
+  let cuerpo: unknown;
+  try {
+    const crudo = await req.text();
+    if (crudo.length > 100_000) return responder(413, { error: "La conversación es demasiado larga." });
+    cuerpo = JSON.parse(crudo);
+  } catch {
+    return responder(400, { error: "La petición no es válida." });
+  }
+  const entrada = validarEntrada(cuerpo);
+  if (!entrada.ok) return responder(400, { error: entrada.error });
+  if (!deps.clave) return responder(503, { error: "Falta la clave de OpenAI del chat: añade el secreto OPENAI_API_KEY_CHAT en Supabase (Edge Functions › Secrets)." });
+
+  const f = deps.fetch ?? fetch;
+  const elegido = await deps.modelo().catch(() => ({ modelo: MODELO_POR_DEFECTO, respaldo: null }));
+  const hoy = (deps.hoy ?? (() => new Date().toISOString().slice(0, 10)))();
+  const base: MensajeOpenAI[] = [
+    { role: "system", content: sistema(hoy) },
+    ...entrada.mensajes.map((m) => ({ role: m.rol === "usuario" ? "user" : "assistant", content: m.texto })),
+  ];
+  const usos: AcumuladorUso[] = [];
+  const t0 = Date.now();
+  const modelos = [elegido.modelo, ...(elegido.respaldo && elegido.respaldo !== elegido.modelo ? [elegido.respaldo] : [])];
+  try {
+    for (const modelo of modelos) {
+      const uso = new AcumuladorUso(FUNCION, modelo, "chat");
+      usos.push(uso);
+      const mensajes = [...base];
+      const fuentes = new Map<string, Fuente>();
+      let errorModelo = false;
+      for (let paso = 0; paso < MAX_PASOS; paso++) {
+        const ultimo = paso === MAX_PASOS - 1;
+        const ctrl = new AbortController();
+        const corte = setTimeout(() => ctrl.abort(), 45_000);
+        let res: Response;
+        try {
+          res = await f(OPENAI, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${deps.clave}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ model: modelo, messages: mensajes, ...(ultimo ? {} : { tools: HERRAMIENTAS }), ...parametrosChat(modelo, MAX_TOKENS, 0.2) }),
+            signal: ctrl.signal,
+          });
+        } catch {
+          uso.marcarError();
+          return responder(502, { error: "OpenAI no ha respondido a tiempo. Prueba otra vez." });
+        } finally {
+          clearTimeout(corte);
+        }
+        const crudo = await res.text();
+        let datos: { usage?: UsageBruto; choices?: Array<{ message?: MensajeOpenAI }> } | null = null;
+        try {
+          datos = JSON.parse(crudo);
+        } catch {
+          datos = null;
+        }
+        uso.sumar(datos?.usage);
+        if (!res.ok) {
+          uso.marcarError();
+          if (esErrorDeModelo(res.status, crudo) && modelo !== modelos[modelos.length - 1]) {
+            errorModelo = true;
+            break;
+          }
+          return responder(502, { error: motivoErrorOpenAI(res.status, crudo) });
+        }
+        const msg = datos?.choices?.[0]?.message;
+        if (!msg) return responder(502, { error: "OpenAI ha devuelto una respuesta vacía." });
+        if (msg.tool_calls?.length && !ultimo) {
+          mensajes.push({ role: "assistant", content: msg.content ?? null, tool_calls: msg.tool_calls });
+          for (const t of msg.tool_calls) {
+            mensajes.push({ role: "tool", tool_call_id: t.id, content: await ejecutarHerramienta(t.function?.name ?? "", t.function?.arguments ?? "", deps, fuentes) });
+          }
+          continue;
+        }
+        const respuesta = (msg.content ?? "").trim() || "No he encontrado una respuesta.";
+        return responder(200, { respuesta, fuentes: [...fuentes.values()], modelo });
+      }
+      if (!errorModelo) return responder(502, { error: "No he podido terminar la respuesta. Prueba a preguntarlo de otra forma." });
+    }
+    return responder(502, { error: "El modelo configurado no está disponible." });
+  } finally {
+    await deps.registrar(usos, { disparador: `usuario:${auth.userId}`, duracionMs: Date.now() - t0 }).catch(() => {});
+  }
+}

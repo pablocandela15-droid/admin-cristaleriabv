@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Briefcase, Receipt, Settings2, Users } from "lucide-react";
+import { Briefcase, MessageSquare, Receipt, Settings2, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -10,6 +10,7 @@ import { TableroProyectos } from "@/components/proyectos/TableroProyectos";
 import { ClientesProyectos } from "@/components/proyectos/ClientesProyectos";
 import { AjustesProyectos } from "@/components/proyectos/AjustesProyectos";
 import { FichaProyecto } from "@/components/proyectos/FichaProyecto";
+import { ChatProyectos } from "@/components/proyectos/ChatProyectos";
 import { Button } from "@/components/ui/button";
 import { useCanAccessSection } from "@/hooks/useUserRole";
 import { useConfigProyectos, useListaProyectos } from "@/hooks/useProyectos";
@@ -17,11 +18,11 @@ import { useConfigProyectos, useListaProyectos } from "@/hooks/useProyectos";
 // ---------------------------------------------------------------------------
 // Proyectos (/proyectos). Pestañas: «Proyectos» (tablero por estados: futuros, en curso, hechos y perdidos; al abrir
 // uno, su ficha con resumen, presupuesto al cliente, facturas y coste y beneficio), «Clientes» (fichas con descuento
-// por tipo de trabajo) y «Ajustes» (mano de obra, desplazamiento, mínimo ×2, material general y cobro del
+// por tipo de trabajo), «Chat» (pregunta a la IA por catálogos de proveedores, facturas y proyectos) y «Ajustes» (mano de obra, desplazamiento, mínimo ×2, material general y cobro del
 // presupuesto). Sección de permisos «proyectos»: «Ver» consulta; «Editar» cambia. `?id=<uuid>` abre esa ficha.
 // ---------------------------------------------------------------------------
 
-const PESTANAS = ["proyectos", "clientes", "ajustes"] as const;
+const PESTANAS = ["proyectos", "clientes", "chat", "ajustes"] as const;
 type Pestana = (typeof PESTANAS)[number];
 
 export default function Proyectos() {
@@ -56,6 +57,7 @@ export default function Proyectos() {
               pestanas={[
                 { valor: "proyectos", etiqueta: "Proyectos", icono: <Briefcase />, contador: enCurso, etiquetaContador: `${enCurso} en curso` },
                 { valor: "clientes", etiqueta: "Clientes", icono: <Users /> },
+                { valor: "chat", etiqueta: "Chat", icono: <MessageSquare /> },
                 { valor: "ajustes", etiqueta: "Ajustes", icono: <Settings2 /> },
               ]}
               acciones={
@@ -71,6 +73,9 @@ export default function Proyectos() {
             </TabsContent>
             <TabsContent value="clientes" className="mt-0">
               <ClientesProyectos puedeEditar={puedeEditar} onAbrirProyecto={abrir} />
+            </TabsContent>
+            <TabsContent value="chat" className="mt-0">
+              <ChatProyectos />
             </TabsContent>
             <TabsContent value="ajustes" className="mt-0">
               <AjustesProyectos puedeEditar={puedeEditar} />
