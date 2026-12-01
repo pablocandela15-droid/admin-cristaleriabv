@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useBorrarProyecto, useClientes, useConfigProyectos, useGuardarProyecto, useLineas } from "@/hooks/useProyectos";
 import { cobroVisita, euros, precioViaje, resumenCostes } from "@/lib/proyectos/calculos";
-import { COMPLEJIDADES, CONFIG_POR_DEFECTO, ESTADOS, TIPOS_TRABAJO, type Complejidad, type EstadoProyecto, type IvaPct, type Proyecto } from "@/lib/proyectos/tipos";
+import { COMPLEJIDADES, CONFIG_POR_DEFECTO, TIPOS_TRABAJO, type Complejidad, type IvaPct, type Proyecto } from "@/lib/proyectos/tipos";
 import { Campo, Selector, leerNumero, tono } from "./comunes";
 
 const texto = (v: string | null | undefined) => v ?? "";
@@ -26,11 +26,10 @@ export function ResumenProyecto({ proyecto: p, puedeEditar, onBorrado }: { proye
 
   async function guardarCambios() {
     if (!f.nombre.trim()) return toast.error("El proyecto necesita un nombre.");
-    if (f.estado === "perdido" && !f.motivo_perdido.trim()) return toast.error("Apunta por qué se ha perdido (sirve para saber qué presupuestos no salen).");
     try {
       await guardar.mutateAsync({
-        id: p.id, nombre: f.nombre.trim(), cliente_id: f.cliente_id, tipo_trabajo: f.tipo_trabajo || null, estado: f.estado as EstadoProyecto,
-        motivo_perdido: f.estado === "perdido" ? f.motivo_perdido.trim() : null, direccion: f.direccion || null, poblacion: f.poblacion || null,
+        id: p.id, nombre: f.nombre.trim(), cliente_id: f.cliente_id, tipo_trabajo: f.tipo_trabajo || null,
+        direccion: f.direccion || null, poblacion: f.poblacion || null,
         distancia_km: leerNumero(f.distancia_km), fecha_visita: f.fecha_visita || null, fecha_entrega: f.fecha_entrega || null,
         fecha_fin: f.fecha_fin || null, responsable: f.responsable || null, notas: f.notas || null,
         complejidad: (f.complejidad || null) as Complejidad | null, visita_cobrada: leerNumero(f.visita_cobrada),
@@ -57,24 +56,14 @@ export function ResumenProyecto({ proyecto: p, puedeEditar, onBorrado }: { proye
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
       <div className="grid content-start gap-3 sm:grid-cols-2">
-        <Campo id="rp-nombre" etiqueta="Nombre" className="sm:col-span-2">
+        <Campo id="rp-nombre" etiqueta="Nombre">
           <Input id="rp-nombre" disabled={ro} value={f.nombre} onChange={(e) => set("nombre")(e.target.value)} />
-        </Campo>
-        <Campo id="rp-estado" etiqueta="Estado">
-          <Selector id="rp-estado" disabled={ro} value={f.estado} onChange={set("estado")}>
-            {ESTADOS.map((e, i) => <option key={e.valor} value={e.valor}>{e.valor === "perdido" ? e.etiqueta : `${i + 1}. ${e.etiqueta}`}</option>)}
-          </Selector>
         </Campo>
         <Campo id="rp-cliente" etiqueta="Cliente">
           <Selector id="rp-cliente" disabled={ro} value={f.cliente_id} onChange={set("cliente_id")}>
             {clientes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
           </Selector>
         </Campo>
-        {f.estado === "perdido" && (
-          <Campo id="rp-motivo" etiqueta="Por qué se ha perdido" className="sm:col-span-2">
-            <Input id="rp-motivo" disabled={ro} value={f.motivo_perdido} onChange={(e) => set("motivo_perdido")(e.target.value)} placeholder="Precio, plazo, no contestó…" />
-          </Campo>
-        )}
         <Campo id="rp-tipo" etiqueta="Tipo de trabajo">
           <Selector id="rp-tipo" disabled={ro} value={f.tipo_trabajo} onChange={set("tipo_trabajo")}>
             <option value="">Sin indicar</option>
@@ -160,7 +149,7 @@ export function ResumenProyecto({ proyecto: p, puedeEditar, onBorrado }: { proye
 
 function aFormulario(p: Proyecto) {
   return {
-    nombre: p.nombre, cliente_id: p.cliente_id, tipo_trabajo: texto(p.tipo_trabajo), estado: p.estado as string, motivo_perdido: texto(p.motivo_perdido),
+    nombre: p.nombre, cliente_id: p.cliente_id, tipo_trabajo: texto(p.tipo_trabajo),
     direccion: texto(p.direccion), poblacion: texto(p.poblacion), distancia_km: String(p.distancia_km ?? 0), fecha_visita: texto(p.fecha_visita),
     fecha_entrega: texto(p.fecha_entrega), fecha_fin: texto(p.fecha_fin), responsable: texto(p.responsable), notas: texto(p.notas),
     complejidad: texto(p.complejidad), visita_cobrada: String(p.visita_cobrada ?? 0), visita_iva_pct: String(p.visita_iva_pct ?? 21),

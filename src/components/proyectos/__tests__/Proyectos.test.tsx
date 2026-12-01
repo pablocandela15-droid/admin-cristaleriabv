@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   lineas: [] as unknown[],
   horas: [] as unknown[],
   facturas: [] as unknown[],
+  presupuestosProveedor: [] as unknown[],
+  guardarProyecto: vi.fn(async () => ({})),
 }));
 vi.mock("@/hooks/useProyectos", async () => {
   const { CONFIG_POR_DEFECTO: config } = await vi.importActual<typeof import("@/lib/proyectos/tipos")>("@/lib/proyectos/tipos");
@@ -28,14 +30,18 @@ vi.mock("@/hooks/useProyectos", async () => {
   useFacturasProyecto: () => ({ data: h.facturas, isLoading: false }),
   useProveedoresProyectos: () => ({ data: [{ id: 7, nombre: "Sedatec" }] }),
   useBuscarFacturas: () => ({ data: [], isFetching: false }),
-  useGuardarProyecto: mut, useBorrarProyecto: mut, useGuardarCliente: mut, useBorrarCliente: mut, useGuardarLinea: mut,
+  useGuardarProyecto: () => ({ mutateAsync: h.guardarProyecto, isPending: false }), useBorrarProyecto: mut, useGuardarCliente: mut, useBorrarCliente: mut, useGuardarLinea: mut,
   useBorrarLinea: mut, useApuntarHoras: mut, useBorrarHoras: mut, useAsignarFactura: mut, useQuitarFactura: mut, useMarcarStock: mut,
+  usePresupuestosProveedor: () => ({ data: h.presupuestosProveedor, isLoading: false }),
+  useGuardarPresupuestoProveedor: mut, useBorrarPresupuestoProveedor: mut, useElegirPresupuestoProveedor: mut, useCrearProveedor: mut,
   };
 });
 
 import { TableroProyectos } from "../TableroProyectos";
 import { PresupuestoProyecto } from "../PresupuestoProyecto";
 import { CosteProyecto } from "../CosteProyecto";
+import { PasosProyecto } from "../PasosProyecto";
+import { ProveedoresProyecto } from "../ProveedoresProyecto";
 
 const cliente: Cliente = {
   id: "c1", nombre: "Vaper Ilice", nif: null, telefono: null, email: null, direccion: null, poblacion: "Elche", tipo: "constructora",
@@ -64,6 +70,8 @@ beforeEach(() => {
   h.lineas = SANT_ANTONI;
   h.horas = [];
   h.facturas = [];
+  h.presupuestosProveedor = [];
+  h.guardarProyecto.mockClear();
   h.proyectos = [
     proyecto({}),
     proyecto({ id: "p2", numero: "PR-2026-0002", nombre: "Cerramiento terraza", estado: "esperando_material", fecha_entrega: "2026-12-04" }),
@@ -130,5 +138,49 @@ describe("coste y beneficio", () => {
     expect(screen.getByText("1.021,81 € (39,6 %)")).toBeTruthy();
     expect(screen.getByText(/a ×1,93 del coste real/)).toBeTruthy();
     expect(screen.getByText(/habría que cobrar 79,76 € más/)).toBeTruthy();
+  });
+});
+
+describe("pasos del proyecto", () => {
+  it("dice qué hacer y qué falta, y «Siguiente» pasa al paso siguiente", async () => {
+    render(<PasosProyecto proyecto={proyecto({ estado: "eleccion_proveedor" })} cliente={cliente} puedeEditar />);
+    expect(screen.getByText("Paso 5 de 13: Elegir proveedor")).toBeTruthy();
+    expect(screen.getByText(/Elige el proveedor de cada línea/)).toBeTruthy();
+    expect(screen.getByText(/Todo listo para pasar/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Siguiente: Presupuesto/ }));
+    expect(h.guardarProyecto).toHaveBeenCalledWith({ id: "p1", estado: "presupuesto", motivo_perdido: null });
+  });
+
+  it("avisa de lo que falta y para darlo por perdido pide el motivo", async () => {
+    h.lineas = [linea({ descripcion: "Vidrio sin proveedor", coste_unitario: 10, precio_unitario: 20 })];
+    render(<PasosProyecto proyecto={proyecto({ estado: "eleccion_proveedor" })} cliente={cliente} puedeEditar />);
+    expect(screen.getByText("Falta: Proveedor en 1 línea de material")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Perdido" }));
+    fireEvent.change(screen.getByLabelText("Por qué se ha perdido"), { target: { value: "Precio" } });
+    fireEvent.click(screen.getByRole("button", { name: "Marcar como perdido" }));
+    expect(h.guardarProyecto).toHaveBeenCalledWith({ id: "p1", estado: "perdido", motivo_perdido: "Precio" });
+  });
+
+  it("con solo «Ver» no hay botones para cambiar de paso", () => {
+    render(<PasosProyecto proyecto={proyecto({ estado: "presupuesto" })} cliente={cliente} puedeEditar={false} />);
+    expect(screen.queryByRole("button", { name: /Siguiente/ })).toBeNull();
+  });
+});
+
+describe("presupuestos de proveedores", () => {
+  it("compara Sedatec y F. Sola: el más barato, la diferencia y línea a línea", () => {
+    const pp = (x: Record<string, unknown>) => ({ proyecto_id: "p1", partida: "vidrio", fecha: "2026-11-26", validez_dias: 15, condiciones: null, iva_pct: 21, total: null, elegido: false, notas: null, creado_en: "", ...x });
+    h.presupuestosProveedor = [
+      pp({ id: "a", proveedor_id: 8, numero: "267054", base: 1194.7, lineas: [{ ref: "V1", descripcion: "FSConfort", importe: 84.47 }, { ref: null, descripcion: "R.E. Kilos", importe: 107.37 }] }),
+      pp({ id: "b", proveedor_id: 7, numero: "PR-2612626", base: 1068.63, elegido: true, lineas: [{ ref: "V1", descripcion: "Guardian", importe: 87.02 }] }),
+    ];
+    render(<ProveedoresProyecto proyecto={proyecto({})} puedeEditar />);
+    const sedatec = screen.getByRole("article", { name: "Sedatec" });
+    expect(within(sedatec).getByText("Más barato")).toBeTruthy();
+    expect(within(sedatec).getByText("Elegido")).toBeTruthy();
+    expect(within(screen.getByRole("article", { name: "Proveedor 8" })).getByText(/126,07 € más caro \(11,8 %\)/)).toBeTruthy();
+    const tabla = screen.getByRole("region", { name: "Comparativa línea a línea" });
+    expect(within(tabla).getByText("V1")).toBeTruthy();
+    expect(within(tabla).getByText("R.E. Kilos")).toBeTruthy();
   });
 });
