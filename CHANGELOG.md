@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.12.0] - 2026-12-01
+
+Objetivo: Proyectos (fase 1): tablero, ficha, clientes, costes y beneficio
+
+### Añadido
+- Proyectos: módulo Proyectos, fase 1 (base) ([#25](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/25))
+
 ## [1.11.0] - 2026-12-01
 
 Objetivo: Reservas de visitas técnicas desde la web con Google Calendar y ruta optimizada con confirmación del cliente
