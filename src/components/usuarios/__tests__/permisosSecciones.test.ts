@@ -41,6 +41,7 @@ describe("SECCIONES_CONFIGURABLES", () => {
   it("son todas las secciones del panel menos las del Super Admin, «usuarios» incluida (configurable desde el 06/11/2026)", () => {
     expect(SECCIONES_CONFIGURABLES.map((s) => [s.key, s.label])).toEqual([
       ["dashboard", "Dashboard"],
+      ["proyectos", "Proyectos"],
       ["facturas", "Facturas"],
       ["facturas_subida", "Facturas · Subida"],
       ["web_fotos", "Web · Fotos"],
@@ -87,6 +88,7 @@ describe("permisosParaEditar", () => {
     expect(de(permisos, "usuarios")).toEqual(permiso("usuarios", false, false));
     expect(permisosParaEditar([])).toEqual([
       permiso("dashboard", false, false),
+      permiso("proyectos", false, false),
       permiso("facturas", false, false),
       permiso("facturas_subida", false, false),
       permiso("web_fotos", false, false),
@@ -111,7 +113,7 @@ describe("permisosParaEditar", () => {
       permiso("trabajadores", true, true),
     ]);
     expect(permisos.map((p) => p.section_key)).toEqual([
-      "dashboard", "facturas", "facturas_subida", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter", "usuarios",
+      "dashboard", "proyectos", "facturas", "facturas_subida", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter", "usuarios",
     ]);
     expect(permisos.every((p) => !p.can_view && !p.can_edit)).toBe(true);
   });
@@ -128,7 +130,7 @@ describe("«Usuarios» y «Facturas · Subida»: un solo interruptor (en can_vie
 
   it("Facturas: «Puede editar» cuenta para el rol; «Facturas · Subida» no", () => {
     // Admin si edita en todas las que cuentan (Facturas, las tres de Web, Presupuestos y Newsletter); en alguna, manager.
-    expect(rolSegunPermisos(["facturas", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter"].map((k) => permiso(k, true, true)))).toBe("admin");
+    expect(rolSegunPermisos(["proyectos", "facturas", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter"].map((k) => permiso(k, true, true)))).toBe("admin");
     expect(rolSegunPermisos([permiso("facturas", true, true)])).toBe("manager");
     expect(rolSegunPermisos([permiso("facturas", true, false), permiso("facturas_subida", true, false)])).toBe("staff");
     expect(AYUDA_EDICION.facturas_subida).toMatch(/Cargar/);

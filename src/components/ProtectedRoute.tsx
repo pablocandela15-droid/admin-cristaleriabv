@@ -21,6 +21,7 @@ const ROUTE_TO_SECTION: Record<string, SectionKey | SectionKey[]> = {
   "/dashboard": "dashboard",
   "/": "dashboard",
   // Con solo «Facturas · Subida» se entra a la pestaña Cargar.
+  "/proyectos": "proyectos",
   "/facturas": ["facturas", "facturas_subida"],
   // Una pestaña por sección (Fotos, Tarifas, Contenido): con ver una se entra.
   "/web": ["web_fotos", "web_tarifas", "web_contenido"],

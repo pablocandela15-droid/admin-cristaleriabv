@@ -23,6 +23,7 @@ const Facturas = lazy(CARGADORES_SECCION["/facturas"]);
 const Web = lazy(CARGADORES_SECCION["/web"]);
 const Presupuestos = lazy(CARGADORES_SECCION["/presupuestos"]);
 const Visitas = lazy(CARGADORES_SECCION["/visitas"]);
+const Proyectos = lazy(CARGADORES_SECCION["/proyectos"]);
 const Newsletter = lazy(CARGADORES_SECCION["/newsletter"]);
 const Ayuda = lazy(CARGADORES_SECCION["/ayuda"]);
 const Avisos = lazy(CARGADORES_SECCION["/avisos"]);
@@ -158,6 +159,8 @@ const App = () => (
                     <Route path="/" element={pagina(<Dashboard />)} />
                     <Route path="/dashboard" element={pagina(<Dashboard />)} />
                     {/* Con solo «Facturas · Subida» se entra a la pestaña Cargar. */}
+                    {/* Proyectos (clientes, presupuesto al cliente, facturas asignadas y beneficio): «Ver» consulta, «Editar» todo. */}
+                    <Route path="/proyectos" element={pagina(<Proyectos />, "proyectos")} />
                     <Route path="/facturas" element={pagina(<Facturas />, ["facturas", "facturas_subida"])} />
                     {/* La web: una pestaña por sección (Fotos, Tarifas, Contenido). */}
                     <Route path="/web" element={pagina(<Web />, ["web_fotos", "web_tarifas", "web_contenido"])} />

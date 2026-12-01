@@ -268,7 +268,7 @@ describe("useUsersManagement · setAllPermissions guarda sin dejar al usuario co
     expect(escrituras[0].payload!.map((f) => f.section_key)).toEqual(["dashboard"]);
     expect(escrituras[1].filtros).toEqual([
       ["eq", "user_id", USUARIO],
-      ["in", "section_key", ["facturas", "facturas_subida", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter", "usuarios"]],
+      ["in", "section_key", ["proyectos", "facturas", "facturas_subida", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter", "usuarios"]],
     ]);
     // Resultado: lo marcado está, lo desmarcado ya no, y la edición del Dashboard sigue.
     expect(enBd("dashboard")).toMatchObject({ can_view: true, can_edit: true });
@@ -293,7 +293,7 @@ describe("useUsersManagement · setAllPermissions guarda sin dejar al usuario co
     // Se guarda lo marcado; lo desmarcado (Facturas, sin fila) se borra acotado a sus secciones.
     const escrituras = doble.escriturasEn("user_permissions");
     expect(escrituras.map((o) => o.tipo)).toEqual(["upsert", "delete"]);
-    expect(escrituras[1].filtros).toContainEqual(["in", "section_key", ["facturas", "facturas_subida", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter"]]);
+    expect(escrituras[1].filtros).toContainEqual(["in", "section_key", ["proyectos", "facturas", "facturas_subida", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter"]]);
     expect(enBd("usuarios")).toMatchObject({ can_view: true, can_edit: false });
   });
 
@@ -531,6 +531,7 @@ describe("useUsersManagement · usuario nuevo (assignRoleToNewUser)", () => {
   it("staff: solo ve el Dashboard, sin edición en ninguna sección", async () => {
     expect(await permisosPorDefecto("staff")).toEqual([
       { user_id: "u-nuevo", section_key: "dashboard", can_view: true, can_edit: false },
+      { user_id: "u-nuevo", section_key: "proyectos", can_view: false, can_edit: false },
       { user_id: "u-nuevo", section_key: "facturas", can_view: false, can_edit: false },
       { user_id: "u-nuevo", section_key: "facturas_subida", can_view: false, can_edit: false },
       { user_id: "u-nuevo", section_key: "web_fotos", can_view: false, can_edit: false },
@@ -546,6 +547,7 @@ describe("useUsersManagement · usuario nuevo (assignRoleToNewUser)", () => {
   it("manager: ve todas las secciones, sin edición en ninguna", async () => {
     expect(await permisosPorDefecto("manager")).toEqual([
       { user_id: "u-nuevo", section_key: "dashboard", can_view: true, can_edit: false },
+      { user_id: "u-nuevo", section_key: "proyectos", can_view: true, can_edit: false },
       { user_id: "u-nuevo", section_key: "facturas", can_view: true, can_edit: false },
       { user_id: "u-nuevo", section_key: "facturas_subida", can_view: true, can_edit: false },
       { user_id: "u-nuevo", section_key: "web_fotos", can_view: true, can_edit: false },
@@ -561,6 +563,7 @@ describe("useUsersManagement · usuario nuevo (assignRoleToNewUser)", () => {
   it("admin: como staff (solo el Dashboard); el resto lo da un super admin en «Permisos»", async () => {
     expect(await permisosPorDefecto("admin")).toEqual([
       { user_id: "u-nuevo", section_key: "dashboard", can_view: true, can_edit: false },
+      { user_id: "u-nuevo", section_key: "proyectos", can_view: false, can_edit: false },
       { user_id: "u-nuevo", section_key: "facturas", can_view: false, can_edit: false },
       { user_id: "u-nuevo", section_key: "facturas_subida", can_view: false, can_edit: false },
       { user_id: "u-nuevo", section_key: "web_fotos", can_view: false, can_edit: false },
