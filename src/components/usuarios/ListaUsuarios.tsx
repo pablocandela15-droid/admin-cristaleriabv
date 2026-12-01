@@ -82,6 +82,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { DialogoCambiarContrasena } from "@/components/cuenta/DialogoCambiarContrasena";
 import { INICIO_DE_SIEMPRE, opcionesInicio } from "@/lib/seccionInicio";
+import { confirmar } from "@/components/ui/confirmar";
 
 interface ListaUsuariosProps {
   /** Activa la gestión solo en el área de Super Admin y para un superadmin autenticado. */
@@ -235,7 +236,11 @@ export function ListaUsuarios({
   const handleDeleteUser = async (userId: string) => {
     if (!canManageUsers) return;
     if (
-      confirm("¿Eliminar este usuario definitivamente? Se borrará su cuenta. Para impedir el acceso sin borrarla, usa «Bloquear acceso».")
+      await confirmar({
+        titulo: "Eliminar usuario",
+        descripcion: "¿Eliminar este usuario definitivamente? Se borrará su cuenta. Para impedir el acceso sin borrarla, usa «Bloquear acceso».",
+        accion: "Eliminar usuario",
+      })
     ) {
       await deleteUser(userId);
     }
@@ -262,7 +267,12 @@ export function ListaUsuarios({
       ? `¿Dar acceso de super admin a ${getUserDisplayName(user)}?`
       : `¿Quitar el acceso de super admin a ${getUserDisplayName(user)}?`;
 
-    if (confirm(confirmMessage)) {
+    if (await confirmar({
+      titulo: makeSuperAdmin ? "Hacer Super Admin" : "Quitar Super Admin",
+      descripcion: confirmMessage,
+      accion: makeSuperAdmin ? "Hacer Super Admin" : "Quitar Super Admin",
+      destructiva: !makeSuperAdmin,
+    })) {
       await setSuperAdmin(user.id, makeSuperAdmin);
     }
   };
