@@ -25,6 +25,16 @@ vi.mock("@/hooks/useCorreoFacturas", async (orig) => {
         error: null, created_at: "2026-12-01T10:00:00Z",
       }],
     }),
+    useImportacionesDrive: () => ({
+      isLoading: false,
+      error: null,
+      data: [{
+        id: "i1", carpeta_id: "1AbCdEfGhIjKlMnOp", nombre: "Facturas 2025", estado: "leyendo", carpetas_vistas: 3, encontrados: 40,
+        leidos: 12, repetidos: 2, saltados: 0, errores: 1, ultimo_error: null, terminada_at: null, created_at: "2026-12-01T10:00:00Z",
+      }],
+    }),
+    useImportarDrive: mutacion,
+    useCancelarImportacion: mutacion,
     useRevisarCorreo: mutacion,
     useBorrarCuentaCorreo: mutacion,
     useGuardarCuentaCorreo: mutacion,
@@ -54,5 +64,19 @@ describe("TabCorreo", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await vi.waitFor(() => expect(mutar).toHaveBeenCalled());
     expect(mutar.mock.calls[0][0]).toMatchObject({ email: "cristaleriabv@gmail.com", servidor: "imap.gmail.com", usuario: "cristaleriabv@gmail.com", probar: false });
+  });
+
+  it("importa una carpeta de Drive pegando su enlace y enseña el avance", async () => {
+    mutar.mockResolvedValue({ ok: true, id: "i2", nombre: "Facturas viejas" });
+    render(<TabCorreo />);
+    expect(screen.getByText("Facturas 2025")).toHaveAttribute("href", "https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp");
+    expect(screen.getByText("Importando")).toBeInTheDocument();
+    expect(screen.getByText(/12 de 40 leídas · 2 repetidas · 1 con error · 3 carpetas miradas/)).toBeInTheDocument();
+    const url = "https://drive.google.com/drive/folders/1XyZ0123456789abc?usp=sharing";
+    fireEvent.change(screen.getByLabelText("Enlace de la carpeta"), { target: { value: url } });
+    fireEvent.click(screen.getByRole("button", { name: /^Importar$/ }));
+    await vi.waitFor(() => expect(mutar).toHaveBeenCalledWith(url));
+    fireEvent.click(screen.getByRole("button", { name: "Parar Facturas 2025" }));
+    await vi.waitFor(() => expect(mutar).toHaveBeenCalledWith("i1"));
   });
 });

@@ -10,6 +10,7 @@ const sb = supabase as unknown as SupabaseClient;
 
 export const CLAVE_CORREO_CUENTAS = ["correo-facturas", "cuentas"] as const;
 export const CLAVE_CORREO_ADJUNTOS = ["correo-facturas", "adjuntos"] as const;
+export const CLAVE_IMPORTACIONES_DRIVE = ["correo-facturas", "importaciones"] as const;
 
 export interface CuentaCorreo {
   id: string;
@@ -32,6 +33,8 @@ export type EstadoAdjuntoCorreo = "leyendo" | "guardado" | "repetido" | "error";
 
 export interface AdjuntoCorreo {
   id: number;
+  /** «correo» o «drive» (importado de una carpeta de Drive). */
+  origen?: "correo" | "drive";
   cuenta_id: string | null;
   remitente: string | null;
   asunto: string | null;
@@ -62,6 +65,26 @@ export interface ResultadoCorreo {
   error?: string;
   id?: string;
   correos?: number;
+  nombre?: string;
+}
+
+export type EstadoImportacion = "pendiente" | "leyendo" | "terminada" | "error" | "cancelada";
+
+/** Una carpeta de Drive cuyas facturas se importan (20261201500000_importar_drive.sql). */
+export interface ImportacionDrive {
+  id: string;
+  carpeta_id: string;
+  nombre: string;
+  estado: EstadoImportacion;
+  carpetas_vistas: number;
+  encontrados: number;
+  leidos: number;
+  repetidos: number;
+  saltados: number;
+  errores: number;
+  ultimo_error: string | null;
+  terminada_at: string | null;
+  created_at: string;
 }
 
 /** Mensaje legible del error de una Edge Function (el cuerpo trae { error }). */
@@ -106,11 +129,28 @@ export function useAdjuntosCorreo(enabled = true, limite = 50) {
     refetchInterval: 30_000,
     queryFn: async (): Promise<AdjuntoCorreo[]> => {
       const { data, error } = await sb.from("correo_adjuntos")
-        .select("id, cuenta_id, remitente, asunto, recibido_at, nombre, estado, factura_id, drive_id, drive_ruta, error, created_at")
+        .select("id, origen, cuenta_id, remitente, asunto, recibido_at, nombre, estado, factura_id, drive_id, drive_ruta, error, created_at")
         .order("created_at", { ascending: false })
         .limit(limite);
       if (error) throw new Error(error.message);
       return (data ?? []) as AdjuntoCorreo[];
+    },
+  });
+}
+
+export function useImportacionesDrive(enabled = true) {
+  return useQuery({
+    queryKey: CLAVE_IMPORTACIONES_DRIVE,
+    enabled,
+    // Mientras hay una en marcha se refresca más a menudo.
+    refetchInterval: (q) => ((q.state.data as ImportacionDrive[] | undefined)?.some((i) => i.estado === "pendiente" || i.estado === "leyendo") ? 15_000 : 60_000),
+    queryFn: async (): Promise<ImportacionDrive[]> => {
+      const { data, error } = await sb.from("drive_importaciones")
+        .select("id, carpeta_id, nombre, estado, carpetas_vistas, encontrados, leidos, repetidos, saltados, errores, ultimo_error, terminada_at, created_at")
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as ImportacionDrive[];
     },
   });
 }
@@ -120,7 +160,25 @@ function useInvalidarCorreo() {
   return () => {
     void qc.invalidateQueries({ queryKey: CLAVE_CORREO_CUENTAS });
     void qc.invalidateQueries({ queryKey: CLAVE_CORREO_ADJUNTOS });
+    void qc.invalidateQueries({ queryKey: CLAVE_IMPORTACIONES_DRIVE });
   };
+}
+
+/** Importa las facturas de una carpeta de Drive (se pega su enlace). */
+export function useImportarDrive() {
+  const invalidar = useInvalidarCorreo();
+  return useMutation({
+    mutationFn: (url: string) => llamar({ modo: "importar_drive", url }, "No se pudo importar la carpeta."),
+    onSettled: invalidar,
+  });
+}
+
+export function useCancelarImportacion() {
+  const invalidar = useInvalidarCorreo();
+  return useMutation({
+    mutationFn: (id: string) => llamar({ modo: "cancelar_importacion", id }, "No se pudo parar la importación."),
+    onSettled: invalidar,
+  });
 }
 
 export function useGuardarCuentaCorreo() {

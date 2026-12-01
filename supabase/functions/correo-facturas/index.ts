@@ -2,14 +2,22 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient as createClientBase } from "https://esm.sh/@supabase/supabase-js@2";
 import PostalMime from "https://esm.sh/postal-mime@4.1.4";
 import { clienteConAuditoria, conAuditoriaDePeticion } from "../_shared/audit-client.ts";
-import { ClienteDrive, configGoogleCompleta, limpiarConfigGoogle } from "../_shared/google-drive.ts";
+import { ClienteDrive, configGoogleCompleta, limpiarConfigGoogle, URL_DRIVE } from "../_shared/google-drive.ts";
 import { modeloDeFuncion } from "../_shared/modelo-funcion.ts";
 import { autenticar, type ConfigAuth, corsHeaders, jsonResponse, verificarSecreto } from "../procesar-factura/auth.ts";
 import { configModelo } from "../procesar-factura/modelo.ts";
 import { ayudaLogin, cifrarContrasena, descifrarContrasena, validarCuenta } from "./cuentas.ts";
 import { ClienteImap, ErrorImap, type TransporteImap } from "./imap.ts";
 import { type CorreoParseado, type Cuenta, type Dependencias, vuelta } from "./motor.ts";
-import { crearRepositorio } from "./repositorio.ts";
+import { crearRepoImportaciones, crearRepositorio } from "./repositorio.ts";
+import {
+  comprobarCarpeta,
+  type DependenciasImportar,
+  type DriveLector,
+  type FicheroListado,
+  idCarpetaDeEnlace,
+  vueltaImportaciones,
+} from "./importar-drive.ts";
 
 // ============================================================================
 //  correo-facturas · Leer las facturas que llegan por correo (IMAP → OCR → Drive)
@@ -23,6 +31,10 @@ import { crearRepositorio } from "./repositorio.ts";
 //      probar   lo mismo sin guardar.
 //      borrar   { id }
 //      revisar  { id? } una vuelta ahora (solo esa cuenta si llega id).
+//      importar_drive { url } importa las facturas de una carpeta de Drive
+//               (importar-drive.ts): la comprueba, la apunta y lee la
+//               primera tanda; el resto, en las vueltas siguientes.
+//      cancelar_importacion { id }
 //  Secretos: OCR_TRABAJOS_SECRET (ya está; también cifra las contraseñas si
 //  no hay CORREO_CLAVE_CIFRADO), GOOGLE_CLIENT_ID/SECRET/REFRESH_TOKEN (los
 //  del Drive del panel) y, opcional, FACTURAS_DRIVE_CARPETA_ID (carpeta raíz;
@@ -121,6 +133,54 @@ async function sha256(b: Uint8Array): Promise<string> {
   return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+/** Lectura de carpetas de Drive con el ClienteDrive del panel (necesita drive.readonly o drive). */
+function lectorDrive(c: ClienteDrive): DriveLector {
+  const campos = "nextPageToken,files(id,name,mimeType,size,createdTime,description,trashed)";
+  return {
+    alcances: async () => (await c.token()).alcances,
+    metadatos: (id) => c.metadatos(id, "id,name,mimeType,trashed"),
+    async hijos(carpeta) {
+      const q = `'${carpeta}' in parents and trashed=false`;
+      const salida: FicheroListado[] = [];
+      let pagina: string | undefined;
+      do {
+        const url = `${URL_DRIVE}/files?q=${encodeURIComponent(q)}&fields=${encodeURIComponent(campos)}&pageSize=500` +
+          `&supportsAllDrives=true&includeItemsFromAllDrives=true${pagina ? `&pageToken=${encodeURIComponent(pagina)}` : ""}`;
+        const j = await c.json<{ files?: FicheroListado[]; nextPageToken?: string }>(url);
+        salida.push(...(j.files ?? []));
+        pagina = j.nextPageToken;
+      } while (pagina && salida.length < 5000);
+      return salida;
+    },
+    descargar: async (id) => (await c.descargar(id)).bytes,
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function dependenciasImportar(supabase: any, d: Dependencias): DependenciasImportar {
+  return {
+    repo: d.repo,
+    imp: crearRepoImportaciones(supabase),
+    lector: d.drive instanceof ClienteDrive ? lectorDrive(d.drive) : null,
+    carpetaRaiz: d.carpetaRaiz,
+    sha256,
+    limite: d.limite,
+    log: d.log,
+  };
+}
+
+/** Correo + Drive (motor.ts) y luego las importaciones de carpetas de Drive, con el mismo tiempo máximo. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function vueltaCompleta(supabase: any, soloCuenta?: string) {
+  const d = dependencias(supabase);
+  const r = await vuelta(d, soloCuenta);
+  const importaciones = await vueltaImportaciones(dependenciasImportar(supabase, d)).catch((e) => {
+    console.error("[correo-facturas] importaciones · error:", mensaje(e));
+    return [];
+  });
+  return { ...r, importaciones };
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function dependencias(supabase: any): Dependencias {
   const google = limpiarConfigGoogle({
@@ -158,7 +218,7 @@ serve(conAuditoriaDePeticion("correo-facturas", createClientBase, async (req) =>
     const denegado = verificarSecreto(req, Deno.env.get("OCR_TRABAJOS_SECRET"));
     if (denegado) return denegado;
     try {
-      const r = await vuelta(dependencias(supabase));
+      const r = await vueltaCompleta(supabase);
       console.log(`[correo-facturas] cron · ${JSON.stringify(r)}`);
       return jsonResponse({ ok: true, ...r });
     } catch (e) {
@@ -183,8 +243,41 @@ serve(conAuditoriaDePeticion("correo-facturas", createClientBase, async (req) =>
 
     if (modo === "revisar") {
       const id = typeof body?.id === "string" ? body.id : undefined;
-      const r = await vuelta(dependencias(supabase), id);
+      const r = await vueltaCompleta(supabase, id);
       return jsonResponse({ ok: true, ...r });
+    }
+
+    if (modo === "importar_drive") {
+      const carpeta = idCarpetaDeEnlace(body?.url);
+      if (!carpeta) return jsonResponse({ ok: false, error: "Pega el enlace de una carpeta de Google Drive (drive.google.com/drive/folders/…)." }, 400);
+      const d = dependencias(supabase);
+      const di = dependenciasImportar(supabase, d);
+      let c: Awaited<ReturnType<typeof comprobarCarpeta>>;
+      try {
+        c = await comprobarCarpeta(di.lector, carpeta);
+      } catch (e) {
+        c = { ok: false, error: `Google Drive: ${mensaje(e)}` };
+      }
+      if (!c.ok) return jsonResponse({ ok: false, error: c.error }, 200);
+      const { data: enMarcha } = await supabase.from("drive_importaciones").select("id")
+        .eq("carpeta_id", carpeta).in("estado", ["pendiente", "leyendo"]).limit(1);
+      if (enMarcha?.length) return jsonResponse({ ok: false, error: "Esa carpeta ya se está importando." }, 200);
+      const { data, error } = await supabase.from("drive_importaciones")
+        .insert({ carpeta_id: carpeta, nombre: c.nombre.slice(0, 300), creado_por: a.userId, carpetas: [carpeta] })
+        .select("id").single();
+      if (error) throw new Error(error.message);
+      // Primera tanda ahora (unos segundos, para responder pronto); el resto, cada 5 minutos.
+      const importaciones = await vueltaImportaciones({ ...di, limite: Date.now() + 20_000 }).catch(() => []);
+      return jsonResponse({ ok: true, id: data.id, nombre: c.nombre, importaciones });
+    }
+
+    if (modo === "cancelar_importacion") {
+      const id = String(body?.id ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return jsonResponse({ ok: false, error: "Id no válido" }, 400);
+      const { error } = await supabase.from("drive_importaciones")
+        .update({ estado: "cancelada", carpetas: [], ficheros: [], lease_hasta: null }).eq("id", id).in("estado", ["pendiente", "leyendo"]);
+      if (error) throw new Error(error.message);
+      return jsonResponse({ ok: true });
     }
 
     if (modo === "guardar" || modo === "probar") {

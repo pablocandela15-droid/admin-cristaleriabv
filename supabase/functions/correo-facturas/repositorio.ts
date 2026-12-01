@@ -11,6 +11,7 @@ import { iniciarTrabajo, validarInicio } from "../procesar-factura/trabajos.ts";
 import { STORAGE_BUCKET } from "../procesar-factura/archivo.ts";
 import { extension, type TipoAdjunto } from "./filtro.ts";
 import type { AdjuntoPendiente, Cuenta, EstadoLectura, NuevoAdjunto, Repositorio } from "./motor.ts";
+import type { Importacion, RepoImportaciones } from "./importar-drive.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Supa = any;
@@ -70,7 +71,7 @@ export function crearRepositorio(supabase: Supa, modeloOcr: () => Promise<string
 
     async adjuntosPendientes(maximo): Promise<AdjuntoPendiente[]> {
       const { data, error } = await supabase.from("correo_adjuntos")
-        .select("id, nombre, mime, recibido_at, trabajo_id, copia_path, intentos, created_at")
+        .select("id, origen, nombre, mime, recibido_at, trabajo_id, copia_path, intentos, created_at")
         .eq("estado", "leyendo").order("created_at").limit(maximo);
       if (error) falla("adjuntos pendientes", error);
       return data ?? [];
@@ -136,6 +137,36 @@ export function crearRepositorio(supabase: Supa, modeloOcr: () => Promise<string
       const r = await iniciarTrabajo(supabase, usuario, v.peticion, await modeloOcr());
       if (!r.success) throw new Error(String(r.error ?? "no se pudo crear el trabajo de OCR"));
       return trabajo;
+    },
+  };
+}
+
+/** Las importaciones de carpetas de Drive (drive_importaciones) sobre Supabase. */
+export function crearRepoImportaciones(supabase: Supa): RepoImportaciones {
+  return {
+    async activas() {
+      const { data, error } = await supabase.from("drive_importaciones").select("id")
+        .in("estado", ["pendiente", "leyendo"]).order("created_at").limit(20);
+      if (error) falla("importaciones", error);
+      return data ?? [];
+    },
+
+    async reclamar(id): Promise<Importacion | null> {
+      const { data, error } = await supabase.rpc("drive_reclamar_importacion", { p_id: id, p_seg: 240 });
+      if (error) falla("reclamar importación", error);
+      // La función devuelve la fila entera (con la cola).
+      return (Array.isArray(data) ? data[0] : data) ?? null;
+    },
+
+    async guardar(id, cambios) {
+      const { error } = await supabase.from("drive_importaciones").update(cambios).eq("id", id);
+      if (error) falla("guardar importación", error);
+    },
+
+    async yaImportado(driveId) {
+      const { count, error } = await supabase.from("correo_adjuntos").select("id", { count: "exact", head: true }).eq("drive_origen_id", driveId);
+      if (error) falla("buscar importados", error);
+      return (count ?? 0) > 0;
     },
   };
 }

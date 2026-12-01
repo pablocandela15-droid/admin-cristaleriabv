@@ -62,9 +62,13 @@ export interface CorreoParseado {
 }
 
 export interface NuevoAdjunto {
-  cuenta_id: string;
+  /** «correo» (por defecto) o «drive» (importar-drive.ts). */
+  origen?: "correo" | "drive";
+  importacion_id?: string | null;
+  drive_origen_id?: string | null;
+  cuenta_id: string | null;
   uid_validity: number | null;
-  uid: number;
+  uid: number | null;
   message_id: string | null;
   remitente: string | null;
   asunto: string | null;
@@ -80,6 +84,7 @@ export interface NuevoAdjunto {
 
 export interface AdjuntoPendiente {
   id: number;
+  origen?: string | null;
   nombre: string;
   mime: string;
   recibido_at: string;
@@ -157,6 +162,11 @@ const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e)).rep
 
 // ─── 1. Drive ────────────────────────────────────────────────────────────────
 
+/** Descripción de la copia en FACTURAS. Lleva «Cristalería BV»: importar-drive.ts no vuelve a importar esas copias. */
+export function descripcionCopia(origen: string | null | undefined): string {
+  return origen === "drive" ? "Importada de Drive · Cristalería BV" : "Llegó por correo · Cristalería BV";
+}
+
 const TERMINADOS = new Set(["completado", "duplicado", "fallido", "cancelado"]);
 
 export async function pasarADrive(d: Dependencias): Promise<ResumenVuelta["drive"]> {
@@ -186,7 +196,7 @@ export async function pasarADrive(d: Dependencias): Promise<ResumenVuelta["drive
       const tramos = rutaDrive(l.proveedor, l.fecha, recibido);
       raiz ??= d.carpetaRaiz || (await d.drive.asegurarCarpeta(CARPETA_RAIZ, "root"));
       const carpeta = await d.drive.asegurarRuta(raiz, tramos);
-      const f = await d.drive.subir(carpeta, a.nombre, a.mime, bytes, "Llegó por correo · Cristalería BV");
+      const f = await d.drive.subir(carpeta, a.nombre, a.mime, bytes, descripcionCopia(a.origen));
       await d.repo.actualizarAdjunto(a.id, {
         estado: "guardado",
         drive_id: f.id,
