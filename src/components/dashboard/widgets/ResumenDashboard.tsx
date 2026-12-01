@@ -119,8 +119,8 @@ export function ResumenDashboard() {
             cifra={f === "cargando" ? "…" : eurosRedondos(f.mes)}>
             {f !== "cargando" && (
               <>
-                <Linea>{plural(f.numMes, "factura", "facturas")} de {f.nombreMes}</Linea>
-                <Linea>{f.nombreMesAnterior[0].toUpperCase() + f.nombreMesAnterior.slice(1)}: {eurosRedondos(f.mesAnterior)}</Linea>
+                <Linea>{plural(f.numMes, "factura", "facturas")} de {f.etiquetaMes}</Linea>
+                <Linea>{f.etiquetaMesAnterior[0].toUpperCase() + f.etiquetaMesAnterior.slice(1)}: {eurosRedondos(f.mesAnterior)}</Linea>
               </>
             )}
           </Tarjeta>

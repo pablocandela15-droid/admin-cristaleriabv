@@ -97,7 +97,7 @@ describe("resumenGasto", () => {
       ],
       "2026-12-01",
     );
-    expect(r).toEqual({ mes: 80.5, numMes: 3, mesAnterior: 300, nombreMes: "diciembre", nombreMesAnterior: "noviembre" });
+    expect(r).toEqual({ mes: 80.5, numMes: 3, mesAnterior: 300, etiquetaMes: "diciembre", etiquetaMesAnterior: "noviembre" });
   });
 
   it("euros redondos con separador de miles", () => {
