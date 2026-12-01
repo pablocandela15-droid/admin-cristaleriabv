@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.25.0] - 2026-12-01
+
+Objetivo: Chat de Proyectos: referencias de producto, búsqueda por código e historial de conversaciones
+
+### Añadido
+- Proyectos: referencias de producto e historial de conversaciones en el chat ([10f851f](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/10f851f6580476463c60054528dcca66bd5b4b40))
+
 ## [1.24.0] - 2026-12-01
 
 Objetivo: Importar las facturas de una carpeta de Google Drive al OCR y ordenarlas en FACTURAS/Proveedor/Mes

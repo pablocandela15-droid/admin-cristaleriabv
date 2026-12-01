@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { BookOpen, Loader2, Send, Sparkles, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { BookOpen, History, Loader2, Plus, Send, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { TextoFormateado } from "./TextoFormateado";
 import { FotoCatalogo } from "./FotoCatalogo";
+import {
+  borrarConversacion, cargarConversacion, guardarConversacion, listarConversaciones, tituloConversacion, type ResumenConversacion,
+} from "@/lib/proyectos/conversaciones";
 
 export type MensajeChat = { rol: "usuario" | "asistente"; texto: string; fuentes?: FuenteChat[]; error?: boolean };
 export type FuenteChat = {
@@ -96,12 +99,87 @@ async function mensajeError(error: unknown): Promise<string> {
   return "No se ha podido contestar. Prueba otra vez en un momento.";
 }
 
-/** Chat interno: pregunta por catálogos de proveedores, facturas y proyectos. No guarda la conversación. */
+const fechaCorta = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+};
+
+/** Lista de conversaciones guardadas: abrir una o borrarla. */
+function Historial({ lista, actual, cargando, onAbrir, onBorrar }: {
+  lista: ResumenConversacion[]; actual: string | null; cargando: boolean;
+  onAbrir: (id: string) => void; onBorrar: (id: string) => void;
+}) {
+  if (cargando) return <p className="flex items-center gap-1 p-3 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Cargando historial…</p>;
+  if (!lista.length) return <p className="p-3 text-sm text-muted-foreground">Aún no hay conversaciones guardadas.</p>;
+  return (
+    <ul className="divide-y" aria-label="Conversaciones anteriores">
+      {lista.map((c) => (
+        <li key={c.id} className={cn("flex items-center gap-1 px-2", c.id === actual && "bg-muted")}>
+          <button type="button" className="min-w-0 flex-1 py-2 text-left" onClick={() => onAbrir(c.id)}>
+            <span className="block truncate text-sm">{c.titulo}</span>
+            <span className="block text-[11px] text-muted-foreground">{fechaCorta(c.actualizado_en)}</span>
+          </button>
+          <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label={`Borrar «${c.titulo}»`} onClick={() => onBorrar(c.id)}>
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Chat interno: pregunta por catálogos de proveedores, facturas y proyectos. Guarda cada conversación en el historial del usuario. */
 export function ChatProyectos() {
   const [mensajes, setMensajes] = useState<MensajeChat[]>([]);
   const [texto, setTexto] = useState("");
   const [pensando, setPensando] = useState(false);
+  const [actual, setActual] = useState<string | null>(null);
+  const [lista, setLista] = useState<ResumenConversacion[]>([]);
+  const [verHistorial, setVerHistorial] = useState(false);
+  const [cargandoLista, setCargandoLista] = useState(true);
+  const [avisoGuardar, setAvisoGuardar] = useState(false);
   const fin = useRef<HTMLDivElement>(null);
+
+  const refrescarLista = useCallback(async () => {
+    try {
+      setLista(await listarConversaciones());
+    } catch {
+      /* sin historial: el chat sigue funcionando */
+    } finally {
+      setCargandoLista(false);
+    }
+  }, []);
+  useEffect(() => {
+    void refrescarLista();
+  }, [refrescarLista]);
+
+  async function abrir(id: string) {
+    if (pensando) return;
+    try {
+      setMensajes(await cargarConversacion<MensajeChat>(id));
+      setActual(id);
+      setVerHistorial(false);
+      setAvisoGuardar(false);
+    } catch {
+      setAvisoGuardar(true);
+    }
+  }
+
+  async function borrar(id: string) {
+    try {
+      await borrarConversacion(id);
+      if (id === actual) nueva();
+      setLista((l) => l.filter((c) => c.id !== id));
+    } catch {
+      setAvisoGuardar(true);
+    }
+  }
+
+  function nueva() {
+    setMensajes([]);
+    setActual(null);
+    setAvisoGuardar(false);
+  }
   // Con llaves: en Chrome reciente scrollIntoView devuelve una promesa y React la tomaría por la función de limpieza.
   useEffect(() => {
     fin.current?.scrollIntoView?.({ block: "end" });
@@ -119,7 +197,16 @@ export function ChatProyectos() {
         body: { mensajes: historial.map(({ rol, texto: t }) => ({ rol, texto: rol === "asistente" ? sinRefs(t) : t })) },
       });
       if (error || !data?.respuesta) throw error ?? new Error("vacío");
-      setMensajes((m) => [...m, { rol: "asistente", texto: data.respuesta, fuentes: data.fuentes ?? [] }]);
+      const respuesta: MensajeChat = { rol: "asistente", texto: data.respuesta, fuentes: data.fuentes ?? [] };
+      setMensajes((m) => [...m, respuesta]);
+      try {
+        const id = await guardarConversacion(actual, [...historial, respuesta], tituloConversacion(historial[0].texto));
+        setActual(id);
+        setAvisoGuardar(false);
+        void refrescarLista();
+      } catch {
+        setAvisoGuardar(true);
+      }
     } catch (e) {
       const aviso = await mensajeError(e);
       setMensajes((m) => [...m, { rol: "asistente", texto: aviso, error: true }]);
@@ -132,10 +219,20 @@ export function ChatProyectos() {
     <div className="flex h-[calc(100dvh-14rem)] min-h-[24rem] flex-col rounded-lg border">
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
         <p className="flex items-center gap-1 text-sm font-medium"><Sparkles className="h-4 w-4" />Pregunta por catálogos, facturas y proyectos</p>
-        {mensajes.length > 0 && (
-          <Button size="sm" variant="ghost" onClick={() => setMensajes([])}><Trash2 className="mr-1 h-4 w-4" />Nueva conversación</Button>
-        )}
+        <div className="flex items-center gap-1">
+          <Button size="sm" variant={verHistorial ? "secondary" : "ghost"} aria-expanded={verHistorial} onClick={() => setVerHistorial((v) => !v)}>
+            <History className="mr-1 h-4 w-4" />Historial{lista.length > 0 && ` (${lista.length})`}
+          </Button>
+          {mensajes.length > 0 && (
+            <Button size="sm" variant="ghost" disabled={pensando} onClick={nueva}><Plus className="mr-1 h-4 w-4" />Nueva conversación</Button>
+          )}
+        </div>
       </div>
+      {verHistorial && (
+        <div className="max-h-[50%] overflow-y-auto border-b">
+          <Historial lista={lista} actual={actual} cargando={cargandoLista} onAbrir={(id) => void abrir(id)} onBorrar={(id) => void borrar(id)} />
+        </div>
+      )}
       <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
         {mensajes.length === 0 && (
           <div className="space-y-2 py-6 text-center">
@@ -170,6 +267,7 @@ export function ChatProyectos() {
         />
         <Button type="submit" disabled={pensando || !texto.trim()} aria-label="Enviar"><Send className="h-4 w-4" /></Button>
       </form>
+      {avisoGuardar && <p className="px-3 text-[11px] text-amber-700 dark:text-amber-400">No se ha podido guardar o abrir el historial; la conversación sigue aquí.</p>}
       <p className="px-3 pb-2 text-[11px] text-muted-foreground">El texto de los catálogos es automático: comprueba las referencias y medidas en el PDF antes de pedir.</p>
     </div>
   );
