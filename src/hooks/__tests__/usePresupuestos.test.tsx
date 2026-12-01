@@ -57,7 +57,7 @@ import {
   type PresupuestoLista,
 } from "@/hooks/usePresupuestos";
 import type { PresupuestoConLineas } from "@/lib/presupuestos/tipos";
-import { deLista, lineaDePrueba, presupuestoDePrueba } from "@/components/presupuestos/__tests__/dobles";
+import { deLista, lineaDePrueba, presupuestoDePrueba } from "./doblesPresupuestos";
 
 let qc: QueryClient;
 const envoltorio = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
@@ -108,7 +108,7 @@ describe("usePresupuestos", () => {
     });
     const { result } = renderHook(() => usePresupuestos(), { wrapper: envoltorio });
     await waitFor(() => expect(result.current.data).toHaveLength(2));
-    expect(result.current.data![0].pedido).toEqual({ descripcion: "Mamparas de ducha", detalle: "Frontal 120 × 190" });
+    expect(result.current.data![0].pedido).toEqual({ descripcion: "Mamparas de ducha", detalle: "Frontal 120 × 190", categoria: "mamparas" });
     expect(result.current.data![1].pedido).toBeNull();
   });
 });

@@ -336,10 +336,10 @@ describe("formulario de la cabecera", () => {
 });
 
 describe("aviso de la campana", () => {
-  it("una solicitud de la web lleva a su presupuesto (o a las solicitudes)", () => {
+  it("una solicitud de la web lleva a Web › Presupuestos (01/12/2026)", () => {
     expect(rutaDeAviso({ tipo: "presupuesto_solicitud", referencia_tipo: "presupuesto", referencia_id: "11111111-2222-4333-8444-555555555555" })).toBe(
-      "/presupuestos?id=11111111-2222-4333-8444-555555555555",
+      "/web?tab=presupuestos",
     );
-    expect(rutaDeAviso({ tipo: "presupuesto_solicitud", referencia_tipo: "presupuesto" })).toBe("/presupuestos?estado=solicitud");
+    expect(rutaDeAviso({ tipo: "presupuesto_solicitud", referencia_tipo: "presupuesto" })).toBe("/web?tab=presupuestos");
   });
 });

@@ -21,7 +21,6 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const Usuarios = lazy(CARGADORES_SECCION["/usuarios"]);
 const Facturas = lazy(CARGADORES_SECCION["/facturas"]);
 const Web = lazy(CARGADORES_SECCION["/web"]);
-const Presupuestos = lazy(CARGADORES_SECCION["/presupuestos"]);
 const Visitas = lazy(CARGADORES_SECCION["/visitas"]);
 const Proyectos = lazy(CARGADORES_SECCION["/proyectos"]);
 const Newsletter = lazy(CARGADORES_SECCION["/newsletter"]);
@@ -163,9 +162,7 @@ const App = () => (
                     <Route path="/proyectos" element={pagina(<Proyectos />, "proyectos")} />
                     <Route path="/facturas" element={pagina(<Facturas />, ["facturas", "facturas_subida"])} />
                     {/* La web: una pestaña por sección (Fotos, Tarifas, Contenido). */}
-                    <Route path="/web" element={pagina(<Web />, ["web_fotos", "web_tarifas", "web_contenido"])} />
-                    {/* Gestor de presupuestos (y solicitudes de la calculadora de la web): «Ver» lee, «Editar» todo. */}
-                    <Route path="/presupuestos" element={pagina(<Presupuestos />, "presupuestos")} />
+                    <Route path="/web" element={pagina(<Web />, ["web_fotos", "web_tarifas", "web_contenido", "presupuestos"])} />
                     {/* Visitas técnicas (reservas de la web, Google Calendar y rutas): «Ver» consulta, «Editar» todo. */}
                     <Route path="/visitas" element={pagina(<Visitas />, "visitas")} />
                     {/* Marketing › Newsletter: «Ver» consulta suscriptores, envíos y estadísticas; «Editar» crea, envía y cambia. */}
@@ -198,6 +195,8 @@ const App = () => (
                   {/* Direcciones de antes (vuelta de Meta, avisos, marcadores): llevan al Super Admin. */}
                   <Route path="/trafico-web" element={<RedirigirConConsulta a="/super-admin/trafico-web" />} />
                   <Route path="/rrss" element={<RedirigirConConsulta a="/super-admin/rrss" />} />
+                  {/* Presupuestos pasó a ser una pestaña de Web el 01/12/2026 (avisos viejos y marcadores). */}
+                  <Route path="/presupuestos" element={<Navigate to="/web?tab=presupuestos" replace />} />
                   <Route path="*" element={bajoDemanda(<NotFound />)} />
                 </Routes>
               </RouteErrorBoundary>
