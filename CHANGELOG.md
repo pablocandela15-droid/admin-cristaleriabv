@@ -2,6 +2,37 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.23.1] - 2026-12-01
+
+Objetivo: Arreglar el guardado de Ajustes de Visitas técnicas y quitar Conexiones
+
+### Cambiado
+- Visitas: guardar ajustes y quitar Conexiones ([#50](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/50))
+
+## [1.23.0] - 2026-12-01
+
+Objetivo: Chat de Proyectos: enlaces bajo cada punto y fotos de las páginas del catálogo
+
+### Añadido
+- Proyectos: enlaces bajo cada punto y fotos de catálogo en el chat ([5b48471](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/5b48471e920bbac18d5907ede23f41885d19f5c5))
+
+### Cambiado
+- Proyectos: migración de fotos del chat con versión posterior a la de correo de facturas ([7620a96](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/7620a96a2b53351703f6331b9667798ba718341e))
+
+## [1.21.3] - 2026-12-01
+
+Objetivo: Que la revisión automática del correo funcione
+
+### Cambiado
+- Facturas: la revisión automática del correo ya no la rechaza el control de identidad ([9776f80](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/9776f807fc73ecf8546952586a5aec7c8675b5cb))
+
+## [1.21.2] - 2026-12-01
+
+Objetivo: Confirmaciones de borrar en ventana propia del panel en lugar del aviso del navegador
+
+### Cambiado
+- Ui: confirmaciones de borrar en ventana del panel ([#40](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/40))
+
 ## [1.21.0] - 2026-12-01
 
 Objetivo: Facturas que llegan por correo, leídas con el OCR y guardadas en Drive

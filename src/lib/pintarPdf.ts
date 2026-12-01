@@ -105,3 +105,64 @@ export async function pintarHojasPdf(
     void tarea.destroy();
   }
 }
+
+/** Quita acentos y pasa a minúsculas (para buscar palabras en el texto de la hoja). */
+const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/**
+ * Pinta UNA hoja de un PDF remoto (fotos del chat de Proyectos) y resalta en amarillo los trozos de texto que
+ * contienen alguna de las palabras de `marcar`. Pide el PDF por rangos (`disableAutoFetch`): si el servidor
+ * los admite, solo baja los trozos de esa hoja. Devuelve el PNG.
+ */
+export async function pintarHojaRemota(
+  url: string,
+  hoja: number,
+  { cabeceras, marcar = [] }: { cabeceras: Record<string, string>; marcar?: string[] },
+): Promise<Blob> {
+  const tarea = getDocument({
+    url,
+    httpHeaders: cabeceras,
+    BinaryDataFactory: FicherosEmpaquetados,
+    useWorkerFetch: false,
+    enableXfa: false,
+    disableAutoFetch: true,
+    disableStream: true,
+    rangeChunkSize: 256 * 1024,
+  });
+  try {
+    const pdf = await tarea.promise;
+    const pagina = await pdf.getPage(Math.min(Math.max(1, hoja), pdf.numPages));
+    const base = pagina.getViewport({ scale: 1 });
+    const vista = pagina.getViewport({ scale: Math.min(4, Math.max(0.5, ANCHO_HOJA_PX / base.width)) });
+    const lienzo = document.createElement("canvas");
+    lienzo.width = Math.floor(vista.width);
+    lienzo.height = Math.floor(vista.height);
+    await pagina.render({ canvas: lienzo, viewport: vista, background: "#ffffff" }).promise;
+    const palabras = marcar.map(normalizar).filter((p) => p.length >= 3);
+    if (palabras.length) {
+      const contenido = await pagina.getTextContent();
+      const ctx = lienzo.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "rgba(250, 204, 21, 0.35)";
+        ctx.strokeStyle = "rgba(217, 119, 6, 0.9)";
+        ctx.lineWidth = 3;
+        for (const it of contenido.items as Array<{ str?: string; transform?: number[]; width?: number; height?: number }>) {
+          if (!it.str || !it.transform || !palabras.some((p) => normalizar(it.str!).includes(p))) continue;
+          const [x, y] = vista.convertToViewportPoint(it.transform[4], it.transform[5]);
+          const alto = Math.max(8, (it.height || Math.hypot(it.transform[2], it.transform[3])) * vista.scale);
+          const ancho = Math.max(8, (it.width ?? 0) * vista.scale);
+          ctx.fillRect(x - 4, y - alto - 4, ancho + 8, alto + 8);
+          ctx.strokeRect(x - 4, y - alto - 4, ancho + 8, alto + 8);
+        }
+      }
+    }
+    const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, "image/png"));
+    lienzo.width = 0;
+    lienzo.height = 0;
+    pagina.cleanup();
+    if (!blob) throw new Error("No se pudo pintar la hoja");
+    return blob;
+  } finally {
+    void tarea.destroy();
+  }
+}
