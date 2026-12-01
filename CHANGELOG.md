@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.24.0] - 2026-12-01
+
+Objetivo: Importar las facturas de una carpeta de Google Drive al OCR y ordenarlas en FACTURAS/Proveedor/Mes
+
+### Añadido
+- Facturas: importar las facturas de una carpeta de Drive ([bc71891](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/bc718915f43e60954cb02cb040d1537f7b2b6514))
+
 ## [1.23.1] - 2026-12-01
 
 Objetivo: Arreglar el guardado de Ajustes de Visitas técnicas y quitar Conexiones
