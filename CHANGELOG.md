@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.20.0] - 2026-12-01
+
+Objetivo: Respuestas del chat de Proyectos con formato
+
+### Añadido
+- Proyectos: respuestas del chat con formato ([54e87b5](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/54e87b534af66c674166bfa7adcdad5ca4a61393))
+
 ## [1.19.0] - 2026-12-01
 
 Objetivo: Arreglar el chat de Proyectos y marcar lo que falta en cada paso
