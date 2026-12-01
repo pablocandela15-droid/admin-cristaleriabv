@@ -7,6 +7,7 @@ import { useBorrarPieza, useMarcarLista, usePiezasRrss, useProgramacionesRrss, u
 import { textoInstante } from "@/lib/rrss/calendario";
 import { nombreServicioRrss } from "../../../supabase/functions/_shared/rrss/formatos";
 import { IconoRed, InsigniaEstado, NOMBRE_FORMATO } from "./EstadoPublicacion";
+import { confirmar } from "@/components/ui/confirmar";
 
 // ---------------------------------------------------------------------------
 // RRSS › Publicaciones: todo lo creado (borradores, listas, programadas, publicadas, con error), agrupado por envío
@@ -108,7 +109,7 @@ export function HistorialRrss({ puedeEditar, onAbrir }: { puedeEditar: boolean; 
                   {editable && <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="Abrir en Crear" onClick={() => onAbrir(base.grupo_id)}><Pencil className="h-4 w-4" /></Button>}
                   {g.every((p) => ["borrador", "lista", "error"].includes(p.estado) && !programadas.has(p.id)) && (
                     <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" aria-label="Borrar" disabled={borrar.isPending}
-                      onClick={() => { if (window.confirm("¿Borrar esta publicación? No se ha publicado, así que no se pierde nada en las redes.")) for (const p of g) borrar.mutate(p.id, { onError: (e) => toast.error(e.message) }); }}>
+                      onClick={async () => { if (await confirmar({ titulo: "Borrar publicación", descripcion: "No se ha publicado, así que no se pierde nada en las redes.", accion: "Borrar" })) for (const p of g) borrar.mutate(p.id, { onError: (e) => toast.error(e.message) }); }}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   )}
