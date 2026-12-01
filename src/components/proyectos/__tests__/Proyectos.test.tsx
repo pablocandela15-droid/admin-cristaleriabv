@@ -4,7 +4,7 @@
  * con las facturas reales; y con solo «Ver» no salen los botones de cambiar.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Cliente, LineaProyecto, Proyecto } from "@/lib/proyectos/tipos";
 
 const h = vi.hoisted(() => ({
@@ -44,6 +44,7 @@ import { PresupuestoProyecto } from "../PresupuestoProyecto";
 import { CosteProyecto } from "../CosteProyecto";
 import { PasosProyecto } from "../PasosProyecto";
 import { ProveedoresProyecto } from "../ProveedoresProyecto";
+import { FichaProyecto } from "../FichaProyecto";
 
 const cliente: Cliente = {
   id: "c1", nombre: "Vaper Ilice", nif: null, telefono: null, email: null, direccion: null, poblacion: "Elche", tipo: "constructora",
@@ -143,6 +144,34 @@ describe("coste y beneficio", () => {
   });
 });
 
+describe("lo que falta, marcado en la ficha", () => {
+  it("pulsar en «Falta» lleva al campo resaltado; el contacto del cliente se apunta ahí mismo", async () => {
+    h.proyectos = [proyecto({ estado: "cliente" })];
+    render(<FichaProyecto id="p1" puedeEditar onCerrar={() => {}} />);
+    const tel = screen.getByLabelText("Teléfono del cliente");
+    expect(screen.getByLabelText("Email del cliente")).toBeTruthy();
+    expect(tel.closest("div.rounded-md")?.className).toContain("ring-amber-300");
+    fireEvent.click(screen.getByRole("button", { name: "Teléfono o email del cliente" }));
+    await waitFor(() => expect(document.activeElement).toBe(tel));
+  });
+
+  it("al pasar de paso abre lo que hay que rellenar o elegir", async () => {
+    h.proyectos = [proyecto({ estado: "medicion", distancia_km: 20 })];
+    const { rerender } = render(<FichaProyecto id="p1" puedeEditar onCerrar={() => {}} />);
+    expect(screen.getByLabelText(/Visita técnica/).className).toContain("ring-amber-300");
+    expect(screen.getByLabelText(/Km desde el taller/).className).not.toContain("ring-amber-300");
+    h.proyectos = [proyecto({ estado: "eleccion_proveedor" })];
+    rerender(<FichaProyecto id="p1" puedeEditar onCerrar={() => {}} />);
+    expect(screen.getByRole("tab", { name: /Proveedores/ }).getAttribute("aria-selected")).toBe("true");
+    h.lineas = [linea({ descripcion: "Vidrio sin proveedor", coste_unitario: 10, precio_unitario: 20 })];
+    h.proyectos = [proyecto({ estado: "presupuestos_proveedor" })];
+    rerender(<FichaProyecto id="p1" puedeEditar onCerrar={() => {}} />);
+    h.proyectos = [proyecto({ estado: "eleccion_proveedor" })];
+    rerender(<FichaProyecto id="p1" puedeEditar onCerrar={() => {}} />);
+    expect(screen.getByRole("tab", { name: /Presupuesto al cliente/ }).getAttribute("aria-selected")).toBe("true");
+  });
+});
+
 describe("pasos del proyecto", () => {
   it("dice qué hacer y qué falta, y «Siguiente» pasa al paso siguiente", async () => {
     render(<PasosProyecto proyecto={proyecto({ estado: "eleccion_proveedor" })} cliente={cliente} puedeEditar />);
@@ -156,7 +185,7 @@ describe("pasos del proyecto", () => {
   it("avisa de lo que falta y para darlo por perdido pide el motivo", async () => {
     h.lineas = [linea({ descripcion: "Vidrio sin proveedor", coste_unitario: 10, precio_unitario: 20 })];
     render(<PasosProyecto proyecto={proyecto({ estado: "eleccion_proveedor" })} cliente={cliente} puedeEditar />);
-    expect(screen.getByText("Falta: Proveedor en 1 línea de material")).toBeTruthy();
+    expect(screen.getByText("Proveedor en 1 línea de material")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Perdido" }));
     fireEvent.change(screen.getByLabelText("Por qué se ha perdido"), { target: { value: "Precio" } });
     fireEvent.click(screen.getByRole("button", { name: "Marcar como perdido" }));
@@ -200,5 +229,23 @@ describe("chat", () => {
     expect(await screen.findByText("En VBH greenteQ ventana, pág. 3.")).toBeTruthy();
     expect(invoke).toHaveBeenCalledWith("proyectos-chat", { body: { mensajes: [{ rol: "usuario", texto: "¿Manillas con llave?" }] } });
     expect(screen.getByRole("link", { name: /VBH Iberia · greenteQ ventana, pág. 3/ }).getAttribute("href")).toBe("https://vbh/v.pdf#page=3");
+  });
+
+  it("no se rompe en navegadores donde scrollIntoView devuelve una promesa (Chrome reciente)", async () => {
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve()) as never;
+    try {
+      h.invoke.mockResolvedValue({ data: { respuesta: "Hola.", fuentes: [] }, error: null } as never);
+      const { ChatProyectos } = await import("../ChatProyectos");
+      render(<ChatProyectos />);
+      fireEvent.change(screen.getByLabelText("Pregunta"), { target: { value: "¿Algo?" } });
+      fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+      expect(await screen.findByText("Hola.")).toBeTruthy();
+      fireEvent.change(screen.getByLabelText("Pregunta"), { target: { value: "¿Otra?" } });
+      fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+      await waitFor(() => expect(screen.getAllByText("Hola.")).toHaveLength(2));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 });
