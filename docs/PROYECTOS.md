@@ -54,3 +54,14 @@ referencia) y el panel pone el enlace a esa página justo debajo del punto. Si s
 `mostrar_foto` marca la página y el panel la pinta con pdf.js (resaltando las palabras del producto): el PDF llega por la
 función `catalogo-pdf` (solo URLs de `catalogos_paginas`, con rangos) y la imagen se guarda 1 hora en el cubo privado
 `chat-fotos` (migración `20261201410000_chat_fotos.sql`); al guardar una foto se borran las de más de 1 hora.
+
+Referencias: la IA da siempre la referencia (código de artículo) de cada producto tal como sale en el catálogo o la
+factura, y nunca se la inventa. Si el usuario escribe un código, usa `buscar_referencia`, que busca ese código exacto en
+los catálogos (`chat_buscar_referencia`: sin mayúsculas y sin guiones, puntos, barras ni espacios; primero donde aparece
+como palabra suelta) y en las facturas. Migración `20261201600000_chat_referencias.sql`. Las marcas `[cN]` son de página,
+no referencias de producto.
+
+Historial: cada conversación se guarda en `chat_conversaciones` (una fila por conversación, mensajes en jsonb) al
+recibir cada respuesta. El botón «Historial» lista las del usuario para abrirlas o borrarlas; «Nueva conversación» no
+borra nada. La RLS deja a cada uno ver y tocar solo las suyas (y solo con Proyectos o Facturas); la tabla no se audita.
+Migración `20261201610000_chat_conversaciones.sql`.

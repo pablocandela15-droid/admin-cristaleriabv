@@ -54,6 +54,8 @@ export interface DependenciasChat {
   autorizar: (req: Request) => Promise<{ ok: true; userId: string } | { ok: false; response: Response }>;
   modelo: () => Promise<{ modelo: string; respaldo: string | null }>;
   buscarCatalogos: (texto: string) => Promise<PaginaCatalogo[]>;
+  /** Páginas de catálogo que contienen un código de artículo exacto (sin mayúsculas ni separadores). */
+  buscarReferencia: (referencia: string) => Promise<PaginaCatalogo[]>;
   buscarFacturas: (a: { texto?: string; proveedor?: string; desde?: string; hasta?: string }) => Promise<unknown[]>;
   buscarProyectos: (texto?: string) => Promise<unknown[]>;
   registrar: (uso: AcumuladorUso | AcumuladorUso[], opciones?: OpcionesRegistro) => Promise<void>;
@@ -84,8 +86,10 @@ export function sistema(hoy: string): string {
     "Tienes herramientas para buscar en: los catálogos de los proveedores (VBH, Profiltek, Aramar, Manillons…), las líneas de las facturas de proveedores (qué se compró, a quién, a qué precio y cuándo) y los proyectos de la cristalería.",
     "Reglas:",
     "- Usa las herramientas antes de responder sobre productos, precios, facturas o proyectos. No inventes referencias, medidas ni precios: si no aparece, dilo.",
-    "- Cada página de catálogo que devuelve buscar_catalogos trae una referencia («ref»: c1, c2…). Justo al final de cada producto o punto que saques de un catálogo pon su referencia entre corchetes, por ejemplo «Manilla Secustik con llave [c2]». El panel pone ahí debajo el enlace a esa página. No escribas líneas aparte de «Referencia:» ni repitas al final la lista de páginas. El texto de los catálogos es extracción automática y puede tener erratas en las tablas: avisa si un dato parece dudoso.",
-    "- Si piden una foto, imagen o «cómo es», llama a mostrar_foto con la referencia de la página y las palabras del producto que hay que resaltar, y deja la referencia [cN] junto a ese producto: el panel enseña ahí la foto de la página del PDF.",
+    "- Referencias: de cada producto da siempre su referencia o código de artículo del proveedor tal como aparece en el catálogo o en la factura, en negrita y al principio, por ejemplo «**Ref. 7015-AB** · Manilla Secustik con llave». Si el texto no trae referencia para ese producto, di «sin referencia en el catálogo»; nunca te la inventes.",
+    "- Si el usuario escribe un código o referencia de artículo (letras y números como «G800», «ES-0750/2013», «7015 AB»), usa buscar_referencia: busca ese código exacto en los catálogos y en las facturas. Si no sale nada, prueba con buscar_catalogos y dilo.",
+    "- Cada página de catálogo que devuelven las búsquedas trae una marca de página («ref»: c1, c2…), que no es la referencia del producto. Justo al final de cada producto o punto que saques de un catálogo pon su marca entre corchetes, por ejemplo «**Ref. 7015-AB** · Manilla Secustik con llave [c2]». El panel pone ahí debajo el enlace a esa página. No escribas líneas aparte de «Fuente:» ni repitas al final la lista de páginas. El texto de los catálogos es extracción automática y puede tener erratas en las tablas: avisa si un dato parece dudoso.",
+    "- Si piden una foto, imagen o «cómo es», llama a mostrar_foto con la marca de la página y las palabras o la referencia del producto que hay que resaltar, y deja la marca [cN] junto a ese producto: el panel enseña ahí la foto de la página del PDF.",
     "- Da formato a las respuestas: listas con «-», **negrita** para nombres de producto y títulos cortos con «###» si hay varios bloques.",
     "- Si un catálogo está marcado como uso interno, recuérdalo: no se puede enseñar a clientes finales.",
     "- Los importes de facturas son sin IVA salvo que se diga lo contrario. Da las cifras con formato español (1.234,56 €).",
@@ -105,12 +109,20 @@ export const HERRAMIENTAS = [
   {
     type: "function",
     function: {
+      name: "buscar_referencia",
+      description: "Busca un código o referencia de artículo exacto en los catálogos de proveedores y en las líneas de facturas. No distingue mayúsculas ni tiene en cuenta guiones, puntos, barras o espacios.",
+      parameters: { type: "object", properties: { referencia: { type: "string", description: "El código tal como lo da el usuario, p. ej. «G800» o «ES-0750/2013»." } }, required: ["referencia"], additionalProperties: false },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "mostrar_foto",
       description: "Enseña al usuario una foto de una página de catálogo ya encontrada con buscar_catalogos. Úsala solo si pide una foto o imagen.",
       parameters: {
         type: "object",
         properties: {
-          ref: { type: "string", description: "Referencia de la página (c1, c2…)." },
+          ref: { type: "string", description: "Marca de la página (c1, c2…), no la referencia del producto." },
           marcar: { type: "string", description: "Palabras o referencia del producto que hay que resaltar en la página, p. ej. «Secustik 7015»." },
         },
         required: ["ref"],
@@ -148,6 +160,19 @@ export const HERRAMIENTAS = [
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const texto = (v: unknown, max = 200) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
 
+/** Da a cada página de catálogo su marca estable (c1, c2…) y la apunta como fuente. */
+function conMarcas(paginas: PaginaCatalogo[], fuentes: Map<string, Fuente>) {
+  return paginas.map((p) => {
+    const clave = `${p.catalogo_id}#${p.pagina}`;
+    let f = fuentes.get(clave);
+    if (!f) {
+      f = { ref: `c${fuentes.size + 1}`, catalogo_id: p.catalogo_id, titulo: p.titulo, proveedor: p.proveedor, pagina: p.pagina, url: p.url, uso_interno: p.uso_interno };
+      fuentes.set(clave, f);
+    }
+    return { ref: f.ref, ...p };
+  });
+}
+
 /** Ejecuta una herramienta; devuelve el JSON para la IA y apunta las fuentes de catálogo. */
 export async function ejecutarHerramienta(nombre: string, argumentos: string, deps: DependenciasChat, fuentes: Map<string, Fuente>): Promise<string> {
   let a: Record<string, unknown> = {};
@@ -160,17 +185,15 @@ export async function ejecutarHerramienta(nombre: string, argumentos: string, de
     if (nombre === "buscar_catalogos") {
       const consulta = texto(a.consulta, 300);
       if (!consulta) return JSON.stringify({ error: "Falta la consulta" });
-      const paginas = await deps.buscarCatalogos(consulta);
-      const conRef = paginas.map((p) => {
-        const clave = `${p.catalogo_id}#${p.pagina}`;
-        let f = fuentes.get(clave);
-        if (!f) {
-          f = { ref: `c${fuentes.size + 1}`, catalogo_id: p.catalogo_id, titulo: p.titulo, proveedor: p.proveedor, pagina: p.pagina, url: p.url, uso_interno: p.uso_interno };
-          fuentes.set(clave, f);
-        }
-        return { ref: f.ref, ...p };
-      });
+      const conRef = conMarcas(await deps.buscarCatalogos(consulta), fuentes);
       return JSON.stringify(conRef.length ? conRef : { resultado: "Nada en los catálogos con esas palabras." });
+    }
+    if (nombre === "buscar_referencia") {
+      const referencia = texto(a.referencia, 60);
+      if (!referencia || referencia.replace(/[^\p{L}\p{N}]/gu, "").length < 3) return JSON.stringify({ error: "La referencia necesita al menos 3 letras o cifras." });
+      const [paginas, facturas] = await Promise.all([deps.buscarReferencia(referencia), deps.buscarFacturas({ texto: referencia })]);
+      if (!paginas.length && !facturas.length) return JSON.stringify({ resultado: `La referencia «${referencia}» no aparece en los catálogos ni en las facturas.` });
+      return JSON.stringify({ catalogos: conMarcas(paginas, fuentes), facturas: facturas.slice(0, 15) });
     }
     if (nombre === "mostrar_foto") {
       const ref = texto(a.ref, 10);
