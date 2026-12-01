@@ -112,6 +112,7 @@ Secretos (*Edge Functions › Secrets*). Obligatorio para el login: ninguno extr
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (los mismos) | Visitas técnicas: conectar Google Calendar desde Ajustes. Ver [VISITAS.md](VISITAS.md#puesta-en-marcha) | Las visitas se guardan en el panel y pasan al calendario al conectarlo |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | Visitas técnicas, opcionales: enviar solos los cambios de hora con la API de WhatsApp Business (plantilla aprobada) | Se envían a mano con un clic desde «Cambios de hora» |
 | `ORS_API_KEY`, `VISITAS_CLAVE_TOKENS` | Visitas técnicas, opcionales: tiempos de coche de OpenRouteService y clave para cifrar el permiso de Google | OpenStreetMap público (OSRM) y clave derivada de `GOOGLE_CLIENT_SECRET` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` (los mismos) + opcionales `FACTURAS_DRIVE_CARPETA_ID`, `CORREO_CLAVE_CIFRADO` | Facturas › Correo: guardar en Drive lo que llega por correo, carpeta raíz y clave de cifrado de las contraseñas. Ver [CORREO-FACTURAS.md](CORREO-FACTURAS.md) | Se lee con el OCR pero espera para ir a Drive; carpeta «FACTURAS» en Mi unidad; clave derivada de `OCR_TRABAJOS_SECRET` |
 
 ## 6. Vercel
 
