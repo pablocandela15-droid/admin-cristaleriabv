@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   invoke: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: h.invoke } } }));
+vi.mock("@/lib/proyectos/fotoCatalogo", () => ({ fotoPagina: vi.fn(async () => "blob:foto-pagina") }));
 vi.mock("@/hooks/useProyectos", async () => {
   const { CONFIG_POR_DEFECTO: config } = await vi.importActual<typeof import("@/lib/proyectos/tipos")>("@/lib/proyectos/tipos");
   const mut = h.mut;
@@ -229,6 +230,25 @@ describe("chat", () => {
     expect(await screen.findByText("En VBH greenteQ ventana, pág. 3.")).toBeTruthy();
     expect(invoke).toHaveBeenCalledWith("proyectos-chat", { body: { mensajes: [{ rol: "usuario", texto: "¿Manillas con llave?" }] } });
     expect(screen.getByRole("link", { name: /VBH Iberia · greenteQ ventana, pág. 3/ }).getAttribute("href")).toBe("https://vbh/v.pdf#page=3");
+  });
+
+  it("los enlaces y la foto salen debajo de cada punto, no al final", async () => {
+    const fuente = (ref: string, pagina: number, extra = {}) => ({ ref, catalogo_id: "vbh--ventana", titulo: "greenteQ ventana", proveedor: "VBH Iberia", pagina, url: "https://vbh/v.pdf", uso_interno: false, ...extra });
+    h.invoke.mockResolvedValue({
+      data: { respuesta: "- **Secustik** con llave [c1]\n  Para ventana.\n- **Cremona** [c2]", fuentes: [fuente("c1", 12, { foto: { marcar: ["Secustik"] } }), fuente("c2", 14)] },
+      error: null,
+    } as never);
+    const { ChatProyectos } = await import("../ChatProyectos");
+    render(<ChatProyectos />);
+    fireEvent.change(screen.getByLabelText("Pregunta"), { target: { value: "Foto de la Secustik" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    const primero = (await screen.findByText("Secustik")).closest("li")!;
+    expect(within(primero).getByRole("link", { name: /pág\. 12/ }).getAttribute("href")).toBe("https://vbh/v.pdf#page=12");
+    expect(await within(primero).findByAltText("greenteQ ventana, página 12")).toBeTruthy();
+    expect(primero.textContent).not.toContain("[c1]");
+    const segundo = screen.getByText("Cremona").closest("li")!;
+    expect(within(segundo).getByRole("link", { name: /pág\. 14/ })).toBeTruthy();
+    expect(screen.queryByLabelText("Fuentes")).toBeNull();
   });
 
   it("no se rompe en navegadores donde scrollIntoView devuelve una promesa (Chrome reciente)", async () => {

@@ -276,3 +276,6 @@ verify_jwt = false
 # Proyectos › Chat: JWT de usuario + «Ver» en Proyectos o Facturas
 [functions.proyectos-chat]
 verify_jwt = true
+
+[functions.catalogo-pdf]
+verify_jwt = true
