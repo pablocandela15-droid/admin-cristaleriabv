@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.17.0] - 2026-12-01
+
+Objetivo: Catálogos de proveedores para el chat de Proyectos
+
+### Añadido
+- Proyectos: textos de los catálogos para el chat ([#37](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/37))
+
 ## [1.16.0] - 2026-12-01
 
 Objetivo: Chat de facturas y proyectos con los catálogos de proveedores
