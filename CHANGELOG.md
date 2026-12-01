@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.23.1] - 2026-12-01
+
+Objetivo: Arreglar el guardado de Ajustes de Visitas técnicas y quitar Conexiones
+
+### Cambiado
+- Visitas: guardar ajustes y quitar Conexiones ([#50](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/50))
+
 ## [1.23.0] - 2026-12-01
 
 Objetivo: Chat de Proyectos: enlaces bajo cada punto y fotos de las páginas del catálogo

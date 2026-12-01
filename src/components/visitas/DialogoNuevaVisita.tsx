@@ -42,7 +42,7 @@ export function DialogoNuevaVisita({ onCerrar }: { onCerrar: () => void }) {
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Apuntar visita técnica</DialogTitle>
-          <DialogDescription>Para un cliente que llama o escribe. Se guarda en la agenda y en Google Calendar.</DialogDescription>
+          <DialogDescription>Para un cliente que llama o escribe. Se guarda en la agenda.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1 sm:col-span-2"><Label htmlFor="nv-nombre">Nombre</Label><Input id="nv-nombre" value={f.nombre} onChange={set("nombre")} /></div>
