@@ -10,6 +10,7 @@ import { euros, totalesPresupuesto } from "@/lib/proyectos/calculos";
 import { PARTIDAS, TIPOS_CLIENTE, etiquetaEstado, etiquetaTipoCliente, type Cliente, type TipoCliente } from "@/lib/proyectos/tipos";
 import { cn } from "@/lib/utils";
 import { Campo, Selector, leerNumero } from "./comunes";
+import { confirmar } from "@/components/ui/confirmar";
 
 /** Clientes: lista y ficha (datos, qué hace, descuento por tipo de partida, si se le cobra la visita y sus proyectos). */
 export function ClientesProyectos({ puedeEditar, onAbrirProyecto }: { puedeEditar: boolean; onAbrirProyecto: (id: string) => void }) {
@@ -133,7 +134,7 @@ function DialogoCliente({ cliente, onCerrar, onGuardado }: { cliente?: Cliente; 
     }
   }
   async function borrarCliente() {
-    if (!cliente || !window.confirm(`¿Borrar a ${cliente.nombre}? Si tiene proyectos no se puede: desactívalo.`)) return;
+    if (!cliente || !(await confirmar({ titulo: `Borrar a ${cliente.nombre}`, descripcion: "Si tiene proyectos no se puede: desactívalo.", accion: "Borrar" }))) return;
     try {
       await borrar.mutateAsync(cliente.id);
       onCerrar();

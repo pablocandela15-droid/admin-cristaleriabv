@@ -26,6 +26,7 @@ import {
 import { Loader2, Pencil, Settings2, Trash2 } from "lucide-react";
 import { TablaPermisosSecciones } from "@/components/usuarios/TablaPermisosSecciones";
 import { cambiarEditar, cambiarVer, permisosParaEditar } from "@/components/usuarios/permisosSecciones";
+import { confirmar } from "@/components/ui/confirmar";
 
 // Los roles preconfigurados llevan también «Puede editar» (2026-10-01): el
 // borrador copia el can_edit real de los permisos actuales o de la plantilla, en
@@ -122,7 +123,7 @@ export function ConfigurarRolesModal({
   };
 
   const handleDeletePreset = async (preset: UserRolePreset) => {
-    if (!window.confirm(`¿Eliminar el rol preconfigurado "${preset.name}"?`)) return;
+    if (!(await confirmar({ titulo: "Eliminar rol", descripcion: `¿Eliminar el rol preconfigurado «${preset.name}»?` }))) return;
     const deleted = await onDeletePreset(preset.id);
     if (!deleted) return;
 

@@ -25,6 +25,7 @@ import {
   type ProyectoTrafico,
 } from "@/hooks/useTraficoWeb";
 import { fmtBytes, fmtFechaHora } from "./formato";
+import { confirmar } from "@/components/ui/confirmar";
 
 interface Borrador {
   proyecto: ProyectoTrafico;
@@ -80,8 +81,8 @@ export function EditorPesoPaginas({ puedeEditar = false }: { puedeEditar?: boole
     );
   };
 
-  const onBorrar = (p: PesoPagina) => {
-    if (!window.confirm(`¿Borrar el peso de ${p.ruta}? Pasará a usar el peso medio de la web.`)) return;
+  const onBorrar = async (p: PesoPagina) => {
+    if (!(await confirmar({ titulo: `Borrar el peso de ${p.ruta}`, descripcion: "Pasará a usar el peso medio de la web.", accion: "Borrar" }))) return;
     borrar.mutate(
       { proyecto: p.proyecto as ProyectoTrafico, ruta: p.ruta },
       {

@@ -8,6 +8,7 @@ import { useGuardarContenido } from "@/hooks/useWebContenido";
 import { SERVICIOS_WEB } from "@/lib/web/fotos";
 import { limpiarServicio, lineas, type ServicioWeb, type ServiciosWeb } from "@/lib/web/contenido";
 import { cn } from "@/lib/utils";
+import { confirmar } from "@/components/ui/confirmar";
 
 const aServicios = (v: unknown): ServiciosWeb => (v && typeof v === "object" && !Array.isArray(v) ? (JSON.parse(JSON.stringify(v)) as ServiciosWeb) : {});
 
@@ -40,8 +41,8 @@ export function FormServicios({ valor, puedeEditar }: { valor: unknown; puedeEdi
   useEffect(() => setB(original), [original]);
   const cambios = JSON.stringify(deBorrador(b)) !== JSON.stringify(deBorrador(original));
 
-  const cambiarServicio = (s: string) => {
-    if (cambios && !window.confirm("Tienes cambios sin guardar en este servicio. ¿Los descartas?")) return;
+  const cambiarServicio = async (s: string) => {
+    if (cambios && !(await confirmar({ titulo: "Cambios sin guardar", descripcion: "Tienes cambios sin guardar en este servicio. ¿Los descartas?", accion: "Descartar cambios" }))) return;
     setSlug(s);
   };
 
