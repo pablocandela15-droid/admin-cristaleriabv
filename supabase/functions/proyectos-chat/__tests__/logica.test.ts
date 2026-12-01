@@ -44,11 +44,23 @@ describe("herramientas", () => {
   it("buscar_catalogos guarda la fuente; buscar_facturas descarta fechas mal escritas", async () => {
     const d = deps();
     const fuentes = new Map<string, Fuente>();
-    await ejecutarHerramienta("buscar_catalogos", JSON.stringify({ consulta: "manilla" }), d, fuentes);
-    expect([...fuentes.values()]).toEqual([{ titulo: "greenteQ ventana", proveedor: "VBH Iberia", pagina: 3, url: "https://vbh/v.pdf", uso_interno: false }]);
+    const salida = JSON.parse(await ejecutarHerramienta("buscar_catalogos", JSON.stringify({ consulta: "manilla" }), d, fuentes));
+    expect(salida[0].ref).toBe("c1");
+    expect([...fuentes.values()]).toEqual([{ ref: "c1", catalogo_id: "vbh--ventana", titulo: "greenteQ ventana", proveedor: "VBH Iberia", pagina: 3, url: "https://vbh/v.pdf", uso_interno: false }]);
+    await ejecutarHerramienta("buscar_catalogos", JSON.stringify({ consulta: "manilla llave" }), d, fuentes);
+    expect(fuentes.size).toBe(1); // la misma página conserva su referencia
     await ejecutarHerramienta("buscar_facturas", JSON.stringify({ producto: "laminado", desde: "2026-01-01", hasta: "ayer" }), d, fuentes);
     expect(d.buscarFacturas).toHaveBeenCalledWith({ texto: "laminado", proveedor: undefined, desde: "2026-01-01", hasta: undefined });
     expect(await ejecutarHerramienta("otra", "{}", d, fuentes)).toMatch(/desconocida/);
+  });
+
+  it("mostrar_foto marca la página con las palabras a resaltar; con una referencia que no existe, avisa", async () => {
+    const d = deps();
+    const fuentes = new Map<string, Fuente>();
+    await ejecutarHerramienta("buscar_catalogos", JSON.stringify({ consulta: "manilla" }), d, fuentes);
+    expect(await ejecutarHerramienta("mostrar_foto", JSON.stringify({ ref: "c9" }), d, fuentes)).toMatch(/no es de ninguna/);
+    expect(await ejecutarHerramienta("mostrar_foto", JSON.stringify({ ref: "c1", marcar: "Secustik 7015, de" }), d, fuentes)).toMatch(/Foto preparada/);
+    expect([...fuentes.values()][0].foto).toEqual({ marcar: ["Secustik", "7015"] });
   });
 });
 

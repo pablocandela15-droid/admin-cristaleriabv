@@ -34,6 +34,8 @@ const MIGRACION_PP = await leer("supabase/migrations/20261201120000_proyectos_pr
 const ROLLBACK_PP = await leer("supabase/rollbacks/20261201120000_proyectos_presupuestos_proveedor_ROLLBACK.sql");
 const MIGRACION_CHAT = await leer("supabase/migrations/20261201140000_proyectos_chat.sql");
 const ROLLBACK_CHAT = await leer("supabase/rollbacks/20261201140000_proyectos_chat_ROLLBACK.sql");
+const MIGRACION_FOTOS = await leer("supabase/migrations/20261201410000_chat_fotos.sql");
+const ROLLBACK_FOTOS = await leer("supabase/rollbacks/20261201410000_chat_fotos_ROLLBACK.sql");
 const MIGRACION_TEXTOS = await leer("supabase/migrations/20261201150000_catalogos_textos.sql");
 const ROLLBACK_TEXTOS = await leer("supabase/rollbacks/20261201150000_catalogos_textos_ROLLBACK.sql");
 const sinAuditoria =(sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
@@ -244,6 +246,25 @@ ok((await cuenta("select count(distinct pagina)::int n from public.catalogos_pag
 ok((await q("select 1 from public.chat_buscar_catalogos('Hegox corredera', 6) where catalogo_id like 'aramar--%'")).rows.length > 0, "el buscador encuentra Hegox en Aramar");
 await db.exec(ROLLBACK_TEXTOS);
 igual(await cuenta("select count(*)::int n from public.catalogos_paginas"), paginasAntes, "la vuelta atrás quita solo esas páginas");
+
+// Fotos del chat (20261201410000): cubo privado de caché; lo usa quien ve Proyectos o Facturas, con nombres fijos.
+await aplicar(MIGRACION_FOTOS);
+await aplicar(MIGRACION_FOTOS);
+igual(await uno("select public, allowed_mime_types from storage.buckets where id = 'chat-fotos'"), { public: false, allowed_mime_types: ["image/png"] }, "cubo privado, solo PNG");
+await comoUsuario(VER);
+await q("insert into storage.objects (bucket_id, name) values ('chat-fotos', 'vbh--ventana--p12--a1b2.png')");
+await falla(q("insert into storage.objects (bucket_id, name) values ('chat-fotos', '../otra.png')"), /row-level security/, "nombres fijos");
+igual(await cuenta("select count(*)::int n from storage.objects where bucket_id = 'chat-fotos'"), 1, "con «Ver» se lee la foto");
+igual((await q("delete from storage.objects where bucket_id = 'chat-fotos' returning name")).rows, [], "una foto de menos de 1 hora no se borra");
+await comoServidor();
+await q("update storage.objects set created_at = now() - interval '2 hours' where bucket_id = 'chat-fotos'");
+await comoUsuario(VER);
+igual((await q("delete from storage.objects where bucket_id = 'chat-fotos' returning name")).rows.length, 1, "la caducada sí");
+await comoUsuario(STAFF);
+await falla(q("insert into storage.objects (bucket_id, name) values ('chat-fotos', 'vbh--ventana--p1--a.png')"), /row-level security/, "sin la sección no se guardan");
+await comoServidor();
+await db.exec(adaptar(ROLLBACK_FOTOS));
+igual(await cuenta("select count(*)::int n from pg_policies where policyname like 'chat_fotos_%'"), 0, "la vuelta atrás quita las políticas de las fotos");
 await comoUsuario(EDITA);
 
 // ─── 4. Visitas técnicas ────────────────────────────────────────────────────
