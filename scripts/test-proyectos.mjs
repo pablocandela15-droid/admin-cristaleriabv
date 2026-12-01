@@ -34,7 +34,9 @@ const MIGRACION_PP = await leer("supabase/migrations/20261201120000_proyectos_pr
 const ROLLBACK_PP = await leer("supabase/rollbacks/20261201120000_proyectos_presupuestos_proveedor_ROLLBACK.sql");
 const MIGRACION_CHAT = await leer("supabase/migrations/20261201140000_proyectos_chat.sql");
 const ROLLBACK_CHAT = await leer("supabase/rollbacks/20261201140000_proyectos_chat_ROLLBACK.sql");
-const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
+const MIGRACION_TEXTOS = await leer("supabase/migrations/20261201150000_catalogos_textos.sql");
+const ROLLBACK_TEXTOS = await leer("supabase/rollbacks/20261201150000_catalogos_textos_ROLLBACK.sql");
+const sinAuditoria =(sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;
 const ok = (v, msg) => { assert.ok(v, msg); comprobaciones++; };
@@ -229,6 +231,19 @@ await falla(q("select * from public.chat_buscar_catalogos('manillas', 6)"), /per
 await falla(q("insert into public.catalogos_paginas (catalogo_id, proveedor, titulo, pagina, texto) values ('x-y', 'X', 'X', 1, 'x')"), /row-level security|permission/, "nadie del panel escribe catálogos");
 await comoUsuario(STAFF);
 igual(await cuenta("select count(*)::int n from public.catalogos_paginas"), 0, "sin la sección no se leen los catálogos");
+
+// Textos de catálogos (20261201150000): se cargan, se buscan, repetir es seguro y la vuelta atrás los quita.
+await comoServidor();
+const paginasAntes = await cuenta("select count(*)::int n from public.catalogos_paginas");
+await db.exec(MIGRACION_TEXTOS);
+const cargadas = (await cuenta("select count(*)::int n from public.catalogos_paginas")) - paginasAntes;
+ok(cargadas > 300, `se cargan las páginas de los catálogos (${cargadas})`);
+await db.exec(MIGRACION_TEXTOS);
+igual((await cuenta("select count(*)::int n from public.catalogos_paginas")) - paginasAntes, cargadas, "aplicarla otra vez no duplica");
+ok((await cuenta("select count(distinct pagina)::int n from public.catalogos_paginas where catalogo_id = 'aramar--catalogo-6-0'")) > 50, "Aramar 6.0 va página a página");
+ok((await q("select 1 from public.chat_buscar_catalogos('Hegox corredera', 6) where catalogo_id like 'aramar--%'")).rows.length > 0, "el buscador encuentra Hegox en Aramar");
+await db.exec(ROLLBACK_TEXTOS);
+igual(await cuenta("select count(*)::int n from public.catalogos_paginas"), paginasAntes, "la vuelta atrás quita solo esas páginas");
 await comoUsuario(EDITA);
 
 // ─── 4. Visitas técnicas ────────────────────────────────────────────────────
