@@ -16,7 +16,9 @@ const h = vi.hoisted(() => ({
   facturas: [] as unknown[],
   presupuestosProveedor: [] as unknown[],
   guardarProyecto: vi.fn(async () => ({})),
+  invoke: vi.fn(),
 }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: h.invoke } } }));
 vi.mock("@/hooks/useProyectos", async () => {
   const { CONFIG_POR_DEFECTO: config } = await vi.importActual<typeof import("@/lib/proyectos/tipos")>("@/lib/proyectos/tipos");
   const mut = h.mut;
@@ -182,5 +184,21 @@ describe("presupuestos de proveedores", () => {
     const tabla = screen.getByRole("region", { name: "Comparativa línea a línea" });
     expect(within(tabla).getByText("V1")).toBeTruthy();
     expect(within(tabla).getByText("R.E. Kilos")).toBeTruthy();
+  });
+});
+
+describe("chat", () => {
+  it("manda la conversación a proyectos-chat y enseña la respuesta con sus fuentes", async () => {
+    const invoke = h.invoke.mockResolvedValue({
+      data: { respuesta: "En VBH greenteQ ventana, pág. 3.", fuentes: [{ titulo: "greenteQ ventana", proveedor: "VBH Iberia", pagina: 3, url: "https://vbh/v.pdf", uso_interno: false }] },
+      error: null,
+    } as never);
+    const { ChatProyectos } = await import("../ChatProyectos");
+    render(<ChatProyectos />);
+    fireEvent.change(screen.getByLabelText("Pregunta"), { target: { value: "¿Manillas con llave?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    expect(await screen.findByText("En VBH greenteQ ventana, pág. 3.")).toBeTruthy();
+    expect(invoke).toHaveBeenCalledWith("proyectos-chat", { body: { mensajes: [{ rol: "usuario", texto: "¿Manillas con llave?" }] } });
+    expect(screen.getByRole("link", { name: /VBH Iberia · greenteQ ventana, pág. 3/ }).getAttribute("href")).toBe("https://vbh/v.pdf#page=3");
   });
 });

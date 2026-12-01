@@ -35,3 +35,12 @@ Sección `proyectos`: «Ver» consulta todo (también costes y beneficio); «Edi
 2. Proveedores y comparativa de presupuestos de proveedor leídos con IA; facturado frente a presupuestado.
 3. Avisos al 5 % con Telegram e impacto en proyectos; chat con su propia clave de OpenAI.
 4. Importación de la base de datos, facturas antiguas y libros de referencia; recordatorios e informes.
+
+## Chat de facturas y proyectos (01/12/2026)
+
+Pestaña **Proyectos › Chat**. La IA (Edge Function `proyectos-chat`, función de IA `chat-facturas`) busca con tres
+herramientas: páginas de los catálogos de proveedores (`catalogos_paginas`, buscador en español sin acentos), líneas de
+facturas de proveedores y proyectos (`chat_buscar_*`, solo service role). Cita proveedor, catálogo y página, con enlace
+al PDF. Clave `OPENAI_API_KEY_CHAT` (si falta, `OPENAI_API_KEY`); modelo en Super Admin › Servicios › Modelos (por
+defecto gpt-5.4-mini). Los catálogos se cargan desde `/mnt/project-files/proyectos/catalogos-texto/<id>.md` (una fila
+por página). Migración `20261201140000_proyectos_chat.sql`.
