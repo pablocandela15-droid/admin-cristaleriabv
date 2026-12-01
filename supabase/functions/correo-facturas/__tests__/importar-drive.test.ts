@@ -86,6 +86,7 @@ function montar(arbol: Record<string, FicheroListado[]>, opciones: { creado_por?
   const adjuntos: Array<NuevoAdjunto & { id: number; trabajo_id?: string; copia_path?: string | null; intentos: number; created_at: string }> = [];
   const ocr: Array<{ usuario: string; nombre: string }> = [];
   const descargados: string[] = [];
+  const consultas: string[][] = [];
   let n = 0;
   const imp: Importacion = {
     id: "imp-1", carpeta_id: "raiz00000001", nombre: "Facturas viejas", creado_por: opciones.creado_por === undefined ? "u1" : opciones.creado_por,
@@ -137,7 +138,10 @@ function montar(arbol: Record<string, FicheroListado[]>, opciones: { creado_por?
     lector: {
       alcances: async () => [LECTURA],
       metadatos: async () => null,
-      hijos: async (c) => arbol[c] ?? [],
+      hijos: async (cs) => {
+        consultas.push([...cs]);
+        return cs.flatMap((c) => arbol[c] ?? []);
+      },
       descargar: async (id) => {
         descargados.push(id);
         return contenido(id);
@@ -146,7 +150,7 @@ function montar(arbol: Record<string, FicheroListado[]>, opciones: { creado_por?
     sha256: async (b) => createHash("sha256").update(b).digest("hex"),
     ahora: () => new Date("2026-12-01T10:00:00Z"),
   };
-  return { d, imp, adjuntos, ocr, descargados, guardados };
+  return { d, imp, adjuntos, ocr, descargados, guardados, consultas };
 }
 
 const pdf = (id: string, nombre = `${id}.pdf`): FicheroListado => ({ id, name: nombre, mimeType: "application/pdf", size: "30000", createdTime: "2025-03-01T09:00:00Z" });
@@ -216,6 +220,22 @@ describe("avanzarImportacion", () => {
     expect(r.error).toMatch(/Sin conexión/);
     expect((imp as Importacion & { estado?: string }).estado).toBeUndefined();
     expect(imp.carpetas).toEqual(["raiz00000001"]);
+  });
+
+  it("mira las carpetas de 25 en 25 (una consulta a Drive por lote)", async () => {
+    const subs = Array.from({ length: 60 }, (_, i) => `sub${String(i).padStart(9, "0")}`);
+    const arbol: Record<string, FicheroListado[]> = { raiz00000001: subs.map((id) => ({ id, name: id, mimeType: TIPO_CARPETA })) };
+    for (const s of subs) arbol[s] = [pdf(`f${s}`)];
+    const { d, imp, consultas } = montar(arbol);
+    // Primera vuelta: lista la raíz, luego el primer lote de 25 subcarpetas y lee sus 12 primeros ficheros.
+    await avanzarImportacion(d, { ...imp, carpetas: [...imp.carpetas] });
+    expect(consultas.map((c) => c.length)).toEqual([1, 25]);
+    let vueltas = 0;
+    while ((imp as Importacion & { estado?: string }).estado !== "terminada" && vueltas++ < 20) {
+      await avanzarImportacion(d, { ...imp, carpetas: [...imp.carpetas], ficheros: [...imp.ficheros] });
+    }
+    expect(imp).toMatchObject({ estado: "terminada", carpetas_vistas: 61, encontrados: 60, leidos: 60 });
+    expect(consultas.map((c) => c.length)).toEqual([1, 25, 25, 10]);
   });
 
   it("vueltaImportaciones salta las que ya lee otro", async () => {
