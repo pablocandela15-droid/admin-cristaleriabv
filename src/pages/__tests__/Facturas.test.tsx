@@ -45,10 +45,10 @@ const montar = (ruta = "/facturas") =>
 afterEach(cleanup);
 
 describe("Facturas", () => {
-  it("entra en Compras; dos pestañas, con el nº de documentos en Compras", () => {
+  it("entra en Compras; tres pestañas (Correo con «Editar»), con el nº de documentos en Compras", () => {
     montar();
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent?.replace(/\d+/g, "").trim())).toEqual(["Compras", "Cargar"]);
+    expect(tabs.map((t) => t.textContent?.replace(/\d+/g, "").trim())).toEqual(["Compras", "Cargar", "Correo"]);
     expect(screen.getByRole("tab", { name: /Compras/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: /Compras/ })).toHaveTextContent("3");
     expect(screen.getByTestId("compras")).toHaveTextContent("modo pedido: ninguno");
