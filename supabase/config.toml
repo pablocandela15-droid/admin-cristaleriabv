@@ -49,6 +49,12 @@ verify_jwt = false
 [functions.clasificar-productos]
 verify_jwt = false
 
+# Facturas › Correo (20261201400000_correo_facturas.sql): el cron «correo-facturas»
+# (pg_net, sin JWT, x-ocr-secret) o el panel (JWT de un usuario con «Editar» en
+# Facturas, lo comprueba ella) para dar de alta cuentas y «Revisar ahora».
+[functions.correo-facturas]
+verify_jwt = false
+
 # Web pública › solicitud de presupuesto (20261123100000_web_y_presupuestos.sql): la llama la
 # calculadora de la web (cristaleriabv) desde el navegador de cualquier visitante, sin sesión y con
 # la clave publicable (sb_publishable_…, que no es un JWT: con `true` la pasarela la rechazaría).

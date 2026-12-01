@@ -8,7 +8,8 @@
  *     decidir sobre los duplicados (sustituir o completar solo lo suyo) y
  *     corregir los datos leídos de lo que ha subido él. Va por libre: con solo
  *     Subida no se ve Compras.
- *   · «Editar» en Facturas    → todo (Cargar incluida).
+ *   · «Editar» en Facturas    → todo (Cargar incluida) y la pestaña Correo
+ *     (cuentas de correo de las que se leen las facturas).
  *   · Super admin             → todo (useCanAccessSection ya da true).
  *
  * El servidor lo hace cumplir (migración 20261121100000_facturas y la Edge
@@ -32,11 +33,15 @@ export function permisosFacturas(p: { ver: boolean; editar: boolean; subida: boo
 }
 
 /** Valor de las pestañas de /facturas. */
-export type PestanaFacturas = "compras" | "cargar";
+export type PestanaFacturas = "compras" | "cargar" | "correo";
 
 /** Pestañas que se ven, en el orden de la barra. */
 export function pestanasFacturas(p: PermisosFacturas): PestanaFacturas[] {
-  return [...(p.consultar ? (["compras"] as const) : []), ...(p.subir ? (["cargar"] as const) : [])];
+  return [
+    ...(p.consultar ? (["compras"] as const) : []),
+    ...(p.subir ? (["cargar"] as const) : []),
+    ...(p.editar ? (["correo"] as const) : []),
+  ];
 }
 
 /**

@@ -1,0 +1,45 @@
+# Facturas que llegan por correo
+
+*Facturas › Correo* (solo con «Editar» en Facturas). Se conectan varias cuentas de correo y cada 5 minutos se miran los correos nuevos:
+
+1. Si el **asunto o el texto** dicen **adjunto**, **adjuntado** o **factura** (y familia: adjunta, adjuntamos, facturas…; sin importar tildes ni mayúsculas), se cogen sus adjuntos **PDF, JPG, PNG o WEBP** de hasta 10 MB. Los logos y firmas incrustados (imágenes pequeñas o «inline» sin nombre) se ignoran.
+2. Cada adjunto pasa por el **OCR de Facturas** igual que si se subiera en *Cargar*, a nombre de quien dio de alta la cuenta (lo ve en su lista de Cargar; las repetidas quedan en *Pendientes de decidir*).
+3. Cuando el OCR termina, el original se guarda en **Google Drive** con la misma estructura que el restaurante:
+
+   ```
+   FACTURAS / <Proveedor> / 2026-11 Noviembre / R1865.pdf
+   ```
+
+   Proveedor y mes salen de la factura leída. Si el OCR no puede leerla, va a `Sin proveedor / <mes en que llegó el correo>`. Si era una factura repetida, a la carpeta del proveedor de la que ya existía.
+4. Un fichero idéntico que ya había llegado (por otra cuenta o reenviado) no se vuelve a leer: sale como «Repetido».
+
+Nada se marca como leído ni se borra del buzón (se abre en solo lectura). La primera vez se miran los correos de los **últimos 7 días**; después, solo los nuevos.
+
+## Dar de alta una cuenta
+
+*Facturas › Correo › Añadir cuenta*: correo, nombre para reconocerla y contraseña. «Probar conexión» entra sin guardar; «Guardar» prueba y guarda. La contraseña se guarda **cifrada** (AES-GCM, la clave vive en los secretos de las funciones) y no vuelve nunca al navegador.
+
+| Tipo | Servidor | Contraseña |
+|---|---|---|
+| Gmail | `imap.gmail.com`, 993 (se rellena solo) | Una **contraseña de aplicación**: Cuenta de Google → Seguridad → Verificación en dos pasos (activada) → [Contraseñas de aplicaciones](https://myaccount.google.com/apppasswords). La normal no vale. |
+| Dominio propio | Por defecto `imap.<dominio>`, 993. Si no conecta, el que diga el proveedor del correo (Hostinger: `imap.hostinger.com`; IONOS: `imap.ionos.es`; cPanel: `mail.<dominio>`) en «Servidor y carpeta» | La del buzón |
+| Outlook / Hotmail | No admitido: Microsoft ya no deja entrar por IMAP con contraseña | — |
+
+Solo IMAP con SSL/TLS (puerto 993).
+
+## Piezas
+
+- **Base de datos**: [`supabase/migrations/20261201400000_correo_facturas.sql`](../supabase/migrations/20261201400000_correo_facturas.sql) (vuelta atrás en `supabase/rollbacks/`). `correo_cuentas` (lo que ve el panel), `correo_cuentas_secretos` (contraseña cifrada, solo service role) y `correo_adjuntos` (cada adjunto: correo, trabajo de OCR, factura, ruta en Drive). Tarea `correo-facturas` cada 5 minutos (`correo_disparar`, con `project_url` y `ocr_trabajos_secret` de Vault). Pruebas: `node scripts/test-correo-facturas.mjs` (dentro de `npm run test:nucleo:db`).
+- **Edge Function** `correo-facturas`: `imap.ts` (cliente IMAP mínimo), `filtro.ts` (palabras, adjuntos y carpetas), `motor.ts` (la vuelta: primero Drive, luego los buzones), `repositorio.ts` (Supabase; el OCR se arranca con `iniciarTrabajo` de `procesar-factura`), `cuentas.ts` (validación y cifrado). Pruebas en `supabase/functions/correo-facturas/__tests__/`.
+- **Panel**: `src/components/facturas/correo/TabCorreo.tsx`, `src/hooks/useCorreoFacturas.ts`.
+
+## Secretos (Supabase → Edge Functions → Secrets)
+
+| Secreto | Para qué | Sin él |
+|---|---|---|
+| `OCR_TRABAJOS_SECRET` | Ya existe (OCR). Autentica el cron y, si no hay `CORREO_CLAVE_CIFRADO`, cifra las contraseñas | No funciona nada |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` | Ya existen (Drive del panel) | Se lee con el OCR pero no se guarda en Drive (queda «Leyendo» hasta que se configuren) |
+| `FACTURAS_DRIVE_CARPETA_ID` (opcional) | Id de la carpeta raíz en Drive | Se crea «FACTURAS» en Mi unidad de la cuenta de Google del panel |
+| `CORREO_CLAVE_CIFRADO` (opcional) | Clave propia para cifrar las contraseñas | Clave derivada de `OCR_TRABAJOS_SECRET`. **Ojo**: si cambia la clave, hay que volver a escribir las contraseñas |
+
+Con el permiso `drive.file` del token de Google, la app solo ve las carpetas que ha creado ella: por eso crea su propia «FACTURAS». Para usar una carpeta hecha a mano hace falta un token con el permiso `drive` completo y poner su id en `FACTURAS_DRIVE_CARPETA_ID`.

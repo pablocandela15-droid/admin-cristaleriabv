@@ -1,0 +1,58 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TabCorreo } from "../TabCorreo";
+
+const mutar = vi.fn();
+vi.mock("@/hooks/useCorreoFacturas", async (orig) => {
+  const real = await orig<typeof import("@/hooks/useCorreoFacturas")>();
+  const mutacion = () => ({ mutateAsync: mutar, isPending: false });
+  return {
+    ...real,
+    useCuentasCorreo: () => ({
+      isLoading: false,
+      error: null,
+      data: [{
+        id: "c1", nombre: "Facturas", email: "facturas@cristaleriabv.com", servidor: "imap.cristaleriabv.com", puerto: 993,
+        usuario: "facturas@cristaleriabv.com", carpeta: "INBOX", activa: true, revisado_at: null, ultimo_ok_at: null,
+        ultimo_error: "El servidor no acepta el usuario o la contraseña", correos_revisados: 0, adjuntos_leidos: 0, created_at: "2026-12-01T10:00:00Z",
+      }],
+    }),
+    useAdjuntosCorreo: () => ({
+      isLoading: false,
+      data: [{
+        id: 1, cuenta_id: "c1", remitente: "Cash Elche <a@b.es>", asunto: "Factura R1865", recibido_at: "2026-12-01T10:00:00Z",
+        nombre: "R1865.pdf", estado: "guardado", factura_id: 44, drive_id: "1O0e7zMlDIii-EPou9", drive_ruta: "FACTURAS / CASH ELCHE / 2026-11 Noviembre / R1865.pdf",
+        error: null, created_at: "2026-12-01T10:00:00Z",
+      }],
+    }),
+    useRevisarCorreo: mutacion,
+    useBorrarCuentaCorreo: mutacion,
+    useGuardarCuentaCorreo: mutacion,
+  };
+});
+
+describe("TabCorreo", () => {
+  beforeEach(() => mutar.mockReset());
+
+  it("enseña las cuentas con su error y lo que ha llegado, con su carpeta de Drive", () => {
+    render(<TabCorreo />);
+    expect(screen.getByText("Facturas")).toBeInTheDocument();
+    expect(screen.getByText(/no acepta el usuario/)).toBeInTheDocument();
+    expect(screen.getByText("R1865.pdf")).toBeInTheDocument();
+    expect(screen.getByText("En Drive")).toBeInTheDocument();
+    expect(screen.getByText("FACTURAS / CASH ELCHE / 2026-11 Noviembre / R1865.pdf")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver factura" })).toHaveAttribute("href", "/facturas?tab=compras&modo=documentos&doc=44");
+  });
+
+  it("con Gmail pide la contraseña de aplicación y guarda por la función", async () => {
+    mutar.mockResolvedValue({ ok: true, id: "c2" });
+    render(<TabCorreo />);
+    fireEvent.click(screen.getByRole("button", { name: /Añadir cuenta/ }));
+    fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "cristaleriabv@gmail.com" } });
+    expect(screen.getByLabelText("Contraseña de aplicación")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Contraseña de aplicación"), { target: { value: "abcd efgh ijkl mnop" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await vi.waitFor(() => expect(mutar).toHaveBeenCalled());
+    expect(mutar.mock.calls[0][0]).toMatchObject({ email: "cristaleriabv@gmail.com", servidor: "imap.gmail.com", usuario: "cristaleriabv@gmail.com", probar: false });
+  });
+});

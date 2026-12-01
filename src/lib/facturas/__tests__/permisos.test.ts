@@ -24,7 +24,7 @@ describe("pestañas", () => {
     expect(pestanasFacturas(soloVer)).toEqual(["compras"]);
     expect(pestanasFacturas(soloSubida)).toEqual(["cargar"]);
     expect(pestanasFacturas(subidaVer)).toEqual(["compras", "cargar"]);
-    expect(pestanasFacturas(editar)).toEqual(["compras", "cargar"]);
+    expect(pestanasFacturas(editar)).toEqual(["compras", "cargar", "correo"]);
     expect(pestanasFacturas(nada)).toEqual([]);
   });
 
