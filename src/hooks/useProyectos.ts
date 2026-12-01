@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import {
   CONFIG_POR_DEFECTO, type Cliente, type ConfigProyectos, type FacturaBuscada, type FacturaProyecto, type HoraProyecto,
-  type LineaProyecto, type Proyecto,
+  type LineaProyecto, type PresupuestoProveedor, type Proyecto,
 } from "@/lib/proyectos/tipos";
 
 // ---------------------------------------------------------------------------
@@ -319,5 +319,70 @@ export function useProveedoresProyectos() {
       return ((data ?? []) as { id: number; nombre: string }[]).map((p) => ({ ...p, id: Number(p.id) }));
     },
     staleTime: 5 * 60_000,
+  });
+}
+
+// ─── Presupuestos de proveedores (migración 20261201120000) ─────────────────
+export function usePresupuestosProveedor(proyectoId: string | null) {
+  return useQuery({
+    queryKey: [...CLAVE_PROYECTOS, "presupuestos-proveedor", proyectoId],
+    enabled: !!proyectoId,
+    queryFn: async (): Promise<PresupuestoProveedor[] | null> => {
+      const { data, error } = await sb.from("proyecto_presupuestos_proveedor").select("*").eq("proyecto_id", proyectoId).order("base");
+      if (error) {
+        if (sinMigracion(error) || /proyecto_presupuestos_proveedor/.test(error.message ?? "")) return null;
+        throw new Error(error.message);
+      }
+      return (data ?? []).map((x) => {
+        const r = num(x as PresupuestoProveedor, ["proveedor_id", "base", "iva_pct", "total"]);
+        return { ...r, lineas: Array.isArray(r.lineas) ? r.lineas : [] };
+      });
+    },
+  });
+}
+
+export function useGuardarPresupuestoProveedor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (x: Partial<PresupuestoProveedor> & { proyecto_id: string }) => {
+      const { id, creado_en: _c, ...datos } = x;
+      void _c;
+      const r = id ? await sb.from("proyecto_presupuestos_proveedor").update(datos).eq("id", id) : await sb.from("proyecto_presupuestos_proveedor").insert(datos);
+      lanzar(r.error);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...CLAVE_PROYECTOS, "presupuestos-proveedor"] }),
+  });
+}
+
+export function useBorrarPresupuestoProveedor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => lanzar((await sb.from("proyecto_presupuestos_proveedor").delete().eq("id", id)).error),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...CLAVE_PROYECTOS, "presupuestos-proveedor"] }),
+  });
+}
+
+/** Marca un presupuesto como el elegido de su partida (quita la marca a los demás); con elegir=false la quita. */
+export function useElegirPresupuestoProveedor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ p, elegir }: { p: PresupuestoProveedor; elegir: boolean }) => {
+      lanzar((await sb.from("proyecto_presupuestos_proveedor").update({ elegido: false }).eq("proyecto_id", p.proyecto_id).eq("partida", p.partida).eq("elegido", true)).error);
+      if (elegir) lanzar((await sb.from("proyecto_presupuestos_proveedor").update({ elegido: true }).eq("id", p.id)).error);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...CLAVE_PROYECTOS, "presupuestos-proveedor"] }),
+  });
+}
+
+/** Da de alta un proveedor por su nombre (o devuelve el que ya existe con ese nombre). */
+export function useCrearProveedor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (nombre: string): Promise<number> => {
+      const { data, error } = await sb.rpc("proyectos_crear_proveedor", { p_nombre: nombre });
+      lanzar(error);
+      return Number(data);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...CLAVE_PROYECTOS, "proveedores"] }),
   });
 }
