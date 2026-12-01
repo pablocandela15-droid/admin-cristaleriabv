@@ -42,5 +42,9 @@ Pestaña **Proyectos › Chat**. La IA (Edge Function `proyectos-chat`, función
 herramientas: páginas de los catálogos de proveedores (`catalogos_paginas`, buscador en español sin acentos), líneas de
 facturas de proveedores y proyectos (`chat_buscar_*`, solo service role). Cita proveedor, catálogo y página, con enlace
 al PDF. Clave `OPENAI_API_KEY_CHAT` (si falta, `OPENAI_API_KEY`); modelo en Super Admin › Servicios › Modelos (por
-defecto gpt-5.4-mini). Los catálogos se cargan desde `/mnt/project-files/proyectos/catalogos-texto/<id>.md` (una fila
-por página). Migración `20261201140000_proyectos_chat.sql`.
+defecto gpt-5.4-mini). Migración `20261201140000_proyectos_chat.sql`.
+
+Los textos de los catálogos (`/mnt/project-files/proyectos/catalogos-texto/<id>.md`, una fila por página) entran con
+una migración generada: `node scripts/catalogos-a-sql.mjs <carpeta> supabase/migrations/<versión>_catalogos_textos_<tema>.sql
+supabase/rollbacks/<versión>_catalogos_textos_<tema>_ROLLBACK.sql`. Hace upsert, así que repetir un catálogo lo
+actualiza. Los `gme--…` quedan marcados de uso interno. La primera carga es `20261201150000_catalogos_textos.sql`.
