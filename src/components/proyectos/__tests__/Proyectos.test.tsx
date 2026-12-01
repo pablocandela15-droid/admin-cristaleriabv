@@ -243,7 +243,7 @@ describe("chat", () => {
       expect(await screen.findByText("Hola.")).toBeTruthy();
       fireEvent.change(screen.getByLabelText("Pregunta"), { target: { value: "¿Otra?" } });
       fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
-      expect((await screen.findAllByText("Hola.")).length).toBe(2);
+      await waitFor(() => expect(screen.getAllByText("Hola.")).toHaveLength(2));
     } finally {
       Element.prototype.scrollIntoView = original;
     }
