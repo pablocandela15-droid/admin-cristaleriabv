@@ -9,6 +9,7 @@ import {
   NOMBRES_DIA, llamarVisitasPanel, useAccionVisitas, useConfigVisitas, useEstadoConexiones, useGuardarConfigVisitas,
   type ConfigVisitas, type Franja, type TipoVisita,
 } from "@/hooks/useVisitas";
+import { confirmar } from "@/components/ui/confirmar";
 
 type Editable = Omit<ConfigVisitas, "actualizado_en">;
 
@@ -232,7 +233,7 @@ export function AjustesVisitas({ puedeEditar }: { puedeEditar: boolean }) {
                 {g.conectado && (
                   <>
                     <Button size="sm" variant="outline" onClick={() => accion.mutate({ accion: "sincronizar" }, { onSuccess: () => toast.success("Sincronizado."), onError: (e) => toast.error((e as Error).message) })}>Sincronizar ahora</Button>
-                    <Button size="sm" variant="ghost" onClick={() => window.confirm("¿Desconectar Google Calendar? Las visitas ya creadas siguen en el calendario.") && accion.mutate({ accion: "google_desconectar" }, { onSuccess: () => toast.success("Desconectado.") })}>Desconectar</Button>
+                    <Button size="sm" variant="ghost" onClick={async () => (await confirmar({ titulo: "Desconectar Google Calendar", descripcion: "Las visitas ya creadas siguen en el calendario.", accion: "Desconectar" })) && accion.mutate({ accion: "google_desconectar" }, { onSuccess: () => toast.success("Desconectado.") })}>Desconectar</Button>
                   </>
                 )}
               </div>

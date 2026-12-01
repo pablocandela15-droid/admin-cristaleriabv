@@ -869,19 +869,21 @@ it("en superadmin móvil permite editar permisos desde la tarjeta y mantiene las
 
 it("en escritorio, «Más opciones» de la fila da super admin y elimina (con confirmación); la tabla no lleva papelera suelta", async () => {
   window.innerWidth = 1280;
-  const confirmar = vi.spyOn(window, "confirm").mockReturnValue(false);
   render(<ListaUsuarios canManageSuperAdmins />);
   const fila = (await screen.findByText("camarero1")).closest("tr")!;
   expect(within(fila).queryByRole("button", { name: /^Eliminar/ })).toBeNull();
   expect(within(fila).queryByRole("button", { name: /Super Admin/ })).toBeNull();
   fireEvent.keyDown(within(fila).getByRole("button", { name: "Más opciones de camarero1" }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: "Eliminar a camarero1" }));
-  expect(confirmar).toHaveBeenCalledWith(expect.stringMatching(/Eliminar este usuario definitivamente/));
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent(/Eliminar este usuario definitivamente/);
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(supabase.functions.invoke).not.toHaveBeenCalledWith("admin-delete-user", expect.anything());
   fireEvent.keyDown(within(fila).getByRole("button", { name: "Más opciones de camarero1" }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: "Hacer Super Admin" }));
-  expect(confirmar).toHaveBeenLastCalledWith("¿Dar acceso de super admin a camarero1?");
-  confirmar.mockRestore();
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent("¿Dar acceso de super admin a camarero1?");
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 });
 
 it("cada usuario dice su acceso de un vistazo: super admin, bloqueado, secciones o ninguna", async () => {

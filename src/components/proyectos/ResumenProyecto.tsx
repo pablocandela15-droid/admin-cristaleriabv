@@ -10,6 +10,7 @@ import { cobroVisita, euros, precioViaje, resumenCostes } from "@/lib/proyectos/
 import { COMPLEJIDADES, CONFIG_POR_DEFECTO, TIPOS_TRABAJO, type Cliente, type Complejidad, type IvaPct, type Proyecto } from "@/lib/proyectos/tipos";
 import { cn } from "@/lib/utils";
 import { Campo, Selector, leerNumero, tono } from "./comunes";
+import { confirmar } from "@/components/ui/confirmar";
 
 const texto = (v: string | null | undefined) => v ?? "";
 
@@ -68,7 +69,7 @@ export function ResumenProyecto({ proyecto: p, puedeEditar, onBorrado, marcados,
   }
 
   async function borrarProyecto() {
-    if (!window.confirm(`¿Borrar el proyecto ${p.numero}? Se borran su presupuesto, sus horas y sus asignaciones de facturas (las facturas no).`)) return;
+    if (!(await confirmar({ titulo: `Borrar el proyecto ${p.numero}`, descripcion: "Se borran su presupuesto, sus horas y sus asignaciones de facturas (las facturas no).", accion: "Borrar proyecto" }))) return;
     try {
       await borrar.mutateAsync(p.id);
       toast.success("Proyecto borrado.");

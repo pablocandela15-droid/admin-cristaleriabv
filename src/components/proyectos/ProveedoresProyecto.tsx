@@ -9,6 +9,7 @@ import { euros, redondear } from "@/lib/proyectos/calculos";
 import { etiquetaPartida, type PresupuestoProveedor, type Proyecto } from "@/lib/proyectos/tipos";
 import { cn } from "@/lib/utils";
 import { DialogoPresupuestoProveedor } from "./DialogoPresupuestoProveedor";
+import { confirmar } from "@/components/ui/confirmar";
 
 const fecha = (f: string | null) => (f ? new Date(`${f}T00:00:00`).toLocaleDateString("es-ES") : null);
 
@@ -52,7 +53,7 @@ export function ProveedoresProyecto({ proyecto: p, puedeEditar }: { proyecto: Pr
   }
 
   async function quitar(x: PresupuestoProveedor) {
-    if (!window.confirm(`¿Borrar el presupuesto de ${nombre(x.proveedor_id)}${x.numero ? ` (${x.numero})` : ""}?`)) return;
+    if (!(await confirmar({ titulo: "Borrar presupuesto", descripcion: `¿Borrar el presupuesto de ${nombre(x.proveedor_id)}${x.numero ? ` (${x.numero})` : ""}?`, accion: "Borrar" }))) return;
     try {
       await borrar.mutateAsync(x.id);
       toast.success("Presupuesto borrado.");
