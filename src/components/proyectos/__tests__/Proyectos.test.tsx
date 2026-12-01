@@ -1,0 +1,134 @@
+/**
+ * Proyectos con los hooks simulados (sin Supabase): el tablero reparte por estados y avisa del material bajo ×2;
+ * el presupuesto al cliente del ejemplo de Sant Antoni (descuento, IVA, lo cobrado en la visita); el coste y beneficio
+ * con las facturas reales; y con solo «Ver» no salen los botones de cambiar.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { Cliente, LineaProyecto, Proyecto } from "@/lib/proyectos/tipos";
+
+const h = vi.hoisted(() => ({
+  mut: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(async () => ({})), isPending: false }),
+  proyectos: [] as unknown[],
+  clientes: [] as unknown[],
+  lineas: [] as unknown[],
+  horas: [] as unknown[],
+  facturas: [] as unknown[],
+}));
+vi.mock("@/hooks/useProyectos", async () => {
+  const { CONFIG_POR_DEFECTO: config } = await vi.importActual<typeof import("@/lib/proyectos/tipos")>("@/lib/proyectos/tipos");
+  const mut = h.mut;
+  return {
+  useConfigProyectos: () => ({ data: config, isLoading: false }),
+  useListaProyectos: () => ({ data: h.proyectos, isLoading: false }),
+  useClientes: () => ({ data: h.clientes, isLoading: false }),
+  useLineasTodas: () => ({ data: h.lineas }),
+  useLineas: () => ({ data: h.lineas, isLoading: false }),
+  useHoras: () => ({ data: h.horas }),
+  useFacturasProyecto: () => ({ data: h.facturas, isLoading: false }),
+  useProveedoresProyectos: () => ({ data: [{ id: 7, nombre: "Sedatec" }] }),
+  useBuscarFacturas: () => ({ data: [], isFetching: false }),
+  useGuardarProyecto: mut, useBorrarProyecto: mut, useGuardarCliente: mut, useBorrarCliente: mut, useGuardarLinea: mut,
+  useBorrarLinea: mut, useApuntarHoras: mut, useBorrarHoras: mut, useAsignarFactura: mut, useQuitarFactura: mut, useMarcarStock: mut,
+  };
+});
+
+import { TableroProyectos } from "../TableroProyectos";
+import { PresupuestoProyecto } from "../PresupuestoProyecto";
+import { CosteProyecto } from "../CosteProyecto";
+
+const cliente: Cliente = {
+  id: "c1", nombre: "Vaper Ilice", nif: null, telefono: null, email: null, direccion: null, poblacion: "Elche", tipo: "constructora",
+  que_hace: null, condiciones_pago: null, origen: null, descuentos: { vidrio: 5, aluminio: 3 }, cobra_visita: true, notas: null, activo: true, creado_en: "",
+};
+const proyecto = (p: Partial<Proyecto>): Proyecto => ({
+  id: "p1", numero: "PR-2026-0001", nombre: "Reforma Sant Antoni del Plà", cliente_id: "c1", tipo_trabajo: "vidrio", direccion: null,
+  poblacion: "Elche", distancia_km: 20, estado: "presupuesto_pasado", estado_en: "", motivo_perdido: null, fecha_alta: "2026-11-24",
+  fecha_visita: null, fecha_entrega: null, fecha_fin: null, responsable: null, notas: null, complejidad: "medio", visita_cobrada: 70,
+  visita_iva_pct: 21, viajes_reales: 3, validez_dias: 30, creado_en: "", actualizado_en: "", ...p,
+});
+const linea = (l: Partial<LineaProyecto>): LineaProyecto => ({
+  id: Math.random().toString(), proyecto_id: "p1", orden: 0, tipo: "material", partida: "vidrio", categoria_mo: null, descripcion: "x",
+  proveedor_id: null, cantidad: 1, unidad: "ud", coste_unitario: 0, precio_unitario: 0, descuento_pct: 0, iva_pct: 21, motivo_iva: null,
+  pendiente: false, ...l,
+});
+const SANT_ANTONI = [
+  linea({ descripcion: "Doble acristalamiento, 17 piezas", proveedor_id: 7, coste_unitario: 1068.63, precio_unitario: 2250, descuento_pct: 5 }),
+  linea({ tipo: "mano_obra", partida: "mano_obra", categoria_mo: "oficial", descripcion: "Oficial", cantidad: 8, unidad: "h", coste_unitario: 22, precio_unitario: 30 }),
+  linea({ tipo: "mano_obra", partida: "mano_obra", categoria_mo: "peon", descripcion: "Peón", cantidad: 8, unidad: "h", coste_unitario: 15, precio_unitario: 20 }),
+  linea({ tipo: "desplazamiento", partida: "desplazamiento", descripcion: "Viajes a la obra", cantidad: 2, unidad: "viaje", coste_unitario: 20, precio_unitario: 20 }),
+];
+
+beforeEach(() => {
+  h.clientes = [cliente];
+  h.lineas = SANT_ANTONI;
+  h.horas = [];
+  h.facturas = [];
+  h.proyectos = [
+    proyecto({}),
+    proyecto({ id: "p2", numero: "PR-2026-0002", nombre: "Cerramiento terraza", estado: "esperando_material", fecha_entrega: "2026-12-04" }),
+    proyecto({ id: "p3", numero: "PR-2026-0003", nombre: "Mampara ducha", estado: "cobrado" }),
+    proyecto({ id: "p4", numero: "PR-2026-0004", nombre: "Espejo perdido", estado: "perdido", motivo_perdido: "Precio" }),
+  ];
+});
+
+describe("tablero", () => {
+  it("reparte en futuros, en curso y hechos, y los perdidos solo si se piden", () => {
+    const onAbrir = vi.fn();
+    render(<TableroProyectos puedeEditar onAbrir={onAbrir} />);
+    expect(within(screen.getByRole("region", { name: "Futuros" })).getByText("Reforma Sant Antoni del Plà")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "En curso" })).getByText("Material para el 4/12")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Hechos" })).getByText("Mampara ducha")).toBeTruthy();
+    expect(screen.queryByText("Espejo perdido")).toBeNull();
+    fireEvent.click(screen.getByLabelText(/Ver perdidos/));
+    expect(within(screen.getByRole("region", { name: "Perdidos" })).getByText("Precio")).toBeTruthy();
+    fireEvent.click(screen.getByText("Reforma Sant Antoni del Plà"));
+    expect(onAbrir).toHaveBeenCalledWith("p1");
+  });
+
+  it("con solo «Ver» no hay «Nuevo proyecto»", () => {
+    render(<TableroProyectos puedeEditar={false} onAbrir={() => undefined} />);
+    expect(screen.queryByRole("button", { name: /Nuevo proyecto/ })).toBeNull();
+  });
+});
+
+describe("presupuesto al cliente", () => {
+  it("el ejemplo de Sant Antoni: total, lo cobrado en la visita y el ×2 cumplido", () => {
+    render(<PresupuestoProyecto proyecto={proyecto({})} cliente={cliente} puedeEditar />);
+    expect(screen.getByText("2.137,50 €")).toBeTruthy();
+    expect(screen.getByText("3.118,78 €")).toBeTruthy();
+    expect(screen.getByText("−84,70 €")).toBeTruthy();
+    expect(screen.getByText("3.034,08 €")).toBeTruthy();
+    expect(screen.getByText(/Beneficio previsto 1.140,81 € \(44,3 %\)/)).toBeTruthy();
+    expect(screen.getByText(/cumple tu mínimo ×2/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Con IVA" }));
+    expect(screen.getByText("2.586,38 €")).toBeTruthy();
+  });
+
+  it("avisa si el material no llega a ×2", () => {
+    h.lineas = [linea({ descripcion: "Espejo barato", coste_unitario: 100, precio_unitario: 150 })];
+    render(<PresupuestoProyecto proyecto={proyecto({ visita_cobrada: 0 })} cliente={cliente} puedeEditar />);
+    expect(screen.getByText(/Material por debajo de ×2: Espejo barato/)).toBeTruthy();
+  });
+
+  it("con solo «Ver» no se añaden ni cambian partes", () => {
+    render(<PresupuestoProyecto proyecto={proyecto({})} cliente={cliente} puedeEditar={false} />);
+    expect(screen.queryByRole("button", { name: /Material/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Cambiar/ })).toBeNull();
+  });
+});
+
+describe("coste y beneficio", () => {
+  it("con las facturas reales el vidrio baja a ×1,93", () => {
+    h.horas = [
+      { id: "h1", proyecto_id: "p1", categoria_mo: "oficial", horas: 10, fecha: "2026-12-01", nota: null },
+      { id: "h2", proyecto_id: "p1", categoria_mo: "peon", horas: 9, fecha: "2026-12-01", nota: null },
+    ];
+    h.facturas = [{ asignacion_id: "a", factura_id: 1, numero_documento: "F-1", fecha: "2026-11-28", proveedor: "Sedatec", subtotal: 1108.63, total: 1341.44, importe: null, importe_proyecto: 1108.63, nota: null, compartida: false }];
+    render(<CosteProyecto proyecto={proyecto({})} puedeEditar />);
+    expect(screen.getByText("1.555,69 €")).toBeTruthy();
+    expect(screen.getByText("1.021,81 € (39,6 %)")).toBeTruthy();
+    expect(screen.getByText(/a ×1,93 del coste real/)).toBeTruthy();
+    expect(screen.getByText(/habría que cobrar 79,76 € más/)).toBeTruthy();
+  });
+});

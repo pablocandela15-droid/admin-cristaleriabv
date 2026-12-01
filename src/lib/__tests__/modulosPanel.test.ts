@@ -36,7 +36,7 @@ describe("catálogo completo: cada ruta de App.tsx está en un módulo o fuera c
   it("lee las rutas de App.tsx (si cambia la forma de escribirlas, hay que cambiar esta prueba)", () => {
     expect(App).toBeTypeOf("function");
     expect(rutasApp.length).toBeGreaterThan(10);
-    expect(paginasEquipo).toEqual(["/", "/dashboard", "/facturas", "/web", "/presupuestos", "/visitas", "/newsletter", "/usuarios", "/avisos", "/ayuda", "/peticiones"]);
+    expect(paginasEquipo).toEqual(["/", "/dashboard", "/proyectos", "/facturas", "/web", "/presupuestos", "/visitas", "/newsletter", "/usuarios", "/avisos", "/ayuda", "/peticiones"]);
   });
 
   it.each(rutasApp)("%s", (ruta) => {
@@ -114,7 +114,7 @@ describe("forma del catálogo", () => {
   });
 
   it("el menú lateral, en el orden de siempre", () => {
-    expect(MODULOS_MENU.map((m) => m.nombre)).toEqual(["Dashboard", "Facturas", "Web", "Presupuestos", "Visitas técnicas", "Newsletter", "Usuarios", "Nueva petición", "Ayuda"]);
+    expect(MODULOS_MENU.map((m) => m.nombre)).toEqual(["Dashboard", "Proyectos", "Facturas", "Web", "Presupuestos", "Visitas técnicas", "Newsletter", "Usuarios", "Nueva petición", "Ayuda"]);
   });
 
   it("Facturas: se puede apagar y sale con «Ver» en Facturas o con solo «Facturas · Subida»", () => {
@@ -185,6 +185,7 @@ describe("moduloDeRuta", () => {
     ["/dashboard/", "dashboard"],
     ["/usuarios", "usuarios"],
     ["/usuarios/", "usuarios"],
+    ["/proyectos", "proyectos"],
     ["/facturas", "facturas"],
     ["/web", "web"],
     ["/presupuestos", "presupuestos"],
