@@ -1,6 +1,6 @@
 /**
  * Web (/web) según los permisos (ver lib/web/permisos.ts): una pestaña por sección («Web · Fotos», «Web · Tarifas»,
- * «Web · Contenido»; «Asistente» va con la de Contenido). Con solo «Ver» la pestaña sale con «Solo lectura» y sin poder editar; con «Editar», sin la
+ * «Web · Contenido»; «Asistente» va con la de Contenido; «Presupuestos», con la sección «presupuestos»). Con solo «Ver» la pestaña sale con «Solo lectura» y sin poder editar; con «Editar», sin la
  * etiqueta; el super admin las ve todas. Las pestañas de verdad tienen sus pruebas: aquí son marcadores.
  */
 import type { ReactNode } from "react";
@@ -20,6 +20,9 @@ vi.mock("@/components/web/contenido/TabContenido", () => ({
 }));
 vi.mock("@/components/web/asistente/TabAsistente", () => ({
   TabAsistente: ({ puedeEditar }: { puedeEditar: boolean }) => <p data-testid="asistente">Asistente {puedeEditar ? "edita" : "lee"}</p>,
+}));
+vi.mock("@/components/web/presupuestos/TabPresupuestosWeb", () => ({
+  TabPresupuestosWeb: () => <p data-testid="presupuestos">Presupuestos de la web</p>,
 }));
 
 type Permisos = Record<string, { view?: boolean; edit?: boolean }>;
@@ -82,16 +85,31 @@ describe("Web según los permisos", () => {
 
   it("el super admin las ve todas y edita", () => {
     montar("superAdmin", "/web?tab=tarifas");
-    expect(pestanas()).toEqual(["Fotos", "Tarifas", "Contenido", "Asistente"]);
+    expect(pestanas()).toEqual(["Fotos", "Tarifas", "Contenido", "Asistente", "Presupuestos"]);
     expect(screen.getByTestId("tarifas")).toHaveTextContent("edita");
+  });
+
+  it("solo «Ver» en Presupuestos: solo esa pestaña (antes era una página del menú), sin «Solo lectura» ni aviso de publicación", () => {
+    montar({ presupuestos: { view: true } });
+    expect(pestanas()).toEqual(["Presupuestos"]);
+    expect(screen.getByTestId("presupuestos")).toBeInTheDocument();
+    expect(screen.queryByTestId("etiqueta-solo-lectura")).toBeNull();
+    expect(screen.queryByTestId("aviso-publicacion")).toBeNull();
+  });
+
+  it("el enlace de la campana (?tab=presupuestos) abre la pestaña Presupuestos", () => {
+    montar({ web_fotos: { view: true }, presupuestos: { view: true } }, "/web?tab=presupuestos");
+    expect(screen.getByRole("tab", { name: "Presupuestos" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("presupuestos")).toBeInTheDocument();
   });
 });
 
 describe("lib/web/permisos", () => {
   const nada = { ver: false, editar: false };
   it("editar implica ver; orden fijo; sin ninguna, ninguna", () => {
-    expect(pestanasWeb({ fotos: nada, tarifas: { ver: false, editar: true }, contenido: { ver: true, editar: false } })).toEqual(["tarifas", "contenido", "asistente"]);
-    expect(pestanasWeb({ fotos: nada, tarifas: nada, contenido: nada })).toEqual([]);
-    expect(pestanaWebPermitida("fotos", { fotos: nada, tarifas: nada, contenido: nada })).toBeNull();
+    expect(pestanasWeb({ fotos: nada, tarifas: { ver: false, editar: true }, contenido: { ver: true, editar: false }, presupuestos: nada })).toEqual(["tarifas", "contenido", "asistente"]);
+    expect(pestanasWeb({ fotos: nada, tarifas: nada, contenido: nada, presupuestos: { ver: true, editar: false } })).toEqual(["presupuestos"]);
+    expect(pestanasWeb({ fotos: nada, tarifas: nada, contenido: nada, presupuestos: nada })).toEqual([]);
+    expect(pestanaWebPermitida("fotos", { fotos: nada, tarifas: nada, contenido: nada, presupuestos: nada })).toBeNull();
   });
 });

@@ -49,8 +49,8 @@ export const SECTIONS = [
   { key: "web_fotos", label: "Web · Fotos" },
   { key: "web_tarifas", label: "Web · Tarifas" },
   { key: "web_contenido", label: "Web · Contenido" },
-  // Gestor de presupuestos y solicitudes que llegan de la web (misma migración). «Ver» consulta; «Editar» crea,
-  // cambia y envía.
+  // Presupuestos que piden los clientes desde la calculadora de la web (misma migración): desde el 01/12/2026 es
+  // la pestaña Web › Presupuestos. «Ver» los consulta; pasarlos a proyecto pide «Editar» en Proyectos.
   { key: "presupuestos", label: "Presupuestos" },
   // Visitas técnicas (migración 20261130140000_visitas_tecnicas, página /visitas): reservas desde la web, Google
   // Calendar y ruta optimizada. «Ver» consulta la agenda y las propuestas; «Editar» apunta, cambia y cancela visitas,
