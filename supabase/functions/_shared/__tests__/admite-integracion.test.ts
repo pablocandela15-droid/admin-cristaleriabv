@@ -29,6 +29,7 @@ const AUTENTICACION_PROPIA: Record<string, { mecanismo: string; patrones: RegExp
   "newsletter-sync-resend": { mecanismo: "x-ocr-secret en tiempo constante, fail-closed (pg_cron) o JWT con la sección Newsletter", patrones: [/x-ocr-secret/, /compararTiempoConstante/, /exigirPermiso/] },
   "rrss-oauth": { mecanismo: "pública: state aleatorio de un solo uso y 15 minutos (solo su sha256 en la BD) ligado al usuario con «Editar» que lo pidió; sin state válido no canjea nada ni redirige", patrones: [/rrss_oauth_usar_estado/, /sha256Hex/, /RE_STATE/] },
   "rrss-programador": { mecanismo: "x-ocr-secret en tiempo constante, fail-closed (pg_cron) o service role", patrones: [/x-ocr-secret/, /compararTiempoConstante/, /esServiceRole/] },
+  "correo-facturas": { mecanismo: "x-ocr-secret en tiempo constante, fail-closed (pg_cron) o JWT con «Editar» en Facturas", patrones: [/x-ocr-secret/, /verificarSecreto/, /autenticar\(req, cfgAuth, "edit"\)/] },
   "rrss-metricas": { mecanismo: "x-ocr-secret en tiempo constante, fail-closed (pg_cron), service role o JWT con «Editar» en RRSS", patrones: [/x-ocr-secret/, /compararTiempoConstante/, /exigirPermiso/] },
 };
 
@@ -52,7 +53,7 @@ function fuentes(dir: string): string {
 describe("ADMITE_INTEGRACION", () => {
   it("son los procesos programados (costes de OpenAI, modelos de IA, avisos por Telegram, lectura de facturas, Tráfico web, Logs, newsletter y RRSS), la ingesta de la web, el newsletter público y la vuelta del OAuth de Meta", () => {
     expect([...ADMITE_INTEGRACION].sort()).toEqual([
-      "avisos-telegram", "clasificar-productos", "ia-modelos-openai", "newsletter-alta", "newsletter-baja", "newsletter-sync-resend",
+      "avisos-telegram", "clasificar-productos", "correo-facturas", "ia-modelos-openai", "newsletter-alta", "newsletter-baja", "newsletter-sync-resend",
       "ocr-trabajo", "procesar-logs-web", "registrar-actividad-web", "resend-webhook", "rrss-metricas", "rrss-oauth", "rrss-programador",
       "sincronizar-costes-openai", "sync-trafico-web",
     ]);
