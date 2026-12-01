@@ -210,3 +210,30 @@ export const TIPOS_IVA: { valor: IvaPct; etiqueta: string }[] = [
   { valor: 0, etiqueta: "0 % (inversión del sujeto pasivo)" },
 ];
 export const MOTIVO_ISP_POR_DEFECTO = "Inversión del sujeto pasivo (art. 84.Uno.2.f de la Ley 37/1992 del IVA)";
+
+// ─── Presupuestos de proveedores (migración 20261201120000) ─────────────────
+export interface LineaProveedor {
+  ref?: string | null;
+  descripcion: string;
+  cantidad?: number | null;
+  unidad?: string | null;
+  importe?: number | null;
+}
+
+export interface PresupuestoProveedor {
+  id: string;
+  proyecto_id: string;
+  proveedor_id: number;
+  partida: string;
+  numero: string | null;
+  fecha: string | null;
+  validez_dias: number | null;
+  condiciones: string | null;
+  base: number;
+  iva_pct: number;
+  total: number | null;
+  lineas: LineaProveedor[];
+  elegido: boolean;
+  notas: string | null;
+  creado_en: string;
+}

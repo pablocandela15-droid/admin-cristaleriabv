@@ -30,6 +30,8 @@ const PREVIAS = await Promise.all([
 ].map(leer));
 const MIGRACION = await leer("supabase/migrations/20261201100000_proyectos.sql");
 const ROLLBACK = await leer("supabase/rollbacks/20261201100000_proyectos_ROLLBACK.sql");
+const MIGRACION_PP = await leer("supabase/migrations/20261201120000_proyectos_presupuestos_proveedor.sql");
+const ROLLBACK_PP = await leer("supabase/rollbacks/20261201120000_proyectos_presupuestos_proveedor_ROLLBACK.sql");
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;
@@ -79,6 +81,8 @@ await db.exec(adaptar(NUCLEO));
 for (const m of PREVIAS) await aplicar(m);
 await aplicar(MIGRACION);
 await aplicar(MIGRACION);
+await aplicar(MIGRACION_PP);
+await aplicar(MIGRACION_PP);
 
 const TABLAS = ["proyectos_config", "clientes", "proyectos", "proyecto_lineas", "proyecto_horas", "proyecto_facturas",
   "facturas_stock", "proyectos_numeracion"];
@@ -182,18 +186,38 @@ await falla(q("delete from public.clientes where id = $1", [cli.id]), /foreign k
 await q("update public.proyectos_config set material_general_pct = 4");
 igual((await uno("select material_general_pct::float g from public.proyectos_config")).g, 4, "con «Editar» cambia los ajustes");
 
+// Presupuestos de proveedores (20261201120000).
+const nuevoProv = (await uno("select public.proyectos_crear_proveedor('Cristalería F.Sola S.L.') id")).id;
+igual((await uno("select public.proyectos_crear_proveedor('cristalería f.sola s.l.') id")).id, nuevoProv, "crear un proveedor que ya existe devuelve el mismo");
+const lineasPP = JSON.stringify([{ ref: "V1", descripcion: "4/16/4", cantidad: 2.32, unidad: "m2", importe: 87.02 }]);
+await q("insert into public.proyecto_presupuestos_proveedor (proyecto_id, proveedor_id, numero, base, lineas, elegido) values ($1, $2, 'PR-2612626', 1068.63, $3, true)", [p1.id, prov.id, lineasPP]);
+await q("insert into public.proyecto_presupuestos_proveedor (proyecto_id, proveedor_id, numero, base, lineas) values ($1, $2, '267054', 1194.70, '[]')", [p1.id, nuevoProv]);
+await falla(q("update public.proyecto_presupuestos_proveedor set elegido = true where numero = '267054'"), /duplicate|unique/, "solo un presupuesto elegido por proyecto y partida");
+await falla(q(`insert into public.proyecto_presupuestos_proveedor (proyecto_id, proveedor_id, lineas) values ($1, $2, '[{"importe":3}]')`, [p1.id, prov.id]), /check/, "cada línea necesita descripción");
+await falla(q(`insert into public.proyecto_presupuestos_proveedor (proyecto_id, proveedor_id, lineas) values ($1, $2, '{"a":1}')`, [p1.id, prov.id]), /check/, "las líneas son una lista");
+await comoUsuario(VER);
+igual(await cuenta("select count(*)::int n from public.proyecto_presupuestos_proveedor"), 2, "con «Ver» se ven los presupuestos de proveedores");
+await falla(q("insert into public.proyecto_presupuestos_proveedor (proyecto_id, proveedor_id) values ($1, $2)", [p1.id, prov.id]), /row-level security|permission/, "con «Ver» no se crean");
+await falla(q("select public.proyectos_crear_proveedor('Otro')"), /permiso/, "con «Ver» no se crean proveedores");
+await comoUsuario(STAFF);
+igual(await cuenta("select count(*)::int n from public.proyecto_presupuestos_proveedor"), 0, "sin la sección no se ven");
+await comoUsuario(EDITA);
+
 // ─── 4. Visitas técnicas ────────────────────────────────────────────────────
 igual(await cuenta("select count(*)::int n from pg_constraint where conname in ('visitas_tecnicas_cliente_fk', 'visitas_tecnicas_proyecto_fk')"), 2,
   "las visitas enlazan con clientes y proyectos (FK)");
 
 // ─── 5. Vuelta atrás y reaplicación ─────────────────────────────────────────
 await comoServidor();
+await db.exec(adaptar(ROLLBACK_PP));
+igual(await cuenta("select count(*)::int n from pg_class where relname = 'proyecto_presupuestos_proveedor'"), 0, "la vuelta atrás de presupuestos de proveedores quita su tabla");
 await db.exec(adaptar(ROLLBACK));
 igual(await cuenta("select count(*)::int n from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relname = any($1)", [TABLAS]), 0,
   "la vuelta atrás quita todas las tablas");
 igual(await cuenta("select count(*)::int n from public.facturas"), 2, "y deja las facturas");
 igual(await cuenta("select count(*)::int n from pg_constraint where conname like 'visitas_tecnicas_%_fk'"), 0, "y las visitas sin FK");
 await aplicar(MIGRACION);
+await aplicar(MIGRACION_PP);
 igual(await cuenta("select count(*)::int n from public.proyectos_config"), 1, "y se vuelve a aplicar");
 
 console.log(`test-proyectos: ${comprobaciones} comprobaciones OK`);
