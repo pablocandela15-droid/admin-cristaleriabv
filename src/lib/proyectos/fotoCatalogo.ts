@@ -1,6 +1,6 @@
 // Fotos de páginas de catálogo para el chat de Proyectos.
 // La página se pinta en el navegador (pdf.js, PDF a través de la función catalogo-pdf) y se guarda 1 hora en el
-// cubo privado «chat-fotos» (migración 20261201310000): si alguien vuelve a pedirla en esa hora, sale al momento.
+// cubo privado «chat-fotos» (migración 20261201410000): si alguien vuelve a pedirla en esa hora, sale al momento.
 // Al guardar una foto se borran las caducadas (más de 1 hora).
 import { supabase } from "@/integrations/supabase/client";
 
