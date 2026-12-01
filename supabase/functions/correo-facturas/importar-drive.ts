@@ -26,8 +26,10 @@ import { evaluarAdjunto, nombreArchivo, type TipoAdjunto } from "./filtro.ts";
 import type { NuevoAdjunto, Repositorio } from "./motor.ts";
 
 export const MAX_FICHEROS_VUELTA = 12;
-export const MAX_CARPETAS = 2000;
-export const MAX_FICHEROS = 5000;
+export const MAX_CARPETAS = 30000;
+export const MAX_FICHEROS = 100000;
+/** Carpetas que se miran a la vez (una sola consulta a Drive: 'a' in parents or 'b' in parents…). */
+export const CARPETAS_POR_CONSULTA = 25;
 export const TIPO_CARPETA = "application/vnd.google-apps.folder";
 /** Descripción con la que subimos las copias a FACTURAS: esos ficheros no se vuelven a importar. */
 export const MARCA_COPIA = "Cristalería BV";
@@ -73,8 +75,8 @@ export interface FicheroListado {
 export interface DriveLector {
   alcances(): Promise<string[]>;
   metadatos(id: string): Promise<FicheroListado | null>;
-  /** Todos los hijos directos (no en la papelera) de una carpeta. */
-  hijos(carpeta: string): Promise<FicheroListado[]>;
+  /** Todos los hijos directos (no en la papelera) de varias carpetas a la vez. */
+  hijos(carpetas: readonly string[]): Promise<FicheroListado[]>;
   descargar(id: string): Promise<Uint8Array>;
 }
 
@@ -264,12 +266,12 @@ export async function avanzarImportacion(d: DependenciasImportar, imp: Importaci
         await guardar({ lease_hasta: new Date(Date.now() + 240_000).toISOString() });
         continue;
       }
-      const carpeta = estado.carpetas[0];
-      if (!carpeta) break;
-      const hijos = await d.lector.hijos(carpeta);
+      const lote = estado.carpetas.slice(0, CARPETAS_POR_CONSULTA);
+      if (!lote.length) break;
+      const hijos = await d.lector.hijos(lote);
       const r = repartirHijos(hijos, d.carpetaRaiz);
-      estado.carpetas.shift();
-      estado.carpetas_vistas++;
+      estado.carpetas.splice(0, lote.length);
+      estado.carpetas_vistas += lote.length;
       const hueco = Math.max(0, MAX_CARPETAS - estado.carpetas_vistas - estado.carpetas.length);
       estado.carpetas.push(...r.carpetas.slice(0, hueco));
       const sitio = Math.max(0, MAX_FICHEROS - estado.encontrados);
