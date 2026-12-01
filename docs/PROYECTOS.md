@@ -1,0 +1,37 @@
+# Proyectos (fase 1)
+
+Página `/proyectos` del panel. Migración `supabase/migrations/20261201100000_proyectos.sql` (vuelta atrás en `supabase/rollbacks/`). Diseño aprobado por el dueño el 01/12/2026 («Módulo Proyectos — diseño»).
+
+## Qué hay
+
+- **Proyectos**: tablero con columnas *Futuros* (de «Proyecto iniciado» a «Presupuesto pasado»), *En curso* (esperando material, trabajo en curso, instalación), *Hechos* (finalizado, cobrado) y, si se marca, *Perdidos* (con el motivo). Cada proyecto tiene número `PR-AAAA-NNNN`.
+- **Ficha del proyecto** (`/proyectos?id=<uuid>`):
+  - *Resumen*: datos, estado, obra y km desde el taller, fechas, cobro de visita y presupuesto, notas.
+  - *Presupuesto al cliente*: partes de material (con proveedor y coste), mano de obra (horas × €/h de oficial, peón o aprendiz), desplazamiento (viajes) y otras. Cada parte con su descuento (por defecto, el del cliente para esa partida) y su IVA (21 %, 10 % o 0 % con motivo). Totales por tipo de IVA, «Sin IVA / Con IVA», y lo ya cobrado en la visita se descuenta del total. Avisa si una parte de material no llega al mínimo ×2.
+  - *Facturas*: las facturas de proveedor asignadas (enteras o una parte de la base) y un buscador para asignar o marcar como stock.
+  - *Coste y beneficio*: previsto (presupuesto) frente a real (facturas, horas apuntadas y viajes reales), beneficio y margen, y si el material se queda por debajo de ×2 con el coste real.
+- **Clientes**: ficha con tipo, contacto, qué hace, condiciones de pago, descuento por tipo de trabajo y si se le cobra la visita.
+- **Ajustes**: €/h de coste y venta por categoría, € cada 10 km, multiplicador mínimo del material, % de material general y cobro del presupuesto por complejidad.
+
+## Reglas de cálculo (src/lib/proyectos/calculos.ts)
+
+| Regla | Valor de partida |
+|---|---|
+| Mano de obra (coste / venta €/h) | oficial 22/30, peón 15/20, aprendiz 10/15 |
+| Desplazamiento | 10 € cada 10 km de ida (o fracción), por viaje |
+| Material | se vende como mínimo ×2 de su coste (la mano de obra va a su tarifa) |
+| Material general | 3 % fijo del material previsto (igual en previsto y real) |
+| Cobro de visita y presupuesto | desplazamiento + 20 / 50 / 80 € según complejidad; se descuenta del precio final |
+| IVA | por parte: 21 %, 10 % o 0 % (inversión del sujeto pasivo, con motivo) |
+
+Lo real: material = facturas asignadas; mano de obra = horas apuntadas × coste/h; desplazamiento = viajes reales × precio del viaje.
+
+## Permisos
+
+Sección `proyectos`: «Ver» consulta todo (también costes y beneficio); «Editar» cambia. Las facturas se ven desde Proyectos con funciones propias (`proyecto_facturas_detalle`, `proyectos_buscar_facturas`) sin pedir el permiso de Facturas.
+
+## Siguientes fases
+
+2. Proveedores y comparativa de presupuestos de proveedor leídos con IA; facturado frente a presupuestado.
+3. Avisos al 5 % con Telegram e impacto en proyectos; chat con su propia clave de OpenAI.
+4. Importación de la base de datos, facturas antiguas y libros de referencia; recordatorios e informes.

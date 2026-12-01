@@ -1,0 +1,199 @@
+// Proyectos, fase 1 (supabase/migrations/20261201100000_proyectos.sql) y su vuelta atrás, encima de todas las
+// anteriores, contra un Postgres en memoria (PGlite). Nunca toca Supabase. Va dentro de `npm run test:nucleo:db`.
+//
+// Cubre: se aplica entera y dos veces; RLS y barrera de sesión; la web (anon) no lee nada; con «Ver» en proyectos se
+// lee y no se cambia; con «Editar» se crean clientes, proyectos, líneas, horas y asignaciones; sin la sección no se ve
+// nada; el número PR-AAAA-NNNN no se reutiliza ni cambia; el estado apunta cuándo cambió; los CHECK (descuentos,
+// mano de obra, IVA 0 % con motivo, categoría de mano de obra); las facturas se ven desde Proyectos sin el permiso de
+// Facturas; las FK con Visitas técnicas; y la vuelta atrás y su reaplicación.
+import { PGlite } from "@electric-sql/pglite";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
+import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+import { BASE, adaptar } from "./pglite-supabase.mjs";
+
+const leer = (r) => readFile(r, "utf8");
+const NUCLEO = await leer("supabase/migrations/20261118120000_nucleo_panel.sql");
+const PREVIAS = await Promise.all([
+  "supabase/migrations/20261121100000_facturas.sql",
+  "supabase/migrations/20261123100000_web_y_presupuestos.sql",
+  "supabase/migrations/20261124100000_presupuestos_iva_incluido.sql",
+  "supabase/migrations/20261124110000_trafico_web.sql",
+  "supabase/migrations/20261124120000_logs_web.sql",
+  "supabase/migrations/20261124173700_newsletter.sql",
+  "supabase/migrations/20261125100000_rrss.sql",
+  "supabase/migrations/20261130100000_web_asistente.sql",
+  "supabase/migrations/20261130110000_trafico_rrss_solo_super_admin.sql",
+  "supabase/migrations/20261130120000_web_asistente_mensaje.sql",
+  "supabase/migrations/20261130140000_visitas_tecnicas.sql",
+].map(leer));
+const MIGRACION = await leer("supabase/migrations/20261201100000_proyectos.sql");
+const ROLLBACK = await leer("supabase/rollbacks/20261201100000_proyectos_ROLLBACK.sql");
+const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
+
+let comprobaciones = 0;
+const ok = (v, msg) => { assert.ok(v, msg); comprobaciones++; };
+const igual = (a, b, msg) => { assert.deepEqual(a, b, msg); comprobaciones++; };
+const falla = async (p, re, msg) => { await assert.rejects(p, re, msg); comprobaciones++; };
+
+const db = await PGlite.create({ extensions: { pg_trgm, unaccent } });
+const q = (sql, params) => db.query(sql, params);
+const uno = async (sql, params) => (await q(sql, params)).rows[0];
+const cuenta = async (sql, params) => (await uno(sql, params)).n;
+
+const SA = "11111111-1111-4111-8111-111111111111";
+const VER = "22222222-2222-4222-8222-222222222222";
+const EDITA = "33333333-3333-4333-8333-333333333333";
+const STAFF = "44444444-4444-4444-8444-444444444444";
+const sesion = (id) => id.replace(/^./, "a");
+
+const comoUsuario = async (id) => {
+  await db.exec("reset role");
+  await q("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ sub: id, role: "authenticated", session_id: sesion(id) })]);
+  await q("select set_config('request.headers', '{}', false)");
+  await db.exec("set role authenticated");
+};
+const comoWeb = async () => {
+  await db.exec("reset role");
+  await q(`select set_config('request.jwt.claims', '{"role":"anon"}', false)`);
+  await q("select set_config('request.headers', '{}', false)");
+  await db.exec("set role anon");
+};
+const comoServidor = async () => {
+  await db.exec("reset role");
+  await q("select set_config('request.jwt.claims', '', false)");
+  await q("select set_config('request.headers', '', false)");
+};
+async function aplicar(sql) {
+  await comoServidor();
+  await db.exec(adaptar(sql));
+  await q("select public.instalar_auditoria_panel()");
+  await db.exec(sinAuditoria(sql));
+}
+
+// ─── 1. Se aplica entera (y dos veces) ──────────────────────────────────────
+await db.exec(BASE);
+await db.exec("grant select, insert, update, delete on storage.objects to anon, authenticated");
+await db.exec(adaptar(NUCLEO));
+for (const m of PREVIAS) await aplicar(m);
+await aplicar(MIGRACION);
+await aplicar(MIGRACION);
+
+const TABLAS = ["proyectos_config", "clientes", "proyectos", "proyecto_lineas", "proyecto_horas", "proyecto_facturas",
+  "facturas_stock", "proyectos_numeracion"];
+igual((await q("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relname = any($1) and not relrowsecurity",
+  [TABLAS])).rows, [], "todas con RLS");
+igual(await cuenta("select count(*)::int n from pg_policies where tablename = 'proyectos_numeracion'"), 0, "el contador, sin políticas");
+igual(await cuenta("select count(*)::int n from pg_policies where policyname = 'acceso_panel_no_bloqueado' and permissive = 'RESTRICTIVE' and tablename = any($1)", [TABLAS]), 7,
+  "las del panel, con la barrera de sesión bloqueada");
+const cfg = await uno("select mano_obra, euros_cada_10km::float e, multiplicador_minimo::float m, material_general_pct::float g, cobro_presupuesto c from public.proyectos_config");
+igual(cfg.mano_obra.oficial, { coste: 22, venta: 30 }, "oficial 22 €/h de coste y 30 de venta");
+igual([cfg.e, cfg.m, cfg.g], [10, 2, 3], "10 € cada 10 km, ×2 y 3 % de material general");
+igual(cfg.c, { sencillo: 20, medio: 50, complejo: 80 }, "presupuesto de 20, 50 u 80 €");
+
+await falla(q(`update public.proyectos_config set mano_obra = '{"oficial":{"coste":22,"venta":30}}'`), /check/, "faltan peón y aprendiz");
+await falla(q(`update public.proyectos_config set cobro_presupuesto = '{"sencillo":20,"medio":"x","complejo":80}'`), /check/, "cobro no numérico");
+await falla(q("update public.proyectos_config set multiplicador_minimo = 0.5"), /check/, "multiplicador por debajo de 1");
+
+// ─── 2. Usuarios ────────────────────────────────────────────────────────────
+const usuarios = [[SA, "sa@example.com"], [VER, "ver@example.com"], [EDITA, "edita@example.com"], [STAFF, "staff@example.com"]];
+await db.exec(`
+  insert into auth.users (id, email) values ${usuarios.map(([id, e]) => `('${id}', '${e}')`).join(", ")};
+  insert into auth.sessions (id, user_id) values ${usuarios.map(([id]) => `('${sesion(id)}', '${id}')`).join(", ")};
+  insert into public.super_admins (user_id, email) values ('${SA}', 'sa@example.com');
+  insert into public.user_roles (user_id, role) values ${usuarios.slice(1).map(([id]) => `('${id}', 'staff')`).join(", ")};
+  insert into public.user_permissions (user_id, section_key, can_view, can_edit) values
+    ('${VER}', 'proyectos', true, false), ('${EDITA}', 'proyectos', true, true), ('${STAFF}', 'dashboard', true, true);
+`);
+
+// Datos de Facturas (como los dejaría el OCR).
+await comoServidor();
+const prov = await uno("insert into public.proveedores (nombre, cif) values ('Sedatec SL', 'B12345678') returning id");
+const fac = await uno(`insert into public.facturas (proveedor, cif, numero_documento, fecha, subtotal, iva, total, proveedor_id)
+                       values ('Sedatec SL', 'B12345678', 'F-100', '2026-11-28', 1108.63, 232.81, 1341.44, $1) returning id`, [prov.id]);
+const fac2 = await uno(`insert into public.facturas (proveedor, numero_documento, fecha, subtotal, iva, total, proveedor_id)
+                        values ('Sedatec SL', 'F-101', '2026-11-29', 86.40, 18.14, 104.54, $1) returning id`, [prov.id]);
+
+// ─── 3. Lectura y escritura según el permiso ────────────────────────────────
+await comoWeb();
+await falla(q("select * from public.clientes"), /permission denied/, "la web (anon) no lee clientes");
+await falla(q("select * from public.proyectos_buscar_facturas()"), /permission denied/, "ni busca facturas");
+
+await comoUsuario(STAFF);
+igual(await cuenta("select count(*)::int n from public.proyectos_config"), 0, "sin la sección no ve los ajustes");
+igual(await cuenta("select count(*)::int n from public.proyectos_buscar_facturas()"), 0, "ni las facturas desde Proyectos");
+await falla(q("insert into public.clientes (nombre) values ('X')"), /row-level security/, "ni crea clientes");
+
+await comoUsuario(VER);
+igual(await cuenta("select count(*)::int n from public.proyectos_config"), 1, "con «Ver» lee los ajustes");
+await falla(q("insert into public.clientes (nombre) values ('X')"), /row-level security/, "pero no crea clientes");
+igual((await q("update public.proyectos_config set validez_dias = 15 returning id")).rows.length, 0, "ni cambia los ajustes");
+igual(await cuenta("select count(*)::int n from public.proyectos_buscar_facturas()"), 2, "y ve las facturas desde Proyectos sin el permiso de Facturas");
+igual(await q("select count(*)::int n from public.facturas").then((r) => r.rows[0].n, () => 0), 0, "aunque la tabla de Facturas no la ve");
+
+await comoUsuario(EDITA);
+const cli = await uno(`insert into public.clientes (nombre, tipo, descuentos, cobra_visita) values ('Vaper Ilice', 'constructora', '{"vidrio":5,"aluminio":3}', false) returning id`);
+await falla(q(`insert into public.clientes (nombre, descuentos) values ('Mal', '{"vidrio":120}')`), /check/, "descuento por encima del 100 %");
+await falla(q(`insert into public.clientes (nombre, tipo) values ('Mal', 'marciano')`), /check/, "tipo de cliente desconocido");
+const p1 = await uno(`insert into public.proyectos (nombre, cliente_id, tipo_trabajo, distancia_km, numero) values ('Reforma Sant Antoni del Plà', $1, 'vidrio', 20, 'X') returning id, numero, estado`, [cli.id]);
+const anio = new Date().getFullYear();
+igual(p1.numero, `PR-${anio}-0001`, "número PR-AAAA-0001 (lo que se mande se ignora)");
+igual(p1.estado, "iniciado", "empieza en «Proyecto iniciado»");
+const antes = await uno("select estado_en from public.proyectos where id = $1", [p1.id]);
+await q("update public.proyectos set estado = 'presupuesto', numero = 'PR-0000-9999' where id = $1", [p1.id]);
+const desp = await uno("select numero, estado, estado_en >= $2::timestamptz x from public.proyectos where id = $1", [p1.id, antes.estado_en]);
+igual([desp.numero, desp.estado, desp.x], [`PR-${anio}-0001`, "presupuesto", true], "el número no cambia y el estado apunta cuándo cambió");
+await falla(q("update public.proyectos set estado = 'pensando' where id = $1", [p1.id]), /check/, "estado desconocido");
+
+await q(`insert into public.proyecto_lineas (proyecto_id, tipo, partida, descripcion, proveedor_id, cantidad, coste_unitario, precio_unitario, descuento_pct)
+         values ($1, 'material', 'vidrio', 'Doble acristalamiento, 17 piezas', $2, 1, 1068.63, 2250, 5)`, [p1.id, prov.id]);
+await q(`insert into public.proyecto_lineas (proyecto_id, tipo, partida, categoria_mo, descripcion, cantidad, coste_unitario, precio_unitario)
+         values ($1, 'mano_obra', 'mano_obra', 'oficial', 'Oficial', 8, 22, 30)`, [p1.id]);
+await falla(q(`insert into public.proyecto_lineas (proyecto_id, tipo, partida, descripcion, iva_pct) values ($1, 'material', 'vidrio', 'Sin motivo', 0)`, [p1.id]),
+  /check/, "IVA 0 % sin motivo");
+await q(`insert into public.proyecto_lineas (proyecto_id, tipo, partida, descripcion, iva_pct, motivo_iva) values ($1, 'material', 'aluminio', 'Ventanas', 0, 'Inversión del sujeto pasivo (art. 84.Uno.2.f LIVA)')`, [p1.id]);
+await falla(q(`insert into public.proyecto_lineas (proyecto_id, tipo, partida, descripcion) values ($1, 'mano_obra', 'mano_obra', 'Sin categoría')`, [p1.id]),
+  /check/, "mano de obra sin categoría");
+await falla(q(`insert into public.proyecto_lineas (proyecto_id, tipo, partida, descripcion, iva_pct) values ($1, 'material', 'vidrio', 'IVA raro', 7)`, [p1.id]),
+  /check/, "solo 21, 10 o 0 % de IVA");
+await q("insert into public.proyecto_horas (proyecto_id, categoria_mo, horas) values ($1, 'oficial', 10)", [p1.id]);
+await q("insert into public.proyecto_facturas (proyecto_id, factura_id) values ($1, $2)", [p1.id, fac.id]);
+await falla(q("insert into public.proyecto_facturas (proyecto_id, factura_id) values ($1, $2)", [p1.id, fac.id]), /duplicate|unique/, "una factura, una vez por proyecto");
+await q("insert into public.facturas_stock (factura_id) values ($1)", [fac2.id]);
+
+const det = await q("select factura_id, proveedor, importe_proyecto::float i, compartida from public.proyecto_facturas_detalle($1)", [p1.id]);
+igual(det.rows, [{ factura_id: fac.id, proveedor: "Sedatec SL", i: 1108.63, compartida: false }], "la factura asignada, entera, con su proveedor");
+const sin = await q("select factura_id from public.proyectos_buscar_facturas(null, true)");
+igual(sin.rows, [], "la asignada y la de stock no salen como pendientes");
+const busc = await uno("select proyectos, stock from public.proyectos_buscar_facturas('F-101')");
+igual([busc.proyectos, busc.stock], [[], true], "la de stock se ve marcada");
+
+// Segundo proyecto: número siguiente y reparto de una factura.
+const p2 = await uno("insert into public.proyectos (nombre, cliente_id) values ('Mampara baño', $1) returning id, numero", [cli.id]);
+igual(p2.numero, `PR-${anio}-0002`, "el siguiente número");
+await q("insert into public.proyecto_facturas (proyecto_id, factura_id, importe) values ($1, $2, 100)", [p2.id, fac.id]);
+igual((await uno("select compartida from public.proyecto_facturas_detalle($1)", [p1.id])).compartida, true, "la factura repartida se marca compartida");
+await q("delete from public.proyectos where id = $1", [p2.id]);
+const p3 = await uno("insert into public.proyectos (nombre, cliente_id) values ('Espejo', $1) returning numero", [cli.id]);
+igual(p3.numero, `PR-${anio}-0003`, "un número borrado no se reutiliza");
+await falla(q("delete from public.clientes where id = $1", [cli.id]), /foreign key|violates/, "un cliente con proyectos no se borra");
+
+await q("update public.proyectos_config set material_general_pct = 4");
+igual((await uno("select material_general_pct::float g from public.proyectos_config")).g, 4, "con «Editar» cambia los ajustes");
+
+// ─── 4. Visitas técnicas ────────────────────────────────────────────────────
+igual(await cuenta("select count(*)::int n from pg_constraint where conname in ('visitas_tecnicas_cliente_fk', 'visitas_tecnicas_proyecto_fk')"), 2,
+  "las visitas enlazan con clientes y proyectos (FK)");
+
+// ─── 5. Vuelta atrás y reaplicación ─────────────────────────────────────────
+await comoServidor();
+await db.exec(adaptar(ROLLBACK));
+igual(await cuenta("select count(*)::int n from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relname = any($1)", [TABLAS]), 0,
+  "la vuelta atrás quita todas las tablas");
+igual(await cuenta("select count(*)::int n from public.facturas"), 2, "y deja las facturas");
+igual(await cuenta("select count(*)::int n from pg_constraint where conname like 'visitas_tecnicas_%_fk'"), 0, "y las visitas sin FK");
+await aplicar(MIGRACION);
+igual(await cuenta("select count(*)::int n from public.proyectos_config"), 1, "y se vuelve a aplicar");
+
+console.log(`test-proyectos: ${comprobaciones} comprobaciones OK`);

@@ -43,6 +43,8 @@ export const SECCIONES_CONFIGURABLES: SeccionConfigurable[] = SECTIONS.filter((s
  */
 export const AYUDA_EDICION: Record<SeccionConfigurable["key"], string> = {
   dashboard: "sin efecto aquí: con «Ver» se entra en la portada del panel.",
+  proyectos:
+    "crear y cambiar proyectos y clientes, el presupuesto al cliente, las horas, los viajes y las facturas asignadas, y los ajustes de precios (mano de obra, desplazamiento, mínimo ×2). Con solo «Ver» se consultan proyectos, clientes, costes y beneficio.",
   facturas:
     "modificar, verificar y borrar documentos, clasificar productos, cambiar los ajustes de Facturas y subir (pestaña Cargar). Con solo «Ver» se consulta Compras.",
   facturas_subida:
