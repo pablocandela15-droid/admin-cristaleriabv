@@ -216,16 +216,9 @@ export const TOURS: Record<SeccionAyuda, PasoTour[]> = {
   ],
   presupuestos: [
     {
-      titulo: "Presupuestos",
+      titulo: "Presupuestos de la web",
       texto:
-        "Aquí llegan, solas, las solicitudes de presupuesto que mandan los clientes desde la calculadora de la web, con su nombre, su teléfono, su correo, su población y lo que han pedido. Al abrir una la preparas con la misma calculadora y las tarifas de Web › Tarifas.",
-    },
-    {
-      elemento: "presupuestos-filtros",
-      titulo: "Por estado",
-      texto:
-        "«Solicitudes» son las que han llegado de la web y nadie ha atendido todavía: el número te dice cuántas hay. Después van «Borradores», «Enviados», «Aceptados» y «Rechazados». Un enviado cuya validez ya ha pasado sale como «Caducado».",
-      lado: "bottom",
+        "Aquí llegan, solos, los presupuestos que piden los clientes desde la calculadora de la web, con su nombre, su teléfono, su correo, su población y lo que han pedido.",
     },
     {
       elemento: "presupuestos-buscar",
@@ -238,14 +231,9 @@ export const TOURS: Record<SeccionAyuda, PasoTour[]> = {
       elemento: "presupuestos-lista",
       titulo: "La lista",
       texto:
-        "Toca uno para abrirlo. En cada uno ves cómo contactar con el cliente (el teléfono y el correo se pueden pulsar), lo que pidió, lo que escribió y el precio que le dio la web; con «Convertir en borrador» coges una solicitud para trabajarla.",
+        "En cada uno ves cómo contactar con el cliente (el teléfono y el correo se pueden pulsar), lo que pidió, lo que escribió y el precio que le dio la web. Con «Pasar a proyecto» se crea el cliente y el proyecto con todo eso; los ya pasados enseñan «Ver proyecto».",
       opcional: true,
       lado: "top",
-    },
-    {
-      titulo: "Dentro de un presupuesto",
-      texto:
-        "«Añadir desde calculadora» rellena una línea con las medidas y opciones y su precio (el de la calculadora lleva el IVA incluido; la línea va sin IVA); «Línea manual», lo que no sale en la calculadora. Cambia cantidades y precios en la misma línea, ordénalas arrastrando y pon descuento e IVA en los totales. Luego descárgalo en PDF o envíalo por WhatsApp o correo y márcalo como enviado.",
     },
     PASO_FINAL,
   ],

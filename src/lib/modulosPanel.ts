@@ -17,7 +17,7 @@
 // ============================================================================
 import type { ComponentType, SVGProps } from "react";
 import { matchPath } from "react-router-dom";
-import { Bell, Briefcase, CalendarClock, FileText, Globe, HelpCircle, LayoutDashboard, Mail, MessageSquarePlus, Receipt, Shield, UserRound } from "lucide-react";
+import { Bell, Briefcase, CalendarClock, Globe, HelpCircle, LayoutDashboard, Mail, MessageSquarePlus, Receipt, Shield, UserRound } from "lucide-react";
 import type { SectionKey } from "@/hooks/useUserRole";
 
 export type IconoModulo = ComponentType<SVGProps<SVGSVGElement>>;
@@ -108,23 +108,12 @@ export const MODULOS_PANEL: readonly ModuloPanel[] = [
   {
     clave: "web",
     nombre: "Web",
-    descripcion: "La web de la cristalería: fotos de cada tipo de trabajo, precios y opciones de la calculadora, textos e imágenes.",
+    descripcion: "La web de la cristalería: fotos de cada tipo de trabajo, precios y opciones de la calculadora, textos e imágenes, el asistente y los presupuestos que piden los clientes (con «Pasar a proyecto»).",
     rutas: ["/web"],
     icono: Globe,
     grupo: "web",
-    // Una pestaña por sección: basta con ver una para entrar.
-    secciones: ["web_fotos", "web_tarifas", "web_contenido"],
-    desactivable: true,
-    enMenu: true,
-  },
-  {
-    clave: "presupuestos",
-    nombre: "Presupuestos",
-    descripcion: "Presupuestos con la calculadora de la web y sus tarifas, en PDF y por WhatsApp o correo, y las solicitudes que llegan de la web.",
-    rutas: ["/presupuestos"],
-    icono: FileText,
-    grupo: "web",
-    secciones: ["presupuestos"],
+    // Una pestaña por sección: basta con ver una para entrar. «Presupuestos» es una pestaña desde el 01/12/2026.
+    secciones: ["web_fotos", "web_tarifas", "web_contenido", "presupuestos"],
     desactivable: true,
     enMenu: true,
   },
@@ -217,6 +206,8 @@ export const RUTAS_FUERA_DEL_CATALOGO: Readonly<Record<string, string>> = {
   // Tráfico web y RRSS pasaron al Super Admin el 30/11/2026: sus direcciones viejas solo redirigen.
   "/trafico-web": "Dirección vieja: lleva a Super Admin › Tráfico web.",
   "/rrss": "Dirección vieja: lleva a Super Admin › RRSS (vuelta de Meta y enlaces de los avisos).",
+  // Presupuestos pasó a ser una pestaña de Web el 01/12/2026: la dirección vieja solo redirige.
+  "/presupuestos": "Dirección vieja: lleva a Web › Presupuestos (avisos viejos y marcadores).",
 };
 
 /** Prefijo de las páginas del Super Admin: no son del equipo (SuperAdminRoute). */
