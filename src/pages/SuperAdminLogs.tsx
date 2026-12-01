@@ -18,6 +18,7 @@ import { DetalleSesion } from "@/components/logs-web/DetalleSesion";
 import { DetalleIncidencia } from "@/components/logs-web/DetalleIncidencia";
 import { Interruptor } from "@/components/logs-web/Controles";
 import { PERIODOS, rangoPeriodo, type Periodo } from "@/components/logs-web/calculos";
+import { confirmar } from "@/components/ui/confirmar";
 
 const PESTANAS = ["actividad", "errores", "estadisticas", "configuracion"] as const;
 type Pestana = (typeof PESTANAS)[number];
@@ -49,9 +50,9 @@ export default function SuperAdminLogs() {
   }, [setParams]);
   // Configuración con cambios sin guardar: se pregunta antes de salir a otra pestaña (el borrador se perdería).
   const [configSinGuardar, setConfigSinGuardar] = useState(false);
-  const cambiarPestana = useCallback((v: string) => {
+  const cambiarPestana = useCallback(async (v: string) => {
     if (pestana === "configuracion" && v !== "configuracion" && configSinGuardar
-        && !window.confirm("Tienes cambios sin guardar en Configuración. ¿Salir sin guardarlos?")) return;
+        && !(await confirmar({ titulo: "Cambios sin guardar", descripcion: "Tienes cambios sin guardar en Configuración. ¿Salir sin guardarlos?", accion: "Salir sin guardar" }))) return;
     cambiarParam("tab", v);
   }, [pestana, configSinGuardar, cambiarParam]);
   const cambiarSubConfig = useCallback((v: SubpestanaConfig) => cambiarParam("config", v), [cambiarParam]);
