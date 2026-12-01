@@ -4,14 +4,29 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useBorrarProyecto, useClientes, useConfigProyectos, useGuardarProyecto, useLineas } from "@/hooks/useProyectos";
+import { useBorrarProyecto, useClientes, useConfigProyectos, useGuardarCliente, useGuardarProyecto, useLineas } from "@/hooks/useProyectos";
+import type { CampoPendiente } from "@/lib/proyectos/pasos";
 import { cobroVisita, euros, precioViaje, resumenCostes } from "@/lib/proyectos/calculos";
-import { COMPLEJIDADES, CONFIG_POR_DEFECTO, TIPOS_TRABAJO, type Complejidad, type IvaPct, type Proyecto } from "@/lib/proyectos/tipos";
+import { COMPLEJIDADES, CONFIG_POR_DEFECTO, TIPOS_TRABAJO, type Cliente, type Complejidad, type IvaPct, type Proyecto } from "@/lib/proyectos/tipos";
+import { cn } from "@/lib/utils";
 import { Campo, Selector, leerNumero, tono } from "./comunes";
 
 const texto = (v: string | null | undefined) => v ?? "";
 
-export function ResumenProyecto({ proyecto: p, puedeEditar, onBorrado }: { proyecto: Proyecto; puedeEditar: boolean; onBorrado: () => void }) {
+/** Control donde se rellena cada cosa que pide el paso (para llevar el cursor a él). */
+const ID_CAMPO: Record<CampoPendiente, string> = {
+  contacto_cliente: "rp-cli-tel", fecha_visita: "rp-visita", distancia_km: "rp-km", fecha_fin: "rp-fin",
+};
+const RESALTE = "border-amber-500 ring-2 ring-amber-300 dark:border-amber-500 dark:ring-amber-700";
+const Falta = () => <span className="ml-1 rounded bg-amber-100 px-1 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">Falta</span>;
+
+export function ResumenProyecto({ proyecto: p, puedeEditar, onBorrado, marcados, enfocar }: {
+  proyecto: Proyecto; puedeEditar: boolean; onBorrado: () => void;
+  /** Lo que pide el paso actual y no está: se resalta. */
+  marcados?: ReadonlySet<CampoPendiente>;
+  /** Campo pulsado en «Falta» (n cambia en cada pulsación): se lleva el cursor a él. */
+  enfocar?: { campo: CampoPendiente; n: number } | null;
+}) {
   const { data: clientes = [] } = useClientes();
   const { data: config = CONFIG_POR_DEFECTO } = useConfigProyectos();
   const { data: lineas = [] } = useLineas(p.id);
@@ -22,6 +37,17 @@ export function ResumenProyecto({ proyecto: p, puedeEditar, onBorrado }: { proye
   const set = (k: keyof ReturnType<typeof aFormulario>) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const cliente = clientes.find((c) => c.id === f.cliente_id);
   const sugerido = cobroVisita(leerNumero(f.distancia_km), (f.complejidad || null) as Complejidad | null, config);
+  const falta = (c: CampoPendiente) => marcados?.has(c) ?? false;
+  useEffect(() => {
+    if (!enfocar) return;
+    // Tras cambiar de pestaña el campo tarda un momento en estar en pantalla.
+    const t = window.setTimeout(() => {
+      const el = document.getElementById(ID_CAMPO[enfocar.campo]);
+      el?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+      el?.focus();
+    }, 50);
+    return () => window.clearTimeout(t);
+  }, [enfocar]);
   const cifras = resumenCostes({ lineas, horas: [], facturas: [], viajesReales: 0, distanciaKm: p.distancia_km, config });
 
   async function guardarCambios() {
@@ -79,12 +105,12 @@ export function ResumenProyecto({ proyecto: p, puedeEditar, onBorrado }: { proye
         <Campo id="rp-pob" etiqueta="Población">
           <Input id="rp-pob" disabled={ro} value={f.poblacion} onChange={(e) => set("poblacion")(e.target.value)} />
         </Campo>
-        <Campo id="rp-km" etiqueta="Km desde el taller (ida)" ayuda={`Cada viaje: ${euros(precioViaje(leerNumero(f.distancia_km), config.euros_cada_10km))}`}>
-          <Input id="rp-km" disabled={ro} inputMode="decimal" value={f.distancia_km} onChange={(e) => set("distancia_km")(e.target.value)} />
+        <Campo id="rp-km" etiqueta={<>Km desde el taller (ida){falta("distancia_km") && <Falta />}</>} ayuda={`Cada viaje: ${euros(precioViaje(leerNumero(f.distancia_km), config.euros_cada_10km))}`}>
+          <Input id="rp-km" className={cn(falta("distancia_km") && RESALTE)} disabled={ro} inputMode="decimal" value={f.distancia_km} onChange={(e) => set("distancia_km")(e.target.value)} />
         </Campo>
-        <Campo id="rp-visita" etiqueta="Visita técnica"><Input id="rp-visita" type="date" disabled={ro} value={f.fecha_visita} onChange={(e) => set("fecha_visita")(e.target.value)} /></Campo>
+        <Campo id="rp-visita" etiqueta={<>Visita técnica{falta("fecha_visita") && <Falta />}</>}><Input id="rp-visita" className={cn(falta("fecha_visita") && RESALTE)} type="date" disabled={ro} value={f.fecha_visita} onChange={(e) => set("fecha_visita")(e.target.value)} /></Campo>
         <Campo id="rp-entrega" etiqueta="Entrega o montaje previsto"><Input id="rp-entrega" type="date" disabled={ro} value={f.fecha_entrega} onChange={(e) => set("fecha_entrega")(e.target.value)} /></Campo>
-        <Campo id="rp-fin" etiqueta="Terminado el"><Input id="rp-fin" type="date" disabled={ro} value={f.fecha_fin} onChange={(e) => set("fecha_fin")(e.target.value)} /></Campo>
+        <Campo id="rp-fin" etiqueta={<>Terminado el{falta("fecha_fin") && <Falta />}</>}><Input id="rp-fin" className={cn(falta("fecha_fin") && RESALTE)} type="date" disabled={ro} value={f.fecha_fin} onChange={(e) => set("fecha_fin")(e.target.value)} /></Campo>
         <Campo id="rp-validez" etiqueta="Validez del presupuesto (días)"><Input id="rp-validez" inputMode="numeric" disabled={ro} value={f.validez_dias} onChange={(e) => set("validez_dias")(e.target.value)} /></Campo>
 
         <fieldset className="grid gap-3 rounded-md border p-3 sm:col-span-2 sm:grid-cols-3">
@@ -133,9 +159,13 @@ export function ResumenProyecto({ proyecto: p, puedeEditar, onBorrado }: { proye
           </dl>
         </div>
         {cliente && (
-          <div className="rounded-md border p-3 text-sm">
-            <h3 className="mb-1 font-medium">{cliente.nombre}</h3>
-            <p className="text-muted-foreground">{[cliente.telefono, cliente.email].filter(Boolean).join(" · ") || "Sin contacto apuntado"}</p>
+          <div className={cn("rounded-md border p-3 text-sm", falta("contacto_cliente") && RESALTE)}>
+            <h3 className="mb-1 font-medium">{cliente.nombre}{falta("contacto_cliente") && <Falta />}</h3>
+            {!cliente.telefono && !cliente.email && puedeEditar ? (
+              <ContactoCliente cliente={cliente} />
+            ) : (
+              <p className="text-muted-foreground">{[cliente.telefono, cliente.email].filter(Boolean).join(" · ") || "Sin contacto apuntado"}</p>
+            )}
             {cliente.que_hace && <p className="mt-1">{cliente.que_hace}</p>}
             {Object.keys(cliente.descuentos ?? {}).length > 0 && (
               <p className="mt-1 text-xs text-muted-foreground">Descuentos: {Object.entries(cliente.descuentos).map(([k, v]) => `${k.replace("_", " ")} ${v} %`).join(", ")}</p>
@@ -143,6 +173,30 @@ export function ResumenProyecto({ proyecto: p, puedeEditar, onBorrado }: { proye
           </div>
         )}
       </aside>
+    </div>
+  );
+}
+
+/** Apuntar el teléfono o el email del cliente sin salir del proyecto. */
+function ContactoCliente({ cliente }: { cliente: Cliente }) {
+  const guardar = useGuardarCliente();
+  const [telefono, setTelefono] = useState("");
+  const [email, setEmail] = useState("");
+  async function enviar() {
+    if (!telefono.trim() && !email.trim()) return toast.error("Apunta el teléfono o el email.");
+    try {
+      await guardar.mutateAsync({ id: cliente.id, nombre: cliente.nombre, telefono: telefono.trim() || null, email: email.trim() || null });
+      toast.success("Contacto del cliente guardado.");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+  return (
+    <div className="space-y-2">
+      <p className="text-muted-foreground">Sin contacto apuntado. Apúntalo aquí:</p>
+      <Input id="rp-cli-tel" aria-label="Teléfono del cliente" inputMode="tel" placeholder="Teléfono" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+      <Input id="rp-cli-email" aria-label="Email del cliente" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <Button size="sm" onClick={enviar} disabled={guardar.isPending}>{guardar.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Guardar contacto</Button>
     </div>
   );
 }

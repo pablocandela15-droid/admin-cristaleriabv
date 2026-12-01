@@ -4,15 +4,23 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useConfigProyectos, useGuardarProyecto, useLineas } from "@/hooks/useProyectos";
-import { AYUDA_PASO, PASOS_FLUJO, anteriorEstado, pendientesPaso, siguienteEstado } from "@/lib/proyectos/pasos";
+import { AYUDA_PASO, PASOS_FLUJO, anteriorEstado, pendientesPaso, siguienteEstado, type Pendiente, type PestanaFicha } from "@/lib/proyectos/pasos";
 import { CONFIG_POR_DEFECTO, etiquetaEstado, type Cliente, type EstadoProyecto, type Proyecto } from "@/lib/proyectos/tipos";
 import { cn } from "@/lib/utils";
 
+const NOMBRE_PESTANA: Record<PestanaFicha, string> = {
+  resumen: "Resumen", proveedores: "Proveedores", presupuesto: "Presupuesto al cliente", facturas: "Facturas", coste: "Coste y beneficio",
+};
+
 /**
  * Paso del proyecto: barra de 13 pasos (se puede pulsar para saltar), qué hay que hacer en el paso,
- * qué falta (aviso, no bloquea) y botones para avanzar, volver o darlo por perdido.
+ * qué falta (aviso, no bloquea; cada cosa lleva a donde se rellena) y botones para avanzar, volver o darlo por perdido.
  */
-export function PasosProyecto({ proyecto: p, cliente, puedeEditar }: { proyecto: Proyecto; cliente?: Cliente | null; puedeEditar: boolean }) {
+export function PasosProyecto({ proyecto: p, cliente, puedeEditar, onIr }: {
+  proyecto: Proyecto; cliente?: Cliente | null; puedeEditar: boolean;
+  /** Al pulsar algo de «Falta»: abrir su pestaña y marcar el campo. */
+  onIr?: (x: Pendiente) => void;
+}) {
   const { data: lineas = [] } = useLineas(p.id);
   const { data: config = CONFIG_POR_DEFECTO } = useConfigProyectos();
   const guardar = useGuardarProyecto();
@@ -66,7 +74,20 @@ export function PasosProyecto({ proyecto: p, cliente, puedeEditar }: { proyecto:
           {!perdido && (faltan.length ? (
             <p className="flex items-start gap-1 text-sm text-amber-700 dark:text-amber-400">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Falta: {faltan.join(" · ")}</span>
+              <span>
+                Falta:{" "}
+                {faltan.map((x, i) => (
+                  <span key={x.texto}>
+                    {i > 0 && " · "}
+                    {onIr ? (
+                      <button type="button" onClick={() => onIr(x)} title={`Ir a rellenarlo (${NOMBRE_PESTANA[x.pestana]})`}
+                        className="font-medium underline decoration-dotted underline-offset-2 hover:text-amber-900 dark:hover:text-amber-300">
+                        {x.texto}
+                      </button>
+                    ) : x.texto}
+                  </span>
+                ))}
+              </span>
             </p>
           ) : (
             <p className="flex items-center gap-1 text-sm text-emerald-700 dark:text-emerald-400">
