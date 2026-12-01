@@ -82,6 +82,8 @@ export const ADMITE_INTEGRACION: ReadonlySet<string> = new Set([
   // Facturas: la lectura en segundo plano (pg_net desde Postgres, solo x-ocr-secret) y la clasificación del
   // catálogo (pg_cron con x-ocr-secret o un usuario con «Editar» en Facturas).
   "ocr-trabajo", "clasificar-productos",
+  // Facturas › Correo: la revisión de los buzones (pg_cron con x-ocr-secret) o un usuario con «Editar» en Facturas.
+  "correo-facturas",
   // Tráfico web: la sincronización nocturna con Vercel (pg_cron con x-ocr-secret).
   "sync-trafico-web",
   // Super Admin › Logs: la ingesta la llama cualquier visitante de la web (origen
