@@ -1,4 +1,5 @@
-// Facturas › Correo (supabase/migrations/20261201400000_correo_facturas.sql) y su vuelta atrás, encima del núcleo y
+// Facturas › Correo (supabase/migrations/20261201400000_correo_facturas.sql) e Importar desde Drive
+// (20261201500000_importar_drive.sql) y sus vueltas atrás, encima del núcleo y
 // de Facturas, contra un Postgres en memoria (PGlite). Nunca toca Supabase. Va dentro de `npm run test:nucleo:db`.
 //
 // Cubre: se aplica entera y dos veces; RLS en sus tablas; el panel (con «Editar» en Facturas) lee las cuentas y los
@@ -16,6 +17,8 @@ const NUCLEO = await leer("supabase/migrations/20261118120000_nucleo_panel.sql")
 const FACTURAS = await leer("supabase/migrations/20261121100000_facturas.sql");
 const MIGRACION = await leer("supabase/migrations/20261201400000_correo_facturas.sql");
 const ROLLBACK = await leer("supabase/rollbacks/20261201400000_correo_facturas_ROLLBACK.sql");
+const DRIVE = await leer("supabase/migrations/20261201500000_importar_drive.sql");
+const DRIVE_ROLLBACK = await leer("supabase/rollbacks/20261201500000_importar_drive_ROLLBACK.sql");
 
 let comprobaciones = 0;
 const ok = (v, msg) => { assert.ok(v, msg); comprobaciones++; };
@@ -57,15 +60,20 @@ async function aplicar() {
   await q("select public.instalar_auditoria_panel()");
   // La migración quita la auditoría de sus tablas; en Supabase la pone el disparador de eventos y la quita ella.
   await db.exec(MIGRACION.match(/^drop trigger if exists trg_auditoria on public\.correo_\w+;$/gm).join("\n"));
+  // Importar desde Drive (20261201500000), encima.
+  await db.exec(adaptar(DRIVE));
+  await q("select public.instalar_auditoria_panel()");
+  await db.exec(MIGRACION.match(/^drop trigger if exists trg_auditoria on public\.correo_\w+;$/gm).join("\n"));
+  await db.exec("drop trigger if exists trg_auditoria on public.drive_importaciones;");
 }
 
 // ─── 1. Se aplica (y dos veces) ─────────────────────────────────────────────
 await aplicar();
 await aplicar();
-const TABLAS = ["correo_cuentas", "correo_cuentas_secretos", "correo_adjuntos"];
-igual(await cuenta("select count(*)::int n from pg_class where relname = any($1) and relrowsecurity", [TABLAS]), 3, "RLS en las tres tablas");
+const TABLAS = ["correo_cuentas", "correo_cuentas_secretos", "correo_adjuntos", "drive_importaciones"];
+igual(await cuenta("select count(*)::int n from pg_class where relname = any($1) and relrowsecurity", [TABLAS]), 4, "RLS en las cuatro tablas");
 igual((await q("select jobname from cron.job where jobname = 'correo-facturas'")).rows.length, 1, "tarea programada cada 5 minutos");
-igual(await cuenta("select count(*)::int n from pg_trigger where tgname = 'trg_auditoria' and tgrelid::regclass::text like 'correo_%'"), 0, "fuera de la auditoría");
+igual(await cuenta("select count(*)::int n from pg_trigger where tgname = 'trg_auditoria' and (tgrelid::regclass::text like 'correo_%' or tgrelid::regclass::text = 'drive_importaciones')"), 0, "fuera de la auditoría");
 
 // ─── 2. Usuarios ────────────────────────────────────────────────────────────
 await comoServidor();
@@ -92,30 +100,59 @@ await q(`insert into public.correo_adjuntos (cuenta_id, uid, nombre, mime, bytes
   values ($1, 10, 'R1865.pdf', 'application/pdf', 1000, repeat('a', 64), 'correo/2026/12/1.pdf')`, [c]);
 await falla(q(`insert into public.correo_adjuntos (cuenta_id, uid, nombre, mime, bytes, sha256)
   values ($1, 10, 'R1865.pdf', 'application/pdf', 1000, repeat('a', 64))`, [c]), /duplicate|unique/i, "el mismo adjunto del mismo correo, una vez");
+// Importar desde Drive: un fichero de Drive no lleva cuenta ni UID; cada uno se importa una vez.
+const imp = (await uno(`insert into public.drive_importaciones (carpeta_id, nombre, creado_por, carpetas)
+  values ('1AbCdEfGhIjKlMnOp', 'Facturas viejas', $1, '["1AbCdEfGhIjKlMnOp"]') returning id`, [EDITA])).id;
+await falla(q("insert into public.drive_importaciones (carpeta_id, nombre) values ('mal id!', 'x')"), /check/i, "id de carpeta válido");
+igual((await q("select id from public.drive_reclamar_importacion($1)", [imp])).rows.length, 1, "se reclama la importación");
+igual((await q("select id from public.drive_reclamar_importacion($1)", [imp])).rows.length, 0, "y no dos veces a la vez");
+igual((await uno("select estado from public.drive_importaciones where id = $1", [imp])).estado, "leyendo", "pasa a «leyendo»");
+await q(`insert into public.correo_adjuntos (origen, importacion_id, drive_origen_id, nombre, mime, bytes, sha256)
+  values ('drive', $1, 'fichero0000001', 'a.pdf', 'application/pdf', 10, repeat('c', 64))`, [imp]);
+await falla(q(`insert into public.correo_adjuntos (origen, drive_origen_id, nombre, mime, bytes, sha256)
+  values ('drive', 'fichero0000001', 'a.pdf', 'application/pdf', 10, repeat('d', 64))`), /duplicate|unique/i, "cada fichero de Drive, una vez");
+await falla(q(`insert into public.correo_adjuntos (nombre, mime, bytes, sha256) values ('b.pdf', 'application/pdf', 10, repeat('e', 64))`),
+  /check/i, "uno del correo sigue necesitando UID");
+await falla(q(`insert into public.correo_adjuntos (origen, uid, nombre, mime, bytes, sha256) values ('fax', 1, 'b.pdf', 'application/pdf', 10, repeat('e', 64))`),
+  /check/i, "origen correo o drive");
 await comoServidor();
 igual((await uno("select public.correo_disparar() r")).r, "sin_vault", "con cuentas, llama (aquí no hay Vault)");
 
 // ─── 4. El panel ────────────────────────────────────────────────────────────
 await comoUsuario(EDITA);
 igual(await cuenta("select count(*)::int n from public.correo_cuentas"), 1, "con «Editar» ve las cuentas");
-igual(await cuenta("select count(*)::int n from public.correo_adjuntos"), 1, "y lo que ha llegado");
+igual(await cuenta("select count(*)::int n from public.correo_adjuntos where origen = 'correo'"), 1, "y lo que ha llegado");
 await falla(q("select contrasena from public.correo_cuentas_secretos"), /permission denied/i, "pero nunca la contraseña");
 await falla(q("update public.correo_cuentas set activa = false"), /permission denied/i, "ni cambia cuentas (eso va por la función)");
 await falla(q("insert into public.correo_adjuntos (uid, nombre, mime, bytes, sha256) values (1, 'a.pdf', 'application/pdf', 1, repeat('b', 64))"),
   /permission denied/i, "ni escribe adjuntos");
 await falla(q("select public.correo_reclamar_cuenta($1)", [c]), /permission denied/i, "ni reclama cuentas");
 await falla(q("select public.correo_disparar()"), /permission denied/i, "ni lanza el cron");
+igual(await cuenta("select count(*)::int n from public.correo_adjuntos"), 2, "también los importados de Drive");
+igual((await uno("select nombre, leidos from public.drive_importaciones")).nombre, "Facturas viejas", "ve el avance de la importación");
+await falla(q("select ficheros from public.drive_importaciones"), /permission denied/i, "pero no la cola");
+await falla(q("insert into public.drive_importaciones (carpeta_id, nombre) values ('1AbCdEfGhIjKlMnOp', 'x')"), /permission denied/i,
+  "ni crea importaciones (eso va por la función)");
+await falla(q("select public.drive_reclamar_importacion($1)", [imp]), /permission denied/i, "ni las reclama");
 await comoUsuario(VER);
+igual(await cuenta("select count(*)::int n from public.drive_importaciones"), 0, "con solo «Ver» no ve las importaciones");
 igual(await cuenta("select count(*)::int n from public.correo_cuentas"), 0, "con solo «Ver» no ve las cuentas");
 igual(await cuenta("select count(*)::int n from public.correo_adjuntos"), 0, "ni los adjuntos");
 
 // ─── 5. Vuelta atrás y reaplicación ─────────────────────────────────────────
 await comoServidor();
+// Solo la de Drive: quedan las cuentas y los adjuntos del correo, y el cron como estaba.
+await db.exec(adaptar(DRIVE_ROLLBACK));
+igual(await cuenta("select count(*)::int n from pg_class where relname = 'drive_importaciones'"), 0, "la vuelta atrás de Drive quita sus importaciones");
+igual(await cuenta("select count(*)::int n from public.correo_adjuntos"), 1, "y lo importado, dejando lo del correo");
+igual(await cuenta("select count(*)::int n from information_schema.columns where table_name = 'correo_adjuntos' and column_name = 'origen'"), 0, "y sus columnas");
+igual((await uno("select public.correo_disparar() r")).r, "sin_vault", "el cron sigue funcionando");
+await db.exec(adaptar(DRIVE_ROLLBACK));
 await db.exec(adaptar(ROLLBACK));
 igual(await cuenta("select count(*)::int n from pg_class where relname = any($1)", [TABLAS]), 0, "la vuelta atrás quita las tablas");
 igual((await q("select jobname from cron.job where jobname = 'correo-facturas'")).rows.length, 0, "y la tarea");
 await db.exec(adaptar(ROLLBACK));
 await aplicar();
-igual(await cuenta("select count(*)::int n from pg_class where relname = any($1)", [TABLAS]), 3, "se vuelve a aplicar");
+igual(await cuenta("select count(*)::int n from pg_class where relname = any($1)", [TABLAS]), 4, "se vuelve a aplicar");
 
 console.log(`Correo de facturas (PGlite): ${comprobaciones} comprobaciones OK`);

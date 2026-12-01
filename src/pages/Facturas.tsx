@@ -146,7 +146,7 @@ const Facturas = () => {
                 contadorEnMovil: true,
                 tour: "facturas-pestana-cargar",
               },
-              { valor: "correo", etiqueta: "Correo", icono: <Mail /> },
+              { valor: "correo", etiqueta: "Correo y Drive", icono: <Mail /> },
             ].filter((p) => visibles.includes(p.valor as PestanaFacturas))}
             acciones={
               <>

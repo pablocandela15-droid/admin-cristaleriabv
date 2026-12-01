@@ -1,0 +1,253 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import {
+  AYUDA_PERMISO,
+  avanzarImportacion,
+  comprobarCarpeta,
+  type DependenciasImportar,
+  type DriveLector,
+  type FicheroListado,
+  idCarpetaDeEnlace,
+  type Importacion,
+  MAX_FICHEROS_VUELTA,
+  puedeLeerTodo,
+  repartirHijos,
+  TIPO_CARPETA,
+  vueltaImportaciones,
+} from "../importar-drive.ts";
+import { descripcionCopia, type NuevoAdjunto, pasarADrive, type Dependencias } from "../motor.ts";
+
+const ID = "1AbCdEfGhIjKlMnOpQrStUv";
+const LECTURA = "https://www.googleapis.com/auth/drive.readonly";
+
+describe("idCarpetaDeEnlace", () => {
+  it("saca el id de los enlaces de carpeta de Drive", () => {
+    expect(idCarpetaDeEnlace(`https://drive.google.com/drive/folders/${ID}?usp=sharing`)).toBe(ID);
+    expect(idCarpetaDeEnlace(`https://drive.google.com/drive/u/0/folders/${ID}`)).toBe(ID);
+    expect(idCarpetaDeEnlace(`https://drive.google.com/open?id=${ID}`)).toBe(ID);
+    expect(idCarpetaDeEnlace(`  ${ID}  `)).toBe(ID);
+  });
+  it("rechaza lo que no es de Google o no trae id", () => {
+    expect(idCarpetaDeEnlace("")).toBeNull();
+    expect(idCarpetaDeEnlace(`https://evil.example.com/drive/folders/${ID}`)).toBeNull();
+    expect(idCarpetaDeEnlace("https://drive.google.com/drive/my-drive")).toBeNull();
+    expect(idCarpetaDeEnlace("carpeta de facturas")).toBeNull();
+  });
+});
+
+describe("permisos y carpeta", () => {
+  it("drive.file no basta; drive.readonly o drive sí", () => {
+    expect(puedeLeerTodo(["https://www.googleapis.com/auth/drive.file"])).toBe(false);
+    expect(puedeLeerTodo([LECTURA])).toBe(true);
+    expect(puedeLeerTodo(["https://www.googleapis.com/auth/drive"])).toBe(true);
+  });
+
+  const lector = (alcances: string[], meta: FicheroListado | null): DriveLector => ({
+    alcances: async () => alcances,
+    metadatos: async () => meta,
+    hijos: async () => [],
+    descargar: async () => new Uint8Array(),
+  });
+
+  it("explica qué falta antes de crear la importación", async () => {
+    expect(await comprobarCarpeta(null, ID)).toMatchObject({ ok: false, error: expect.stringContaining("GOOGLE_REFRESH_TOKEN") });
+    expect(await comprobarCarpeta(lector(["https://www.googleapis.com/auth/drive.file"], null), ID)).toEqual({ ok: false, error: AYUDA_PERMISO });
+    expect(await comprobarCarpeta(lector([LECTURA], null), ID)).toMatchObject({ ok: false, error: expect.stringContaining("No encuentro") });
+    expect(await comprobarCarpeta(lector([LECTURA], { id: ID, name: "a.pdf", mimeType: "application/pdf" }), ID))
+      .toMatchObject({ ok: false, error: expect.stringContaining("no es de una carpeta") });
+    expect(await comprobarCarpeta(lector([LECTURA], { id: ID, name: "Facturas 2025", mimeType: TIPO_CARPETA }), ID))
+      .toEqual({ ok: true, nombre: "Facturas 2025" });
+  });
+});
+
+describe("repartirHijos", () => {
+  it("subcarpetas a la cola; PDF y fotos a leer; lo demás fuera", () => {
+    const r = repartirHijos([
+      { id: "carpetaA0001", name: "Enero", mimeType: TIPO_CARPETA },
+      { id: "raizFACT0001", name: "FACTURAS", mimeType: TIPO_CARPETA },
+      { id: "pdf000000001", name: "R1865.pdf", mimeType: "application/pdf", size: "120000", createdTime: "2026-01-10T10:00:00Z" },
+      { id: "foto00000001", name: "ticket.jpg", mimeType: "image/jpeg", size: "300000" },
+      { id: "logo00000001", name: "logo.png", mimeType: "image/png", size: "2000" },
+      { id: "gdoc00000001", name: "Notas", mimeType: "application/vnd.google-apps.document" },
+      { id: "xlsx00000001", name: "cuentas.xlsx", mimeType: "application/vnd.ms-excel", size: "9000" },
+      { id: "copia0000001", name: "R1.pdf", mimeType: "application/pdf", size: "9000", description: descripcionCopia("correo") },
+      { id: "enorme000001", name: "escaneo.pdf", mimeType: "application/pdf", size: String(40 * 1024 * 1024) },
+    ], "raizFACT0001");
+    expect(r.carpetas).toEqual(["carpetaA0001"]);
+    expect(r.ficheros.map((f) => f.id)).toEqual(["pdf000000001", "foto00000001"]);
+    expect(r.ficheros[0]).toMatchObject({ nombre: "R1865.pdf", mime: "application/pdf", bytes: 120000, creado: "2026-01-10T10:00:00Z" });
+    expect(r.saltados).toBe(2); // la imagen pequeña y el PDF enorme
+  });
+});
+
+// ─── Importación completa con dobles ────────────────────────────────────────
+
+function montar(arbol: Record<string, FicheroListado[]>, opciones: { creado_por?: string | null } = {}) {
+  const adjuntos: Array<NuevoAdjunto & { id: number; trabajo_id?: string; copia_path?: string | null; intentos: number; created_at: string }> = [];
+  const ocr: Array<{ usuario: string; nombre: string }> = [];
+  const descargados: string[] = [];
+  let n = 0;
+  const imp: Importacion = {
+    id: "imp-1", carpeta_id: "raiz00000001", nombre: "Facturas viejas", creado_por: opciones.creado_por === undefined ? "u1" : opciones.creado_por,
+    carpetas: ["raiz00000001"], ficheros: [], carpetas_vistas: 0, encontrados: 0, leidos: 0, repetidos: 0, saltados: 0, errores: 0,
+  };
+  const guardados: Record<string, unknown>[] = [];
+  // Los que acaban en «dup» son el mismo fichero (mismo contenido).
+  const contenido = (id: string) => {
+    const b = new Uint8Array(30_000);
+    b.set(new TextEncoder().encode(id.endsWith("dup") ? "dup" : id));
+    return b;
+  };
+  const d: DependenciasImportar = {
+    repo: {
+      cuentasActivas: async () => [],
+      reclamar: async () => null,
+      soltar: async () => {},
+      contrasena: async () => null,
+      shaYaLeido: async (sha) => adjuntos.some((a) => a.sha256 === sha && a.estado !== "repetido"),
+      insertarAdjunto: async (a) => {
+        if (a.drive_origen_id && adjuntos.some((x) => x.drive_origen_id === a.drive_origen_id)) return null;
+        adjuntos.push({ ...a, id: ++n, intentos: 0, created_at: new Date().toISOString() });
+        return n;
+      },
+      actualizarAdjunto: async (id, c) => void Object.assign(adjuntos.find((a) => a.id === id)!, c),
+      adjuntosPendientes: async () =>
+        adjuntos.filter((a) => a.estado === "leyendo").map((a) => ({
+          id: a.id, origen: a.origen, nombre: a.nombre, mime: a.mime, recibido_at: a.recibido_at, trabajo_id: a.trabajo_id ?? null,
+          copia_path: a.copia_path ?? null, intentos: a.intentos, created_at: a.created_at,
+        })),
+      estadoLectura: async () => ({ estado: "completado", facturaId: 5, proveedor: "Vidrios Levante", fecha: "2025-03-02" }),
+      descargar: async () => new Uint8Array(30_000),
+      guardarCopia: async (id) => `correo/2026/12/${id}.pdf`,
+      borrarCopia: async () => {},
+      iniciarOcr: async ({ usuario, nombre }) => {
+        ocr.push({ usuario, nombre });
+        return `t${ocr.length}`;
+      },
+    },
+    imp: {
+      activas: async () => [{ id: imp.id }],
+      reclamar: async () => ({ ...imp, carpetas: [...imp.carpetas], ficheros: [...imp.ficheros] }),
+      guardar: async (_id, c) => {
+        guardados.push(c);
+        Object.assign(imp, c);
+      },
+      yaImportado: async (id) => adjuntos.some((a) => a.drive_origen_id === id),
+    },
+    lector: {
+      alcances: async () => [LECTURA],
+      metadatos: async () => null,
+      hijos: async (c) => arbol[c] ?? [],
+      descargar: async (id) => {
+        descargados.push(id);
+        return contenido(id);
+      },
+    },
+    sha256: async (b) => createHash("sha256").update(b).digest("hex"),
+    ahora: () => new Date("2026-12-01T10:00:00Z"),
+  };
+  return { d, imp, adjuntos, ocr, descargados, guardados };
+}
+
+const pdf = (id: string, nombre = `${id}.pdf`): FicheroListado => ({ id, name: nombre, mimeType: "application/pdf", size: "30000", createdTime: "2025-03-01T09:00:00Z" });
+
+describe("avanzarImportacion", () => {
+  it("recorre la carpeta y sus subcarpetas, pasa cada PDF por el OCR a nombre de quien la pidió y termina", async () => {
+    const { d, imp, adjuntos, ocr } = montar({
+      raiz00000001: [pdf("fA000000001"), { id: "sub000000001", name: "2025", mimeType: TIPO_CARPETA }],
+      sub000000001: [pdf("fB000000001"), pdf("fC00000dup"), pdf("fD00000dup")],
+    });
+    const r = await avanzarImportacion(d, { ...imp, carpetas: [...imp.carpetas] });
+    expect(r).toMatchObject({ leidos: 3, repetidos: 1, errores: 0, terminada: true, error: null });
+    expect(ocr.every((o) => o.usuario === "u1")).toBe(true);
+    expect(ocr.map((o) => o.nombre)).toEqual(["fA000000001.pdf", "fB000000001.pdf", "fC00000dup.pdf"]);
+    expect(adjuntos.map((a) => [a.drive_origen_id, a.estado])).toEqual([
+      ["fA000000001", "leyendo"], ["fB000000001", "leyendo"], ["fC00000dup", "leyendo"], ["fD00000dup", "repetido"],
+    ]);
+    expect(adjuntos[0]).toMatchObject({ origen: "drive", importacion_id: "imp-1", cuenta_id: null, uid: null, asunto: "Drive · Facturas viejas",
+      recibido_at: "2025-03-01T09:00:00.000Z" });
+    expect(imp).toMatchObject({ estado: "terminada", carpetas: [], ficheros: [], carpetas_vistas: 2, encontrados: 4, leidos: 3, repetidos: 1, lease_hasta: null });
+  });
+
+  it("en tandas: como mucho MAX_FICHEROS_VUELTA ficheros por vuelta, y sigue donde lo dejó", async () => {
+    const muchos = Array.from({ length: MAX_FICHEROS_VUELTA + 3 }, (_, i) => pdf(`f${String(i).padStart(10, "0")}`));
+    const { d, imp, ocr } = montar({ raiz00000001: muchos });
+    const r1 = await avanzarImportacion(d, { ...imp, carpetas: [...imp.carpetas] });
+    expect(r1).toMatchObject({ leidos: MAX_FICHEROS_VUELTA, terminada: false });
+    expect(imp).toMatchObject({ estado: "leyendo", encontrados: MAX_FICHEROS_VUELTA + 3 });
+    expect((imp as Importacion).ficheros).toHaveLength(3);
+    const r2 = await avanzarImportacion(d, { ...imp, carpetas: [...imp.carpetas], ficheros: [...imp.ficheros] });
+    expect(r2).toMatchObject({ leidos: 3, terminada: true });
+    expect(new Set(ocr.map((o) => o.nombre)).size).toBe(MAX_FICHEROS_VUELTA + 3);
+  });
+
+  it("un fichero ya importado no se vuelve a leer", async () => {
+    const { d, imp, descargados } = montar({ raiz00000001: [pdf("fA000000001")] });
+    await avanzarImportacion(d, { ...imp, carpetas: ["raiz00000001"] });
+    const r = await avanzarImportacion(d, { ...imp, carpetas: ["raiz00000001"], ficheros: [], estado: "leyendo" } as Importacion);
+    expect(r).toMatchObject({ leidos: 0, saltados: 1 });
+    expect(descargados).toEqual(["fA000000001"]);
+  });
+
+  it("si falla un fichero, apunta el error y sigue con los demás", async () => {
+    const { d, imp, adjuntos } = montar({ raiz00000001: [pdf("fA000000001"), pdf("fB000000001")] });
+    const orig = d.repo.iniciarOcr;
+    d.repo.iniciarOcr = async (o) => (o.nombre.startsWith("fA") ? Promise.reject(new Error("cubo lleno")) : orig(o));
+    const r = await avanzarImportacion(d, { ...imp, carpetas: [...imp.carpetas] });
+    expect(r).toMatchObject({ leidos: 1, errores: 1, terminada: true });
+    expect(adjuntos[0]).toMatchObject({ estado: "error", error: "OCR: cubo lleno" });
+    expect(imp).toMatchObject({ errores: 1, ultimo_error: expect.stringContaining("cubo lleno") });
+  });
+
+  it("sin Drive o sin quien la pidió, se para con un error claro", async () => {
+    const a = montar({}, { creado_por: null });
+    expect((await avanzarImportacion(a.d, a.imp)).error).toMatch(/vuelve a pegar el enlace/);
+    expect(a.imp).toMatchObject({ estado: "error" });
+    const b = montar({});
+    b.d.lector = null;
+    expect((await avanzarImportacion(b.d, b.imp)).error).toMatch(/Falta conectar Google Drive/);
+    expect(b.imp).toMatchObject({ estado: "error" });
+  });
+
+  it("un fallo de red al listar no la para: se reintenta en la siguiente vuelta", async () => {
+    const { d, imp } = montar({});
+    d.lector!.hijos = async () => Promise.reject(new Error("Sin conexión con Google Drive: timeout"));
+    const r = await avanzarImportacion(d, { ...imp, carpetas: [...imp.carpetas] });
+    expect(r.error).toMatch(/Sin conexión/);
+    expect((imp as Importacion & { estado?: string }).estado).toBeUndefined();
+    expect(imp.carpetas).toEqual(["raiz00000001"]);
+  });
+
+  it("vueltaImportaciones salta las que ya lee otro", async () => {
+    const { d } = montar({ raiz00000001: [pdf("fA000000001")] });
+    d.imp.reclamar = async () => null;
+    expect(await vueltaImportaciones(d)).toEqual([]);
+  });
+});
+
+describe("después del OCR, la copia va a FACTURAS / Proveedor / Mes", () => {
+  it("como los del correo, con su propia descripción", async () => {
+    const { d, adjuntos } = montar({ raiz00000001: [pdf("fA000000001", "Factura marzo.pdf")] });
+    await avanzarImportacion(d, { ...(await d.imp.reclamar("imp-1"))! });
+    const subidas: Array<{ ruta: string; descripcion?: string }> = [];
+    const dm: Dependencias = {
+      repo: d.repo,
+      drive: {
+        asegurarCarpeta: async (nombre) => `id-${nombre}`,
+        asegurarRuta: async (raiz, tramos) => [raiz, ...tramos].join("/"),
+        subir: async (carpeta, nombre, _t, _b, descripcion) => {
+          subidas.push({ ruta: `${carpeta}/${nombre}`, descripcion });
+          return { id: "driveFile1234" };
+        },
+      },
+      abrirImap: async () => Promise.reject(new Error("no")),
+      descifrar: async () => "",
+      parsear: async () => Promise.reject(new Error("no")),
+      sha256: d.sha256,
+    };
+    const r = await pasarADrive(dm);
+    expect(r.subidos).toBe(1);
+    expect(subidas).toEqual([{ ruta: "id-FACTURAS/Vidrios Levante/2025-03 Marzo/Factura marzo.pdf", descripcion: "Importada de Drive · Cristalería BV" }]);
+    expect(adjuntos[0]).toMatchObject({ estado: "guardado", drive_ruta: "FACTURAS / Vidrios Levante / 2025-03 Marzo / Factura marzo.pdf" });
+  });
+});

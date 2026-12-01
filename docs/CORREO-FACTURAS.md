@@ -1,6 +1,6 @@
-# Facturas que llegan por correo
+# Facturas que llegan por correo (y desde una carpeta de Drive)
 
-*Facturas › Correo* (solo con «Editar» en Facturas). Se conectan varias cuentas de correo y cada 5 minutos se miran los correos nuevos:
+*Facturas › Correo y Drive* (solo con «Editar» en Facturas). Se conectan varias cuentas de correo y cada 5 minutos se miran los correos nuevos:
 
 1. Si el **asunto o el texto** dicen **adjunto**, **adjuntado** o **factura** (y familia: adjunta, adjuntamos, facturas…; sin importar tildes ni mayúsculas), se cogen sus adjuntos **PDF, JPG, PNG o WEBP** de hasta 10 MB. Los logos y firmas incrustados (imágenes pequeñas o «inline» sin nombre) se ignoran.
 2. Cada adjunto pasa por el **OCR de Facturas** igual que si se subiera en *Cargar*, a nombre de quien dio de alta la cuenta (lo ve en su lista de Cargar; las repetidas quedan en *Pendientes de decidir*).
@@ -15,9 +15,22 @@
 
 Nada se marca como leído ni se borra del buzón (se abre en solo lectura). La primera vez se miran los correos de los **últimos 7 días**; después, solo los nuevos.
 
+## Importar desde Drive
+
+*Facturas › Correo y Drive › Importar desde Drive*: se pega el **enlace de una carpeta** de Google Drive (`https://drive.google.com/drive/folders/…`) y se pulsa *Importar*.
+
+1. El panel comprueba que la cuenta de Google conectada puede ver la carpeta y la apunta.
+2. La recorre **con sus subcarpetas** en tandas (una al pulsar y luego cada 5 minutos, hasta 12 ficheros por tanda): cada **PDF, JPG, PNG o WEBP** de hasta 10 MB pasa por el OCR a nombre de quien pegó el enlace (lo ve en *Cargar*). Documentos de Google, hojas de cálculo, etc. se ignoran.
+3. Al terminar el OCR, una **copia** va a `FACTURAS / <Proveedor> / <mes>` exactamente igual que los adjuntos del correo (descripción «Importada de Drive»).
+4. La carpeta original **no se toca**: ni se mueve ni se borra nada. Cada fichero de Drive se importa una sola vez; uno idéntico a otro ya leído sale como «Repetido». Las copias que el panel deja en FACTURAS no se vuelven a importar.
+
+El avance (leídas de encontradas, repetidas, con error) se ve en la misma pestaña; *Parar* corta la importación (lo leído se queda). Tope: 2000 carpetas y 5000 ficheros por importación.
+
+**Permiso de Google**: para leer una carpeta que no ha creado el panel, el token de `GOOGLE_REFRESH_TOKEN` tiene que tener el alcance **`drive.readonly`** (o `drive`), además de `drive.file` para subir las copias. Con solo `drive.file` el panel lo dice al pegar el enlace. Si la carpeta es de otra cuenta de Google, compártela con la cuenta del panel.
+
 ## Dar de alta una cuenta
 
-*Facturas › Correo › Añadir cuenta*: correo, nombre para reconocerla y contraseña. «Probar conexión» entra sin guardar; «Guardar» prueba y guarda. La contraseña se guarda **cifrada** (AES-GCM, la clave vive en los secretos de las funciones) y no vuelve nunca al navegador.
+*Facturas › Correo y Drive › Añadir cuenta*: correo, nombre para reconocerla y contraseña. «Probar conexión» entra sin guardar; «Guardar» prueba y guarda. La contraseña se guarda **cifrada** (AES-GCM, la clave vive en los secretos de las funciones) y no vuelve nunca al navegador.
 
 | Tipo | Servidor | Contraseña |
 |---|---|---|
@@ -29,6 +42,7 @@ Solo IMAP con SSL/TLS (puerto 993).
 
 ## Piezas
 
+- **Importar desde Drive**: [`supabase/migrations/20261201500000_importar_drive.sql`](../supabase/migrations/20261201500000_importar_drive.sql) (`drive_importaciones` con la cola de carpetas y ficheros; `correo_adjuntos` gana `origen`, `importacion_id` y `drive_origen_id`; el cron también llama si hay importaciones en marcha), `supabase/functions/correo-facturas/importar-drive.ts` (modos `importar_drive { url }` y `cancelar_importacion { id }`), `src/components/facturas/correo/ImportarDrive.tsx`.
 - **Base de datos**: [`supabase/migrations/20261201400000_correo_facturas.sql`](../supabase/migrations/20261201400000_correo_facturas.sql) (vuelta atrás en `supabase/rollbacks/`). `correo_cuentas` (lo que ve el panel), `correo_cuentas_secretos` (contraseña cifrada, solo service role) y `correo_adjuntos` (cada adjunto: correo, trabajo de OCR, factura, ruta en Drive). Tarea `correo-facturas` cada 5 minutos (`correo_disparar`, con `project_url` y `ocr_trabajos_secret` de Vault). Pruebas: `node scripts/test-correo-facturas.mjs` (dentro de `npm run test:nucleo:db`).
 - **Edge Function** `correo-facturas`: `imap.ts` (cliente IMAP mínimo), `filtro.ts` (palabras, adjuntos y carpetas), `motor.ts` (la vuelta: primero Drive, luego los buzones), `repositorio.ts` (Supabase; el OCR se arranca con `iniciarTrabajo` de `procesar-factura`), `cuentas.ts` (validación y cifrado). Pruebas en `supabase/functions/correo-facturas/__tests__/`.
 - **Panel**: `src/components/facturas/correo/TabCorreo.tsx`, `src/hooks/useCorreoFacturas.ts`.
@@ -42,4 +56,4 @@ Solo IMAP con SSL/TLS (puerto 993).
 | `FACTURAS_DRIVE_CARPETA_ID` (opcional) | Id de la carpeta raíz en Drive | Se crea «FACTURAS» en Mi unidad de la cuenta de Google del panel |
 | `CORREO_CLAVE_CIFRADO` (opcional) | Clave propia para cifrar las contraseñas | Clave derivada de `OCR_TRABAJOS_SECRET`. **Ojo**: si cambia la clave, hay que volver a escribir las contraseñas |
 
-Con el permiso `drive.file` del token de Google, la app solo ve las carpetas que ha creado ella: por eso crea su propia «FACTURAS». Para usar una carpeta hecha a mano hace falta un token con el permiso `drive` completo y poner su id en `FACTURAS_DRIVE_CARPETA_ID`.
+Con el permiso `drive.file` del token de Google, la app solo ve las carpetas que ha creado ella: por eso crea su propia «FACTURAS». *Importar desde Drive* necesita además `drive.readonly` (o `drive`). Para usar una carpeta hecha a mano hace falta un token con el permiso `drive` completo y poner su id en `FACTURAS_DRIVE_CARPETA_ID`.
