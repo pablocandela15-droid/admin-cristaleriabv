@@ -6,8 +6,8 @@
  * menos su posición y el relleno inferior del <main>, y lo reparte con flex: «Accesos rápidos» arriba con su alto
  * natural y «Avisos» debajo, con lo que sobra.
  *
- * Se monta el Dashboard con «Accesos rápidos» DE VERDAD (permisos de mentira); «Avisos», con un marcador (tiene sus
- * propios tests). jsdom no calcula layout: las medidas se dan a mano (el bloque empieza en y = 24, el relleno
+ * Se monta el Dashboard con «Accesos rápidos» DE VERDAD (permisos de mentira); «Hoy en la cristalería» y «Avisos»,
+ * con un marcador (tienen sus propios tests). jsdom no calcula layout: las medidas se dan a mano (el bloque empieza en y = 24, el relleno
  * superior del <main>); lo demás se comprueba por estructura. Los píxeles reales, con el arnés de capturas.
  */
 import type { ReactNode } from "react";
@@ -36,6 +36,9 @@ vi.mock("@/hooks/useUserRole", () => ({
 vi.mock("@/hooks/useSuperAdmin", () => ({ useSuperAdmin: () => ({ isSuperAdmin: false, loading: false }) }));
 vi.mock("@/hooks/useAdminFeatureToggles", () => ({
   useAdminFeatureToggles: () => ({ isEnabled: () => true, loading: false }),
+}));
+vi.mock("@/components/dashboard/widgets/ResumenDashboard", () => ({
+  ResumenDashboard: () => <section>Hoy en la cristalería</section>,
 }));
 vi.mock("@/components/dashboard/widgets/AvisosDashboard", () => ({
   AvisosDashboard: () => <div className="rounded-lg h-full">Avisos</div>,
@@ -84,9 +87,9 @@ afterEach(() => {
 });
 
 describe("Dashboard · ocupa el alto de la pantalla, sin scroll", () => {
-  it("los suelos: 420 px (tablet y escritorio) y 640 px en el móvil (tarjetas una debajo de otra)", () => {
-    expect(ALTURA_MINIMA_DASHBOARD).toBe(420);
-    expect(ALTURA_MINIMA_DASHBOARD_MOVIL).toBe(640);
+  it("los suelos: 540 px (tablet y escritorio) y 860 px en el móvil (tarjetas una debajo de otra)", () => {
+    expect(ALTURA_MINIMA_DASHBOARD).toBe(540);
+    expect(ALTURA_MINIMA_DASHBOARD_MOVIL).toBe(860);
   });
 
   it("el bloque mide justo lo que queda de ventana: alto visible − su posición − relleno inferior del <main>", async () => {
@@ -101,14 +104,17 @@ describe("Dashboard · ocupa el alto de la pantalla, sin scroll", () => {
     expect(bloque().className).not.toMatch(/overflow-(y-)?(auto|scroll)/);
   });
 
-  it("lo reparte: «Accesos rápidos» arriba con su alto natural y «Avisos» con el resto", async () => {
+  it("lo reparte: «Accesos rápidos» y «Hoy en la cristalería» arriba con su alto natural y «Avisos» con el resto", async () => {
     conLayout(800);
     await montar();
     const accesos = screen.getByTestId("dashboard-accesos");
+    const resumen = screen.getByTestId("dashboard-resumen");
     const avisos = screen.getByTestId("modulo-avisos");
 
-    expect([...bloque().children]).toEqual([accesos, avisos]);
+    expect([...bloque().children]).toEqual([accesos, resumen, avisos]);
     expect(accesos).toHaveClass("flex-none", "min-h-0");
+    expect(resumen).toHaveClass("flex-none", "min-h-0");
+    expect(within(resumen).getByText("Hoy en la cristalería")).toBeInTheDocument();
     expect(within(accesos).getByText("Accesos rápidos")).toBeInTheDocument();
     // Las secciones que puede abrir (sin el Dashboard, en el que ya está), en el orden del menú.
     expect(within(accesos).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/usuarios", "/peticiones", "/ayuda"]);
@@ -122,25 +128,25 @@ describe("Dashboard · ocupa el alto de la pantalla, sin scroll", () => {
     expect(screen.queryByText("Márgenes de precio")).toBeNull();
   });
 
-  it("en el móvil el suelo sube a 640 px y la página hace scroll; en la tablet vertical sigue en 420 px", async () => {
+  it("en el móvil el suelo sube a 860 px y la página hace scroll; en la tablet vertical sigue en 540 px", async () => {
     anchoVentana(375);
-    conLayout(812);
+    conLayout(1000);
     const primero = await montarConRetorno();
-    // 812 − 48 = 764 > 640
-    expect(bloque()).toHaveAttribute("data-altura-fija", "764");
+    // 1000 − 48 = 952 > 860
+    expect(bloque()).toHaveAttribute("data-altura-fija", "952");
     primero.unmount();
 
     anchoVentana(375);
-    conLayout(600);
+    conLayout(812);
     const segundo = await montarConRetorno();
-    // 600 − 48 = 552 < 640
-    expect(bloque()).toHaveAttribute("data-altura-fija", "640");
+    // 812 − 48 = 764 < 860
+    expect(bloque()).toHaveAttribute("data-altura-fija", "860");
     segundo.unmount();
 
     anchoVentana(820);
-    conLayout(600);
+    conLayout(700);
     await montarConRetorno();
-    expect(bloque()).toHaveAttribute("data-altura-fija", "552");
+    expect(bloque()).toHaveAttribute("data-altura-fija", "652");
   });
 
   it("se recalcula al redimensionar la ventana y al girar la tablet", async () => {
@@ -161,12 +167,12 @@ describe("Dashboard · ocupa el alto de la pantalla, sin scroll", () => {
     expect(bloque()).toHaveAttribute("data-altura-fija", "976");
   });
 
-  it("en una ventana muy baja no encoge por debajo del suelo de 420 px y, solo entonces, la página hace scroll", async () => {
+  it("en una ventana muy baja no encoge por debajo del suelo de 540 px y, solo entonces, la página hace scroll", async () => {
     conLayout(400);
     await montar();
 
-    // 400 − 24 − 24 = 352 < 420: se queda en el suelo.
-    expect(bloque()).toHaveAttribute("data-altura-fija", "420");
+    // 400 − 24 − 24 = 352 < 540: se queda en el suelo.
+    expect(bloque()).toHaveAttribute("data-altura-fija", "540");
   });
 
   it("sin medidas de layout (jsdom) se queda como siempre: sin alto fijo, cada widget con su alto natural", async () => {
