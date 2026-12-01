@@ -27,6 +27,7 @@ Deno.serve((req: Request) =>
       return { modelo: e.modelo, respaldo: e.respaldo };
     },
     buscarCatalogos: (texto) => rpc<PaginaCatalogo>("chat_buscar_catalogos", { p_texto: texto, p_n: 6 }),
+    buscarReferencia: (referencia) => rpc<PaginaCatalogo>("chat_buscar_referencia", { p_ref: referencia, p_n: 6 }),
     buscarFacturas: (a) => rpc("chat_buscar_facturas", { p_texto: a.texto ?? null, p_proveedor: a.proveedor ?? null, p_desde: a.desde ?? null, p_hasta: a.hasta ?? null, p_n: 40 }),
     buscarProyectos: (texto) => rpc("chat_buscar_proyectos", { p_texto: texto ?? null, p_n: 15 }),
     registrar: (uso, opciones) => registrarUso(uso, { ...opciones, cliente: admin }),

@@ -21,6 +21,7 @@ function deps(over: Partial<DependenciasChat> = {}): DependenciasChat {
     autorizar: async () => ({ ok: true, userId: "u1" }),
     modelo: async () => ({ modelo: "gpt-5.4-mini", respaldo: null }),
     buscarCatalogos: vi.fn(async () => [{ catalogo_id: "vbh--ventana", proveedor: "VBH Iberia", titulo: "greenteQ ventana", url: "https://vbh/v.pdf", pagina: 3, uso_interno: false, texto: "Manillas…" }]),
+    buscarReferencia: vi.fn(async () => []),
     buscarFacturas: vi.fn(async () => []),
     buscarProyectos: vi.fn(async () => []),
     registrar: vi.fn(async () => {}),
@@ -61,6 +62,33 @@ describe("herramientas", () => {
     expect(await ejecutarHerramienta("mostrar_foto", JSON.stringify({ ref: "c9" }), d, fuentes)).toMatch(/no es de ninguna/);
     expect(await ejecutarHerramienta("mostrar_foto", JSON.stringify({ ref: "c1", marcar: "Secustik 7015, de" }), d, fuentes)).toMatch(/Foto preparada/);
     expect([...fuentes.values()][0].foto).toEqual({ marcar: ["Secustik", "7015"] });
+  });
+});
+
+describe("buscar_referencia", () => {
+  it("busca el código en catálogos y facturas, y las páginas llevan marca para el enlace", async () => {
+    const pagina = { catalogo_id: "aramar--catalogo-6-0", proveedor: "Aramar", titulo: "Catálogo 6.0", url: null, pagina: 12, uso_interno: false, texto: "G800 Guía…" };
+    const d = deps({ buscarReferencia: vi.fn(async () => [pagina]), buscarFacturas: vi.fn(async () => [{ producto: "Guía G800 inox" }]) });
+    const fuentes = new Map<string, Fuente>();
+    const salida = JSON.parse(await ejecutarHerramienta("buscar_referencia", JSON.stringify({ referencia: " G-800 " }), d, fuentes));
+    expect(d.buscarReferencia).toHaveBeenCalledWith("G-800");
+    expect(d.buscarFacturas).toHaveBeenCalledWith({ texto: "G-800" });
+    expect(salida.catalogos[0]).toMatchObject({ ref: "c1", pagina: 12 });
+    expect(salida.facturas).toEqual([{ producto: "Guía G800 inox" }]);
+    expect(fuentes.size).toBe(1);
+  });
+
+  it("sin coincidencias lo dice, y con menos de 3 letras o cifras no busca", async () => {
+    const d = deps();
+    expect(await ejecutarHerramienta("buscar_referencia", JSON.stringify({ referencia: "ZZ9999" }), d, new Map())).toMatch(/no aparece/);
+    expect(await ejecutarHerramienta("buscar_referencia", JSON.stringify({ referencia: "a-1" }), d, new Map())).toMatch(/al menos 3/);
+    expect(d.buscarReferencia).toHaveBeenCalledOnce();
+  });
+
+  it("las instrucciones piden dar siempre la referencia del producto y buscar por código", async () => {
+    const { sistema } = await import("../logica.ts");
+    expect(sistema("2026-12-01")).toMatch(/da siempre su referencia/);
+    expect(sistema("2026-12-01")).toMatch(/buscar_referencia/);
   });
 });
 
