@@ -168,57 +168,37 @@ export const FICHAS_AYUDA: FichaAyuda[] = [
   },
   {
     seccion: "presupuestos",
-    titulo: "Presupuestos",
-    ruta: "/presupuestos",
+    titulo: "Presupuestos de la web",
+    ruta: "/web?tab=presupuestos",
     queEs:
-      "Aquí llegan las solicitudes de presupuesto que mandan los clientes desde la calculadora de la web, con sus datos (nombre, teléfono, correo, población) y lo que han pedido. Desde cada una preparas el presupuesto con la calculadora y tus tarifas, lo descargas en PDF con el logotipo y lo envías por WhatsApp o por correo.",
+      "En Web › Presupuestos llegan, solos, los presupuestos que piden los clientes desde la calculadora de la web, con sus datos (nombre, teléfono, correo, población y dirección), lo que han pedido, lo que han escrito y el precio que les dio la web. Cuando vayas a hacer el trabajo, lo pasas a proyecto.",
     grupos: [
       {
-        titulo: "Preparar el presupuesto",
+        titulo: "Los presupuestos de la web",
         pasos: [
-          "Abre la solicitud del cliente (el número P-2026-0001… lo pone el panel) y pulsa «Convertir en borrador».",
-          "«Añadir desde calculadora»: elige qué es (mampara, espejo, cerramiento…), rellena las medidas y las opciones y pulsa «Añadir al presupuesto». La línea sale con el detalle de lo elegido y el precio de tus tarifas de hoy. Los precios de la calculadora llevan el IVA incluido: la línea lo guarda sin IVA para que el total con IVA sea el precio de la calculadora.",
-          "Lo que no está en la calculadora (desplazamiento, retirar un cristal…) va con «Línea manual».",
-          "En cada línea puedes cambiar la descripción, el detalle, la cantidad y el precio; se guarda al salir del campo. Ordénalas arrastrando o con las flechas.",
-          "En «Totales» pon el descuento y el IVA (21 % de serie). Revisa las condiciones y la validez y pulsa «Guardar cambios».",
+          "Cuando un cliente pide presupuesto desde la calculadora de la web, te llega un aviso a la campana y sale en Web › Presupuestos, el más nuevo arriba.",
+          "En cada uno ves el teléfono y el correo (se pueden pulsar para llamar o escribir), la población, lo que pidió, su comentario y el precio que le dio la web (con IVA).",
+          "Arriba puedes buscar por número, nombre del cliente o teléfono.",
         ],
       },
       {
-        titulo: "Enviarlo",
+        titulo: "Pasar a proyecto",
         pasos: [
-          "«Descargar PDF» baja el presupuesto con el logotipo, tus datos (los de Web › Contenido), el cliente, las líneas, los totales y las condiciones.",
-          "«Enviar por WhatsApp» abre WhatsApp con el móvil del cliente y un mensaje con el número, el total y la validez.",
-          "«Enviar por email» descarga el PDF y abre tu correo con el asunto y el texto puestos: adjunta tú el PDF antes de enviarlo.",
-          "Después pulsa «Marcar como enviado». Cuando el cliente conteste, márcalo como «Aceptado» o «Rechazado».",
-        ],
-      },
-      {
-        titulo: "Solicitudes de la web",
-        pasos: [
-          "Cuando un cliente pide presupuesto desde la calculadora de la web, te llega un aviso a la campana y sale en «Solicitudes» con su nombre, su teléfono y su correo (se pueden pulsar para llamar o escribir), su población, lo que pidió, lo que escribió y el precio que le dio la web.",
-          "Pulsa «Convertir en borrador» para trabajarlo: revisa las medidas con «Recalcular», añade lo que falte y envíaselo.",
-          "En esta pestaña solo salen los presupuestos que llegan de la web.",
+          "Pulsa «Pasar a proyecto» en el presupuesto. Puedes cambiar el nombre del proyecto que te propone.",
+          "Si el cliente ya estaba dado de alta en Proyectos con ese teléfono o correo, se usa ese; si no, se da de alta con sus datos de la web.",
+          "Se crea el proyecto con la dirección, la población y el tipo de trabajo, y en sus notas lo que pidió, su comentario y el precio que vio. Se abre solo para que sigas en Proyectos.",
+          "Los que ya están pasados enseñan «Ver proyecto» con su número, y no se pueden pasar dos veces.",
         ],
       },
     ],
     preguntas: [
       {
-        pregunta: "He cambiado las tarifas, ¿se cambian los presupuestos que ya tenía?",
-        respuesta:
-          "No: cada línea guarda su precio. Si con las tarifas de hoy sale otro, la línea lo avisa («Tarifa de hoy») y con «Recalcular» la pones al día si quieres.",
+        pregunta: "No me sale el botón «Pasar a proyecto», ¿por qué?",
+        respuesta: "Hace falta poder «Editar» en Proyectos. Pídeselo al encargado.",
       },
       {
         pregunta: "¿El precio de la web lleva IVA?",
-        respuesta:
-          "Sí: el precio de la calculadora de la web lleva el IVA incluido. La línea lo guarda sin IVA (sale «Precio web (IVA incl.)» al lado) y el presupuesto le suma el IVA, así el total es el precio que vio el cliente. Si cambias el IVA del presupuesto, las líneas no cambian solas: usa «Recalcular» en las que quieras ajustar.",
-      },
-      {
-        pregunta: "¿Qué significa «Caducado»?",
-        respuesta: "Que se envió y ya ha pasado su validez sin que el cliente conteste. Puedes cambiar la fecha y volver a enviárselo.",
-      },
-      {
-        pregunta: "No puedo cambiar nada, ¿por qué?",
-        respuesta: "Tienes permiso para ver los presupuestos pero no para cambiarlos (sale «Solo lectura»). Pídeselo al encargado.",
+        respuesta: "Sí: es el precio que vio el cliente en la calculadora, con el IVA incluido. Es orientativo: el precio de verdad lo haces en el presupuesto al cliente del proyecto.",
       },
     ],
   },

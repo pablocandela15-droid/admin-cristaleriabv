@@ -112,7 +112,7 @@ export interface PresupuestoLista
   precioWeb: number | null;
   numLineas: number;
   /** Lo que pidió el cliente en la calculadora: la línea de la web (categoría y resumen), o null. */
-  pedido: { descripcion: string; detalle: string | null } | null;
+  pedido: { descripcion: string; detalle: string | null; categoria: string | null } | null;
 }
 
 const COLUMNAS_LISTA =
@@ -127,7 +127,7 @@ function lineaDeLaWeb(lineas: LineaLista[]): PresupuestoLista["pedido"] {
     .sort((a, b) => num(a.orden) - num(b.orden))[0];
   if (!l) return null;
   const detalle = typeof l.detalle === "string" && l.detalle.trim() ? l.detalle : null;
-  return { descripcion: String(l.descripcion ?? "").replace(/^Solicitud web · /, ""), detalle };
+  return { descripcion: String(l.descripcion ?? "").replace(/^Solicitud web · /, ""), detalle, categoria: typeof l.categoria === "string" ? l.categoria : null };
 }
 
 export const usePresupuestos = ({ enabled = true }: { enabled?: boolean } = {}) =>

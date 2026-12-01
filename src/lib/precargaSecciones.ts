@@ -8,7 +8,6 @@ export const CARGADORES_SECCION = {
   "/proyectos": () => import("@/pages/Proyectos"),
   "/facturas": () => import("@/pages/Facturas"),
   "/web": () => import("@/pages/Web"),
-  "/presupuestos": () => import("@/pages/Presupuestos"),
   "/visitas": () => import("@/pages/Visitas"),
   "/newsletter": () => import("@/pages/Newsletter"),
   "/usuarios": () => import("@/pages/Usuarios"),

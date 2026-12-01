@@ -50,12 +50,10 @@ describe("tours de ayuda", () => {
     expect(TOURS.trafico_web.find((p) => p.elemento === "trafico-comportamiento")?.texto).toMatch(/cookies/);
   });
 
-  it("el tour de Presupuestos enseña la lista (sin pestañas) y explica las solicitudes de la web", () => {
-    expect(TOURS.presupuestos.map((p) => p.elemento).filter(Boolean)).toEqual([
-      "presupuestos-filtros", "presupuestos-buscar", "presupuestos-lista", TOUR_BOTON_AYUDA,
-    ]);
+  it("el tour de Presupuestos (Web › Presupuestos) enseña la búsqueda y la lista, con «Pasar a proyecto»", () => {
+    expect(TOURS.presupuestos.map((p) => p.elemento).filter(Boolean)).toEqual(["presupuestos-buscar", "presupuestos-lista", TOUR_BOTON_AYUDA]);
     expect(pestanasDelTour(TOURS.presupuestos)).toEqual([]);
-    expect(TOURS.presupuestos.find((p) => p.elemento === "presupuestos-filtros")?.texto).toMatch(/Solicitudes.*web/);
+    expect(TOURS.presupuestos.find((p) => p.elemento === "presupuestos-lista")?.texto).toMatch(/Pasar a proyecto/);
   });
 
   it("el tour de Facturas recorre Compras y luego Cargar", () => {
