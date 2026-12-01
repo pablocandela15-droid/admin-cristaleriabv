@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.21.0] - 2026-12-01
+
+Objetivo: Facturas que llegan por correo, leídas con el OCR y guardadas en Drive
+
+### Añadido
+- Facturas: leer las facturas que llegan por correo y guardarlas en Drive ([c49b285](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/c49b2858118fb4c47cc7064c3b8e6d3f525605d9))
+
 ## [1.20.0] - 2026-12-01
 
 Objetivo: Respuestas del chat de Proyectos con formato
