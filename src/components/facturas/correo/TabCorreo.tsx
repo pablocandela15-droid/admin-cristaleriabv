@@ -31,6 +31,7 @@ import {
   useRevisarCorreo,
 } from "@/hooks/useCorreoFacturas";
 import { haceCuanto } from "@/lib/servicios";
+import { ImportarDrive } from "./ImportarDrive";
 
 const VACIO: FormularioCuenta = { id: null, nombre: "", email: "", servidor: "", puerto: 993, usuario: "", carpeta: "INBOX", activa: true, contrasena: "" };
 
@@ -44,9 +45,10 @@ const ESTADOS: Record<EstadoAdjuntoCorreo, { texto: string; clase: string }> = {
 const fecha = (iso: string) => new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /**
- * Facturas › Correo: las cuentas de correo de las que se leen las facturas. Cada 5 minutos se miran los correos
+ * Facturas › Correo y Drive: las cuentas de correo de las que se leen las facturas. Cada 5 minutos se miran los correos
  * nuevos; si dicen «adjunto», «adjuntado» o «factura», sus PDF e imágenes pasan por el OCR y el original se guarda
- * en Drive, en FACTURAS / Proveedor / AAAA-MM Mes. Solo con «Editar» en Facturas.
+ * en Drive, en FACTURAS / Proveedor / AAAA-MM Mes. Debajo, «Importar desde Drive» (ImportarDrive.tsx). Solo con
+ * «Editar» en Facturas.
  */
 export function TabCorreo() {
   const cuentas = useCuentasCorreo();
@@ -123,6 +125,8 @@ export function TabCorreo() {
         )}
       </section>
 
+      <ImportarDrive />
+
       <section className="rounded-lg border bg-card p-4">
         <h2 className="text-base font-semibold">Lo último que ha llegado</h2>
         <ListaAdjuntos adjuntos={adjuntos.data ?? []} cargando={adjuntos.isLoading} nombreCuenta={nombreCuenta} />
@@ -161,7 +165,7 @@ export function TabCorreo() {
 
 function ListaAdjuntos({ adjuntos, cargando, nombreCuenta }: { adjuntos: AdjuntoCorreo[]; cargando: boolean; nombreCuenta: Map<string, string> }) {
   if (cargando) return <p className="mt-3 text-sm text-muted-foreground">Cargando…</p>;
-  if (!adjuntos.length) return <p className="mt-3 text-sm text-muted-foreground">Todavía no ha llegado ninguna factura por correo.</p>;
+  if (!adjuntos.length) return <p className="mt-3 text-sm text-muted-foreground">Todavía no ha llegado ninguna factura por correo ni desde Drive.</p>;
   return (
     <ul className="mt-3 divide-y">
       {adjuntos.map((a) => {
@@ -174,7 +178,7 @@ function ListaAdjuntos({ adjuntos, cargando, nombreCuenta }: { adjuntos: Adjunto
                 <span className={`rounded px-1.5 py-0.5 text-xs ${e.clase}`}>{e.texto}</span>
               </div>
               <p className="truncate text-xs text-muted-foreground">
-                {fecha(a.recibido_at)} · {a.remitente ?? "remitente desconocido"}
+                {fecha(a.recibido_at)} · {a.origen === "drive" ? "Importada de Drive" : a.remitente ?? "remitente desconocido"}
                 {a.cuenta_id && nombreCuenta.get(a.cuenta_id) ? ` · ${nombreCuenta.get(a.cuenta_id)}` : ""}
                 {a.asunto ? ` · «${a.asunto}»` : ""}
               </p>

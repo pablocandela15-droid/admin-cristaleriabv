@@ -112,7 +112,7 @@ describe("Facturas · permisos", () => {
   it("«Editar» y super admin: todo (también Correo), sin «Solo lectura»", () => {
     for (const perfil of ["editar", "superAdmin"] as const) {
       const { unmount } = montar(perfil);
-      expect(pestanas()).toEqual(["Compras", "Cargar", "Correo"]);
+      expect(pestanas()).toEqual(["Compras", "Cargar", "Correo y Drive"]);
       expect(screen.queryByText("Solo lectura")).toBeNull();
       unmount();
     }
