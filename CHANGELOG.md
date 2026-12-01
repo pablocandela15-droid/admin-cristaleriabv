@@ -2,6 +2,16 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.22.0] - 2026-12-01
+
+Objetivo: Chat de Proyectos: enlaces bajo cada punto y fotos de las páginas del catálogo
+
+### Añadido
+- Proyectos: enlaces bajo cada punto y fotos de catálogo en el chat ([5b48471](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/5b48471e920bbac18d5907ede23f41885d19f5c5))
+
+### Cambiado
+- Proyectos: migración de fotos del chat con versión posterior a la de correo de facturas ([7620a96](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/7620a96a2b53351703f6331b9667798ba718341e))
+
 ## [1.21.0] - 2026-12-01
 
 Objetivo: Facturas que llegan por correo, leídas con el OCR y guardadas en Drive
