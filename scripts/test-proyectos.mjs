@@ -36,6 +36,10 @@ const MIGRACION_CHAT = await leer("supabase/migrations/20261201140000_proyectos_
 const ROLLBACK_CHAT = await leer("supabase/rollbacks/20261201140000_proyectos_chat_ROLLBACK.sql");
 const MIGRACION_FOTOS = await leer("supabase/migrations/20261201410000_chat_fotos.sql");
 const ROLLBACK_FOTOS = await leer("supabase/rollbacks/20261201410000_chat_fotos_ROLLBACK.sql");
+const MIGRACION_REF = await leer("supabase/migrations/20261201600000_chat_referencias.sql");
+const ROLLBACK_REF = await leer("supabase/rollbacks/20261201600000_chat_referencias_ROLLBACK.sql");
+const MIGRACION_CONV = await leer("supabase/migrations/20261201610000_chat_conversaciones.sql");
+const ROLLBACK_CONV = await leer("supabase/rollbacks/20261201610000_chat_conversaciones_ROLLBACK.sql");
 const MIGRACION_TEXTOS = await leer("supabase/migrations/20261201150000_catalogos_textos.sql");
 const ROLLBACK_TEXTOS = await leer("supabase/rollbacks/20261201150000_catalogos_textos_ROLLBACK.sql");
 const sinAuditoria =(sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
@@ -244,6 +248,22 @@ await db.exec(MIGRACION_TEXTOS);
 igual((await cuenta("select count(*)::int n from public.catalogos_paginas")) - paginasAntes, cargadas, "aplicarla otra vez no duplica");
 ok((await cuenta("select count(distinct pagina)::int n from public.catalogos_paginas where catalogo_id = 'aramar--catalogo-6-0'")) > 50, "Aramar 6.0 va página a página");
 ok((await q("select 1 from public.chat_buscar_catalogos('Hegox corredera', 6) where catalogo_id like 'aramar--%'")).rows.length > 0, "el buscador encuentra Hegox en Aramar");
+// Búsqueda por referencia (20261201600000): el código tal cual, sin mayúsculas ni separadores.
+await db.exec(MIGRACION_REF);
+await db.exec(MIGRACION_REF);
+const porRef = (await q("select catalogo_id, pagina, exacta, texto from public.chat_buscar_referencia('es 0750/2013', 6)")).rows;
+igual(porRef.map((x) => [x.catalogo_id, x.pagina]), [["aramar--catalogo-6-0", 2]], "encuentra la referencia aunque se escriba con otros separadores");
+ok(porRef[0].exacta && /0750/.test(porRef[0].texto), "como palabra suelta y con el trozo donde aparece");
+const g8 = (await q("select exacta from public.chat_buscar_referencia('g800', 12)")).rows;
+ok(g8.length > 0 && g8[0].exacta, "G800 sin importar mayúsculas, primero las coincidencias exactas");
+igual((await q("select * from public.chat_buscar_referencia('a-1', 6)")).rows, [], "menos de 3 letras o cifras no busca");
+igual((await q("select * from public.chat_buscar_referencia('zzq99999', 6)")).rows, [], "una referencia que no existe, nada");
+await comoUsuario(VER);
+await falla(q("select * from public.chat_buscar_referencia('g800', 6)"), /permission denied/, "la búsqueda por referencia, solo para el servidor");
+await comoServidor();
+await db.exec(ROLLBACK_REF);
+igual(await cuenta("select count(*)::int n from pg_proc where proname = 'chat_buscar_referencia'"), 0, "la vuelta atrás quita la búsqueda por referencia");
+await db.exec(MIGRACION_REF);
 await db.exec(ROLLBACK_TEXTOS);
 igual(await cuenta("select count(*)::int n from public.catalogos_paginas"), paginasAntes, "la vuelta atrás quita solo esas páginas");
 
@@ -265,6 +285,28 @@ await falla(q("insert into storage.objects (bucket_id, name) values ('chat-fotos
 await comoServidor();
 await db.exec(adaptar(ROLLBACK_FOTOS));
 igual(await cuenta("select count(*)::int n from pg_policies where policyname like 'chat_fotos_%'"), 0, "la vuelta atrás quita las políticas de las fotos");
+
+// Historial del chat (20261201610000): cada usuario ve y borra solo sus conversaciones; sin auditoría.
+await aplicar(MIGRACION_CONV);
+await aplicar(MIGRACION_CONV);
+igual(await cuenta("select count(*)::int n from pg_trigger where tgname = 'trg_auditoria' and tgrelid = 'public.chat_conversaciones'::regclass"), 0, "el historial no se audita");
+await comoUsuario(VER);
+const conv = await uno(`insert into public.chat_conversaciones (titulo, mensajes) values ('Manillas VBH', '[{"rol":"usuario","texto":"hola"}]') returning id, user_id`);
+igual(conv.user_id, VER, "la conversación es de quien la crea");
+await q("update public.chat_conversaciones set mensajes = mensajes || '[{\"rol\":\"asistente\",\"texto\":\"hola\"}]', user_id = $2 where id = $1", [conv.id, EDITA]);
+igual(await uno("select user_id, jsonb_array_length(mensajes) n from public.chat_conversaciones where id = $1", [conv.id]), { user_id: VER, n: 2 }, "se continúa y no cambia de dueño");
+await falla(q("insert into public.chat_conversaciones (user_id, titulo) values ($1, 'ajena')", [EDITA]), /row-level security/, "no se crean conversaciones a nombre de otro");
+await comoUsuario(EDITA);
+igual(await cuenta("select count(*)::int n from public.chat_conversaciones"), 0, "cada uno ve solo las suyas");
+igual((await q("delete from public.chat_conversaciones returning id")).rows, [], "ni borra las de otro");
+await comoUsuario(STAFF);
+await falla(q("insert into public.chat_conversaciones (titulo) values ('x')"), /row-level security/, "sin Proyectos ni Facturas no hay historial");
+await comoUsuario(VER);
+igual((await q("delete from public.chat_conversaciones where id = $1 returning id", [conv.id])).rows.length, 1, "las propias se borran");
+await comoServidor();
+await db.exec(ROLLBACK_CONV);
+igual(await cuenta("select count(*)::int n from pg_class where relname = 'chat_conversaciones'"), 0, "la vuelta atrás quita el historial");
+await aplicar(MIGRACION_CONV);
 await comoUsuario(EDITA);
 
 // ─── 4. Visitas técnicas ────────────────────────────────────────────────────

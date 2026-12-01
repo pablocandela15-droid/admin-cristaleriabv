@@ -17,8 +17,21 @@ const h = vi.hoisted(() => ({
   presupuestosProveedor: [] as unknown[],
   guardarProyecto: vi.fn(async () => ({})),
   invoke: vi.fn(),
+  conv: {
+    listar: vi.fn(async () => [] as unknown[]),
+    cargar: vi.fn(async () => [] as unknown[]),
+    guardar: vi.fn(async () => "conv-1"),
+    borrar: vi.fn(async () => {}),
+  },
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: h.invoke } } }));
+vi.mock("@/lib/proyectos/conversaciones", async () => ({
+  tituloConversacion: (await vi.importActual<typeof import("@/lib/proyectos/conversaciones")>("@/lib/proyectos/conversaciones")).tituloConversacion,
+  listarConversaciones: h.conv.listar,
+  cargarConversacion: h.conv.cargar,
+  guardarConversacion: h.conv.guardar,
+  borrarConversacion: h.conv.borrar,
+}));
 vi.mock("@/lib/proyectos/fotoCatalogo", () => ({ fotoPagina: vi.fn(async () => "blob:foto-pagina") }));
 vi.mock("@/hooks/useProyectos", async () => {
   const { CONFIG_POR_DEFECTO: config } = await vi.importActual<typeof import("@/lib/proyectos/tipos")>("@/lib/proyectos/tipos");
@@ -249,6 +262,45 @@ describe("chat", () => {
     const segundo = screen.getByText("Cremona").closest("li")!;
     expect(within(segundo).getByRole("link", { name: /pág\. 14/ })).toBeTruthy();
     expect(screen.queryByLabelText("Fuentes")).toBeNull();
+  });
+
+  it("guarda la conversación en el historial y la sigue guardando en la misma", async () => {
+    h.conv.guardar.mockClear();
+    h.invoke.mockResolvedValue({ data: { respuesta: "Hola.", fuentes: [] }, error: null } as never);
+    const { ChatProyectos } = await import("../ChatProyectos");
+    render(<ChatProyectos />);
+    fireEvent.change(screen.getByLabelText("Pregunta"), { target: { value: "¿Manillas   VBH?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    await waitFor(() => expect(h.conv.guardar).toHaveBeenCalledTimes(1));
+    expect(h.conv.guardar).toHaveBeenLastCalledWith(null, [{ rol: "usuario", texto: "¿Manillas   VBH?" }, { rol: "asistente", texto: "Hola.", fuentes: [] }], "¿Manillas VBH?");
+    fireEvent.change(screen.getByLabelText("Pregunta"), { target: { value: "¿Y con llave?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    await waitFor(() => expect(h.conv.guardar).toHaveBeenCalledTimes(2));
+    expect((h.conv.guardar.mock.calls[1] as unknown[])[0]).toBe("conv-1");
+    expect(((h.conv.guardar.mock.calls[1] as unknown[])[1] as unknown[]).length).toBe(4);
+  });
+
+  it("el historial abre una conversación anterior, la borra, y «Nueva conversación» no borra nada", async () => {
+    h.conv.borrar.mockClear();
+    h.conv.listar.mockResolvedValue([
+      { id: "a", titulo: "Manillas VBH", actualizado_en: "2026-12-01T10:00:00Z" },
+      { id: "b", titulo: "Laminado 4+4", actualizado_en: "2026-11-30T10:00:00Z" },
+    ]);
+    h.conv.cargar.mockResolvedValue([{ rol: "usuario", texto: "¿Manillas?" }, { rol: "asistente", texto: "Las Secustik.", fuentes: [] }]);
+    const { ChatProyectos } = await import("../ChatProyectos");
+    render(<ChatProyectos />);
+    fireEvent.click(await screen.findByRole("button", { name: /Historial \(2\)/ }));
+    fireEvent.click(screen.getByText("Manillas VBH"));
+    expect(await screen.findByText("Las Secustik.")).toBeTruthy();
+    expect(h.conv.cargar).toHaveBeenCalledWith("a");
+    fireEvent.click(screen.getByRole("button", { name: "Nueva conversación" }));
+    expect(screen.queryByText("Las Secustik.")).toBeNull();
+    expect(h.conv.borrar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Historial/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Borrar «Laminado 4+4»" }));
+    await waitFor(() => expect(h.conv.borrar).toHaveBeenCalledWith("b"));
+    await waitFor(() => expect(screen.queryByText("Laminado 4+4")).toBeNull());
+    h.conv.listar.mockResolvedValue([]);
   });
 
   it("no se rompe en navegadores donde scrollIntoView devuelve una promesa (Chrome reciente)", async () => {
