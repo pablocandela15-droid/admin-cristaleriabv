@@ -21,6 +21,8 @@ const GOOGLE: Record<Visita["google_estado"], [string, string, string]> = {
 };
 
 export function EtiquetaGoogle({ estado, compacta }: { estado: Visita["google_estado"]; compacta?: boolean }) {
+  // Sin Google Calendar conectado (o aún por pasar) no se enseña nada: la agenda del panel ya es el calendario.
+  if (estado === "pendiente" || estado === "sin_conexion") return null;
   const [texto, corto, clase] = GOOGLE[estado];
   return (
     <span className={`text-xs font-medium ${clase}`} title={texto}>

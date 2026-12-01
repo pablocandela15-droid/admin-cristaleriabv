@@ -1,26 +1,16 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, CircleAlert, Loader2, Plus, Trash2 } from "lucide-react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
-  NOMBRES_DIA, llamarVisitasPanel, useAccionVisitas, useConfigVisitas, useEstadoConexiones, useGuardarConfigVisitas,
+  NOMBRES_DIA, useConfigVisitas, useEstadoConexiones, useGuardarConfigVisitas,
   type ConfigVisitas, type Franja, type TipoVisita,
 } from "@/hooks/useVisitas";
-import { confirmar } from "@/components/ui/confirmar";
 
 type Editable = Omit<ConfigVisitas, "actualizado_en">;
-
-function Estado({ ok, children }: { ok: boolean; children: React.ReactNode }) {
-  return (
-    <p className="flex items-start gap-2 text-sm">
-      {ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />}
-      <span>{children}</span>
-    </p>
-  );
-}
 
 function Seccion({ titulo, children, ayuda }: { titulo: string; ayuda?: string; children: React.ReactNode }) {
   return (
@@ -48,15 +38,13 @@ function Numero({ id, label, valor, onCambio, min, max, sufijo, disabled }: {
   );
 }
 
-/** Ajustes de las visitas técnicas: franjas, duraciones, antelación, optimizador, WhatsApp y Google Calendar. */
+/** Ajustes de las visitas técnicas: franjas, duraciones, antelación, optimizador y WhatsApp. */
 export function AjustesVisitas({ puedeEditar }: { puedeEditar: boolean }) {
   const { data: config } = useConfigVisitas();
-  const { data: estado, error: errorEstado } = useEstadoConexiones();
+  const { data: estado } = useEstadoConexiones();
   const guardar = useGuardarConfigVisitas();
-  const accion = useAccionVisitas();
   const [f, setF] = useState<Editable | null>(null);
   const [nuevaFecha, setNuevaFecha] = useState("");
-  const [conectando, setConectando] = useState(false);
 
   useEffect(() => {
     if (config && !f) {
@@ -85,18 +73,6 @@ export function AjustesVisitas({ puedeEditar }: { puedeEditar: boolean }) {
     }
   }
 
-  async function conectarGoogle() {
-    setConectando(true);
-    try {
-      const r = await llamarVisitasPanel<{ url: string }>({ accion: "google_conectar", volver_a: window.location.origin });
-      window.location.href = r.url;
-    } catch (e) {
-      toast.error((e as Error).message);
-      setConectando(false);
-    }
-  }
-
-  const g = estado?.google;
 
   return (
     <div className="space-y-4">
@@ -208,47 +184,6 @@ export function AjustesVisitas({ puedeEditar }: { puedeEditar: boolean }) {
         </div>
       )}
 
-      <Seccion titulo="Conexiones">
-        {errorEstado && <p className="text-sm text-destructive">No se pudo comprobar: {(errorEstado as Error).message}</p>}
-        {g && (
-          <div className="space-y-2">
-            {!g.app ? (
-              <Estado ok={false}>Falta la app de Google (GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en Supabase).</Estado>
-            ) : g.conectado ? (
-              <Estado ok>Google Calendar conectado{g.email ? ` con ${g.email}` : ""}.{g.pendientes ? ` ${g.pendientes} visita(s) pendientes de pasar al calendario.` : ""}</Estado>
-            ) : (
-              <Estado ok={false}>Google Calendar sin conectar: las visitas se guardan aquí y se pasarán al calendario al conectarlo.</Estado>
-            )}
-            {g.error && <p className="text-xs text-destructive">{g.error}</p>}
-            <div className="space-y-1">
-              <Label htmlFor="aj-cal">Calendario</Label>
-              <Input id="aj-cal" className="max-w-sm" value={f.google_calendario_id} onChange={(e) => set("google_calendario_id", e.target.value)} disabled={d} />
-              <p className="text-xs text-muted-foreground">«primary» es el calendario principal de la cuenta. Se guarda con «Guardar ajustes».</p>
-            </div>
-            {puedeEditar && g.app && (
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={conectarGoogle} disabled={conectando}>
-                  {conectando && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{g.conectado ? "Volver a conectar" : "Conectar Google Calendar"}
-                </Button>
-                {g.conectado && (
-                  <>
-                    <Button size="sm" variant="outline" onClick={() => accion.mutate({ accion: "sincronizar" }, { onSuccess: () => toast.success("Sincronizado."), onError: (e) => toast.error((e as Error).message) })}>Sincronizar ahora</Button>
-                    <Button size="sm" variant="ghost" onClick={async () => (await confirmar({ titulo: "Desconectar Google Calendar", descripcion: "Las visitas ya creadas siguen en el calendario.", accion: "Desconectar" })) && accion.mutate({ accion: "google_desconectar" }, { onSuccess: () => toast.success("Desconectado.") })}>Desconectar</Button>
-                  </>
-                )}
-              </div>
-            )}
-            <p className="text-xs text-muted-foreground">URI de redirección autorizada en Google Cloud: <code className="break-all">{g.redirect_uri}</code></p>
-          </div>
-        )}
-        {estado && (
-          <div className="space-y-1 border-t pt-2">
-            <Estado ok={estado.whatsapp_api}>{estado.whatsapp_api ? "API de WhatsApp configurada." : "Sin API de WhatsApp: las propuestas se envían a mano (un clic)."}</Estado>
-            <Estado ok>{estado.rutas === "ors" ? "Tiempos de coche con OpenRouteService." : "Tiempos de coche con OpenStreetMap (gratuito). Con una clave de OpenRouteService es más fiable."}</Estado>
-            <Estado ok={estado.ia}>{estado.ia ? "La IA redacta los mensajes a los clientes." : "Sin IA: los mensajes usan un texto fijo."}</Estado>
-          </div>
-        )}
-      </Seccion>
     </div>
   );
 }
