@@ -136,8 +136,8 @@ export interface ResumenGasto {
   mes: number;
   numMes: number;
   mesAnterior: number;
-  nombreMes: string;
-  nombreMesAnterior: string;
+  etiquetaMes: string;
+  etiquetaMesAnterior: string;
 }
 
 /** Primer día del mes anterior y último del mes actual (para la consulta). */
@@ -163,8 +163,8 @@ export function resumenGasto(facturas: FacturaResumen[], hoy: string): ResumenGa
     mes: redondear(r.mes),
     numMes: r.numMes,
     mesAnterior: redondear(r.mesAnterior),
-    nombreMes: MESES[Number(mesActual.slice(5, 7)) - 1],
-    nombreMesAnterior: MESES[Number(mesPrevio.slice(5, 7)) - 1],
+    etiquetaMes: MESES[Number(mesActual.slice(5, 7)) - 1],
+    etiquetaMesAnterior: MESES[Number(mesPrevio.slice(5, 7)) - 1],
   };
 }
 
