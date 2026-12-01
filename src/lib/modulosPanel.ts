@@ -17,7 +17,7 @@
 // ============================================================================
 import type { ComponentType, SVGProps } from "react";
 import { matchPath } from "react-router-dom";
-import { Bell, CalendarClock, FileText, Globe, HelpCircle, LayoutDashboard, Mail, MessageSquarePlus, Receipt, Shield, UserRound } from "lucide-react";
+import { Bell, Briefcase, CalendarClock, FileText, Globe, HelpCircle, LayoutDashboard, Mail, MessageSquarePlus, Receipt, Shield, UserRound } from "lucide-react";
 import type { SectionKey } from "@/hooks/useUserRole";
 
 export type IconoModulo = ComponentType<SVGProps<SVGSVGElement>>;
@@ -80,6 +80,17 @@ export const MODULOS_PANEL: readonly ModuloPanel[] = [
     secciones: ["dashboard"],
     desactivable: false,
     motivoSiempreActivo: "Es la portada del panel: ahí se lleva a quien entra en un módulo desactivado.",
+    enMenu: true,
+  },
+  {
+    clave: "proyectos",
+    nombre: "Proyectos",
+    descripcion: "Proyectos de la cristalería: clientes con sus descuentos, presupuesto al cliente con IVA por partes, facturas asignadas y coste y beneficio de cada obra.",
+    rutas: ["/proyectos"],
+    icono: Briefcase,
+    grupo: "compras",
+    secciones: ["proyectos"],
+    desactivable: true,
     enMenu: true,
   },
   {
