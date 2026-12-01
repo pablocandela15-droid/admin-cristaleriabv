@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.21.1] - 2026-12-01
+
+Objetivo: Que la revisión automática del correo funcione
+
+### Cambiado
+- Facturas: la revisión automática del correo ya no la rechaza el control de identidad ([9776f80](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/9776f807fc73ecf8546952586a5aec7c8675b5cb))
+
 ## [1.21.0] - 2026-12-01
 
 Objetivo: Facturas que llegan por correo, leídas con el OCR y guardadas en Drive
