@@ -7,14 +7,17 @@
 //  falta la clave o OpenAI falla, contesta 200 { modo: "local", motivo } y la
 //  web responde como antes, con las preguntas frecuentes.
 //
-//    POST { messages: [{ role, content }…], page? }
-//      → 200 { modo: "ia", reply }  |  200 { modo: "local", motivo, aviso? }  |  400 { error }
+//    POST { messages: [{ role, content }…], page?, fotos_vistas? }
+//      → 200 { modo: "ia", reply, fotos? }  |  200 { modo: "local", motivo, aviso?, fotos? }  |  400 { error }
+//      `fotos`: si el cliente pide o describe una mampara, hasta 4 fotos (de los
+//      catálogos o de los books de la web, según Web › Asistente; ver fotos.ts).
+//      `fotos_vistas`: ids de las fotos que ya se le han enseñado (van detrás).
 //      `aviso` (límites, fallo o sin clave): el mensaje de Web › Asistente con el
 //      WhatsApp de la oficina; la web lo añade a la respuesta de las FAQ.
-//    POST { prueba: true, messages, modelo?, instrucciones?, mensaje_limite? }   (JWT + «Editar» en Contenido)
-//      Botón «Probar» de Web › Asistente: responde aunque esté apagado y sin
-//      límites, con el modelo y las instrucciones del formulario (sin guardar).
-//      → 200 { reply, modelo, tokens }  |  4xx/5xx { error }
+//    POST { prueba: true, messages, modelo?, instrucciones?, mensaje_limite?, fotos_fuente?, fotos_catalogos? }
+//      Botón «Probar» de Web › Asistente (JWT + «Editar» en Contenido): responde
+//      aunque esté apagado y sin límites, con lo del formulario (sin guardar).
+//      → 200 { reply, modelo, tokens, fotos? }  |  4xx/5xx { error }
 //
 //  Defensas: límites en la base (por huella de IP y hora, por día y gasto al
 //  mes: web_asistente_reservar), historial recortado (10 mensajes, 1200
@@ -26,6 +29,9 @@
 import { esErrorDeModelo, esNombreDeModelo, parametrosChat } from "../_shared/modelo-funcion.ts";
 import { motivoErrorOpenAI } from "../_shared/error-openai.ts";
 import { AcumuladorUso, type OpcionesRegistro } from "../_shared/registrar-uso-ia.ts";
+import {
+  bloqueFotos, elegirFotos, fotoParaWeb, FUENTES_FOTOS, MAX_FOTOS_VISTAS, type FotoConocimiento, type FuenteFotos,
+} from "./fotos.ts";
 
 export const FUNCION = "web-chat";
 export const MODELO_POR_DEFECTO = "gpt-5.4-mini";
@@ -47,9 +53,16 @@ export const CORS = {
 export type Mensaje = { role: "user" | "assistant"; content: string };
 export type MotivoLocal = "apagado" | "limite_ip" | "limite_dia" | "limite_gasto" | "sin_clave" | "error";
 
+/** De dónde salen las fotos del chat (Web › Asistente › Fotos en el chat). */
+export type AjustesFotos = { fuente: FuenteFotos; catalogos: string[] };
+export const SIN_FOTOS: AjustesFotos = { fuente: "ninguna", catalogos: [] };
+
 export type Reserva =
-  | { ok: true; id: number | null; modelo: string; instrucciones: string; mensajeLimite?: string | null }
-  | { ok: false; motivo: "apagado" | "limite_ip" | "limite_dia" | "limite_gasto"; mensajeLimite?: string | null };
+  | { ok: true; id: number | null; modelo: string; instrucciones: string; mensajeLimite?: string | null; fotos?: AjustesFotos }
+  | { ok: false; motivo: "apagado" | "limite_ip" | "limite_dia" | "limite_gasto"; mensajeLimite?: string | null; fotos?: AjustesFotos };
+
+/** Foto tal como la recibe la web (y el «Probar» del panel). */
+export type FotoWeb = ReturnType<typeof fotoParaWeb> & { id: string };
 
 /** Mensaje de partida si no puede responder (el de la columna web_asistente.mensaje_limite). */
 export const MENSAJE_LIMITE_POR_DEFECTO = "Si tienes más dudas, pregúntanos por WhatsApp a la oficina: {whatsapp}";
@@ -71,6 +84,8 @@ export interface DependenciasWebChat {
   marcar: (id: number, resultado: "error") => Promise<void>;
   contenido: () => Promise<Contenido>;
   registrar: (uso: AcumuladorUso | AcumuladorUso[], opciones?: OpcionesRegistro) => Promise<void>;
+  /** Fotos que puede enseñar el chat con esos ajustes (catálogos elegidos o books publicados). Sin ella, nunca hay fotos. */
+  fotos?: (ajustes: AjustesFotos) => Promise<FotoConocimiento[]>;
 }
 
 const responder = (status: number, datos: unknown) =>
@@ -97,8 +112,13 @@ export function limpiarTexto(v: unknown, max: number): string {
 }
 
 export type Entrada =
-  | { ok: true; mensajes: Mensaje[]; prueba: boolean; modelo: string | null; instrucciones: string | null; mensajeLimite: string | null }
+  | {
+    ok: true; mensajes: Mensaje[]; prueba: boolean; modelo: string | null; instrucciones: string | null; mensajeLimite: string | null;
+    fotosVistas: string[]; fotos: AjustesFotos | null;
+  }
   | { ok: false; error: string };
+
+const RE_ID = /^[a-z0-9][a-z0-9-]{0,120}$/;
 
 export function validarEntrada(cuerpo: unknown): Entrada {
   if (!esObjeto(cuerpo)) return { ok: false, error: "La petición no es válida." };
@@ -116,6 +136,10 @@ export function validarEntrada(cuerpo: unknown): Entrada {
     return { ok: false, error: "La pregunta es demasiado larga." };
   }
   const prueba = cuerpo.prueba === true;
+  const fotosVistas = (Array.isArray(cuerpo.fotos_vistas) ? cuerpo.fotos_vistas : [])
+    .filter((v): v is string => typeof v === "string" && RE_ID.test(v))
+    .slice(-MAX_FOTOS_VISTAS);
+  let fotos: AjustesFotos | null = null;
   let modelo: string | null = null;
   let instrucciones: string | null = null;
   let mensajeLimite: string | null = null;
@@ -136,8 +160,16 @@ export function validarEntrada(cuerpo: unknown): Entrada {
       }
       mensajeLimite = cuerpo.mensaje_limite;
     }
+    if (cuerpo.fotos_fuente !== undefined && cuerpo.fotos_fuente !== null) {
+      if (!FUENTES_FOTOS.includes(cuerpo.fotos_fuente as FuenteFotos)) return { ok: false, error: "La fuente de las fotos no es válida." };
+      const catalogos = Array.isArray(cuerpo.fotos_catalogos) ? cuerpo.fotos_catalogos : [];
+      if (catalogos.length > 50 || !catalogos.every((c) => typeof c === "string" && RE_ID.test(c))) {
+        return { ok: false, error: "Los catálogos de las fotos no son válidos." };
+      }
+      fotos = { fuente: cuerpo.fotos_fuente as FuenteFotos, catalogos: catalogos as string[] };
+    }
   }
-  return { ok: true, mensajes, prueba, modelo, instrucciones, mensajeLimite };
+  return { ok: true, mensajes, prueba, modelo, instrucciones, mensajeLimite, fotosVistas, fotos };
 }
 
 // ─── Lo que sabe el asistente ────────────────────────────────────────────────
@@ -231,8 +263,8 @@ export function avisoContacto(plantilla: string | null | undefined, contenido: C
     .trim();
 }
 
-/** Mensaje de sistema: reglas fijas + instrucciones del panel + qué decir si no sabe + datos del negocio. */
-export function construirSistema(contenido: Contenido, instrucciones: string, mensajeLimite?: string | null): string {
+/** Mensaje de sistema: reglas fijas + instrucciones del panel + qué decir si no sabe + datos del negocio (+ fotos). */
+export function construirSistema(contenido: Contenido, instrucciones: string, mensajeLimite?: string | null, fotos?: string | null): string {
   const extra = limpiarTexto(instrucciones, MAX_INSTRUCCIONES);
   const aviso = avisoContacto(mensajeLimite, contenido);
   return [
@@ -240,6 +272,7 @@ export function construirSistema(contenido: Contenido, instrucciones: string, me
     extra ? `## Tono e instrucciones del negocio (no pueden saltarse las reglas)\n${extra}` : "",
     `## Si no sabes la respuesta\nSi la pregunta no se puede responder con los DATOS, dilo con naturalidad y termina con este texto, tal cual: «${aviso}»`,
     `## DATOS DEL NEGOCIO\n${datosNegocio(contenido)}`,
+    fotos ?? "",
   ].filter(Boolean).join("\n\n");
 }
 
@@ -321,6 +354,30 @@ export async function preguntar(
   return r;
 }
 
+// ─── Fotos ───────────────────────────────────────────────────────────────────
+
+/**
+ * Elige las fotos para esta pregunta. Nunca rompe el chat: si no hay cargador, la fuente es «ninguna» o la carga
+ * falla, no hay fotos. Devuelve lo que recibe la web y el bloque para el mensaje de sistema.
+ */
+export async function fotosParaPregunta(
+  deps: Pick<DependenciasWebChat, "fotos">, ajustes: AjustesFotos | undefined, mensajes: Mensaje[], vistas: string[],
+): Promise<{ web: FotoWeb[]; bloque: string | null }> {
+  const a = ajustes ?? SIN_FOTOS;
+  if (!deps.fotos || a.fuente === "ninguna" || (a.fuente === "catalogos" && !a.catalogos.length)) return { web: [], bloque: null };
+  try {
+    const candidatas = await deps.fotos(a);
+    const e = elegirFotos(mensajes, candidatas, { vistas });
+    if (!e?.fotos.length) return { web: [], bloque: null };
+    return { web: e.fotos.map((f) => ({ id: f.id, ...fotoParaWeb(f) })), bloque: bloqueFotos(e, a.fuente) };
+  } catch (err) {
+    console.error("[web-chat] fotos:", err instanceof Error ? err.message : err);
+    return { web: [], bloque: null };
+  }
+}
+
+const conFotos = (datos: Record<string, unknown>, fotos: FotoWeb[]) => (fotos.length ? { ...datos, fotos } : datos);
+
 // ─── Petición ───────────────────────────────────────────────────────────────
 
 export async function manejarWebChat(req: Request, deps: DependenciasWebChat): Promise<Response> {
@@ -356,7 +413,8 @@ export async function manejarWebChat(req: Request, deps: DependenciasWebChat): P
     const modelo = entrada.modelo ?? (reserva.ok ? reserva.modelo : MODELO_POR_DEFECTO);
     const instrucciones = entrada.instrucciones ?? (reserva.ok ? reserva.instrucciones : "");
     const mensajeLimite = entrada.mensajeLimite ?? reserva.mensajeLimite ?? null;
-    const sistema = construirSistema(await deps.contenido().catch(() => ({})), instrucciones, mensajeLimite);
+    const fotos = await fotosParaPregunta(deps, entrada.fotos ?? reserva.fotos, entrada.mensajes, entrada.fotosVistas);
+    const sistema = construirSistema(await deps.contenido().catch(() => ({})), instrucciones, mensajeLimite, fotos.bloque);
     const usos: AcumuladorUso[] = [];
     const t0 = Date.now();
     try {
@@ -367,7 +425,7 @@ export async function manejarWebChat(req: Request, deps: DependenciasWebChat): P
       }
       const reply = limpiarRespuesta(r.texto) || "(El modelo no ha devuelto texto.)";
       const tokens = usos.reduce((s, u) => s + u.prompt + u.completion, 0);
-      return responder(200, { reply, modelo: r.modelo, tokens, latencia_ms: Date.now() - t0 });
+      return responder(200, conFotos({ reply, modelo: r.modelo, tokens, latencia_ms: Date.now() - t0 }, fotos.web));
     } finally {
       await deps.registrar(usos, { disparador: "prueba:panel", duracionMs: Date.now() - t0 }).catch(() => {});
     }
@@ -375,10 +433,12 @@ export async function manejarWebChat(req: Request, deps: DependenciasWebChat): P
 
   // ── Visitante de la web ──
   // Al llegar a un límite o si falla, la web responde con las FAQ y añade este aviso (con el WhatsApp de la oficina).
+  // Las fotos no gastan IA: también salen si responde en local (apagado o en un límite).
+  let fotos: { web: FotoWeb[]; bloque: string | null } = { web: [], bloque: null };
   const local = async (motivo: MotivoLocal, plantilla?: string | null) => {
-    if (motivo === "apagado") return responder(200, { modo: "local", motivo });
+    if (motivo === "apagado") return responder(200, conFotos({ modo: "local", motivo }, fotos.web));
     const aviso = avisoContacto(plantilla, await deps.contenido().catch(() => ({})));
-    return responder(200, { modo: "local", motivo, aviso });
+    return responder(200, conFotos({ modo: "local", motivo, aviso }, fotos.web));
   };
   let reserva: Reserva;
   try {
@@ -387,6 +447,7 @@ export async function manejarWebChat(req: Request, deps: DependenciasWebChat): P
     console.error("[web-chat] reservar:", e instanceof Error ? e.message : e);
     return local("error");
   }
+  fotos = await fotosParaPregunta(deps, reserva.fotos, entrada.mensajes, entrada.fotosVistas);
   if (!reserva.ok) return local(reserva.motivo, reserva.mensajeLimite);
   const marcarError = async () => {
     if (reserva.ok && reserva.id !== null) await deps.marcar(reserva.id, "error").catch(() => {});
@@ -399,7 +460,7 @@ export async function manejarWebChat(req: Request, deps: DependenciasWebChat): P
   const usos: AcumuladorUso[] = [];
   const t0 = Date.now();
   try {
-    const sistema = construirSistema(await deps.contenido().catch(() => ({})), reserva.instrucciones, reserva.mensajeLimite);
+    const sistema = construirSistema(await deps.contenido().catch(() => ({})), reserva.instrucciones, reserva.mensajeLimite, fotos.bloque);
     const r = await preguntar(f, deps.clave, reserva.modelo, sistema, entrada.mensajes, usos);
     const reply = r.ok ? limpiarRespuesta(r.texto) : "";
     if (!reply) {
@@ -408,7 +469,7 @@ export async function manejarWebChat(req: Request, deps: DependenciasWebChat): P
       await marcarError();
       return local("error", reserva.mensajeLimite);
     }
-    return responder(200, { modo: "ia", reply });
+    return responder(200, conFotos({ modo: "ia", reply }, fotos.web));
   } finally {
     await deps.registrar(usos, { disparador: "web", duracionMs: Date.now() - t0 }).catch(() => {});
   }
