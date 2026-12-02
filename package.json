@@ -13,7 +13,7 @@
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
-    "test:nucleo:db": "node scripts/test-nucleo.mjs && node scripts/test-facturas.mjs && node scripts/test-web-presupuestos.mjs && node scripts/test-trafico-logs-web.mjs && node scripts/test-newsletter.mjs && node scripts/test-rrss.mjs && node scripts/test-web-asistente.mjs && node scripts/test-solo-super-admin.mjs && node scripts/test-visitas.mjs && node scripts/test-proyectos.mjs && node scripts/test-proyectos-presupuesto-web.mjs && node scripts/test-correo-facturas.mjs",
+    "test:nucleo:db": "node scripts/test-nucleo.mjs && node scripts/test-facturas.mjs && node scripts/test-web-presupuestos.mjs && node scripts/test-trafico-logs-web.mjs && node scripts/test-newsletter.mjs && node scripts/test-rrss.mjs && node scripts/test-web-asistente.mjs && node scripts/test-solo-super-admin.mjs && node scripts/test-ocultar-super-admins.mjs && node scripts/test-visitas.mjs && node scripts/test-proyectos.mjs && node scripts/test-proyectos-presupuesto-web.mjs && node scripts/test-correo-facturas.mjs",
     "test:migraciones": "node scripts/comprobar-versiones-migraciones.mjs",
     "test:cambios": "node scripts/tests-cambios.mjs",
     "lint:cambios": "node scripts/lint-cambios.mjs"
