@@ -6,7 +6,8 @@ import { exigirPermiso } from "../_shared/autorizacion.ts";
 import { claveOpenAI } from "../_shared/clave-openai.ts";
 import { ipCliente } from "../_shared/ip-cliente.ts";
 import { registrarUso } from "../_shared/registrar-uso-ia.ts";
-import { CORS, FUNCION, manejarWebChat, type Contenido, type Reserva } from "./logica.ts";
+import { fotoDeBook, fotoDeCatalogo, FUENTES_FOTOS, type FotoConocimiento, type FuenteFotos } from "./fotos.ts";
+import { CORS, FUNCION, manejarWebChat, SIN_FOTOS, type AjustesFotos, type Contenido, type Reserva } from "./logica.ts";
 
 const URL_SB = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -27,6 +28,44 @@ async function leerContenido(): Promise<Contenido> {
   return datos;
 }
 
+// Fotos del chat: también 60 s por instancia y por ajustes (catálogos elegidos o books).
+const fotosCache = new Map<string, { hasta: number; datos: FotoConocimiento[] }>();
+async function leerFotos(a: AjustesFotos): Promise<FotoConocimiento[]> {
+  const clave = `${a.fuente}:${[...a.catalogos].sort().join(",")}`;
+  const guardado = fotosCache.get(clave);
+  if (guardado && guardado.hasta > Date.now()) return guardado.datos;
+  let datos: FotoConocimiento[] = [];
+  if (a.fuente === "catalogos" && a.catalogos.length) {
+    const { data, error } = await admin.from("chat_fotos_conocimiento")
+      .select("id, catalogo_id, categoria, modelo, atributos, palabras_clave, imagen, ancho, alto, orden")
+      .in("catalogo_id", a.catalogos).eq("activa", true).order("orden").limit(2000);
+    if (error) throw new Error(error.message);
+    datos = (data ?? []).map((f) => fotoDeCatalogo(f as Record<string, unknown>)).filter((f): f is FotoConocimiento => f !== null);
+  } else if (a.fuente === "books") {
+    const { data: books, error } = await admin.from("web_albumes").select("id, titulo, descripcion, servicio").eq("publicado", true);
+    if (error) throw new Error(error.message);
+    const porId = new Map((books ?? []).map((b) => [b.id as string, b]));
+    if (porId.size) {
+      const { data: fotos, error: e2 } = await admin.from("web_fotos")
+        .select("id, album_id, ruta, titulo, alt, ancho, alto, orden").eq("publicado", true).in("album_id", [...porId.keys()]).limit(3000);
+      if (e2) throw new Error(e2.message);
+      datos = (fotos ?? []).map((f) => fotoDeBook(
+        { id: f.id, url: `${URL_SB}/storage/v1/object/public/web-fotos/${f.ruta}`, titulo: f.titulo, alt: f.alt, orden: f.orden, ancho: f.ancho, alto: f.alto },
+        porId.get(f.album_id as string)!,
+      ));
+    }
+  }
+  fotosCache.set(clave, { hasta: Date.now() + 60_000, datos });
+  return datos;
+}
+
+/** Ajustes de fotos que devuelve web_asistente_reservar (si faltan o no son válidos, sin fotos). */
+function ajustesFotos(r: { fotos_fuente?: unknown; fotos_catalogos?: unknown } | null): AjustesFotos {
+  if (!r || !FUENTES_FOTOS.includes(r.fotos_fuente as FuenteFotos)) return SIN_FOTOS;
+  const catalogos = Array.isArray(r.fotos_catalogos) ? r.fotos_catalogos.filter((c): c is string => typeof c === "string") : [];
+  return { fuente: r.fotos_fuente as FuenteFotos, catalogos };
+}
+
 Deno.serve((req: Request) =>
   manejarWebChat(req, {
     clave: claveOpenAI("chatweb"),
@@ -36,13 +75,17 @@ Deno.serve((req: Request) =>
     async reservar(ipHash, prueba): Promise<Reserva> {
       const { data, error } = await admin.rpc("web_asistente_reservar", { p_ip_hash: ipHash, p_prueba: prueba });
       if (error) throw new Error(error.message);
-      const r = data as { ok?: boolean; id?: number; modelo?: string; instrucciones?: string; motivo?: string; mensaje_limite?: string } | null;
+      const r = data as {
+        ok?: boolean; id?: number; modelo?: string; instrucciones?: string; motivo?: string; mensaje_limite?: string;
+        fotos_fuente?: unknown; fotos_catalogos?: unknown;
+      } | null;
       const mensajeLimite = typeof r?.mensaje_limite === "string" ? r.mensaje_limite : null;
+      const fotos = ajustesFotos(r);
       if (r?.ok === true && typeof r.modelo === "string") {
-        return { ok: true, id: typeof r.id === "number" ? r.id : null, modelo: r.modelo, instrucciones: r.instrucciones ?? "", mensajeLimite };
+        return { ok: true, id: typeof r.id === "number" ? r.id : null, modelo: r.modelo, instrucciones: r.instrucciones ?? "", mensajeLimite, fotos };
       }
       if (r?.ok === false && (r.motivo === "apagado" || r.motivo === "limite_ip" || r.motivo === "limite_dia" || r.motivo === "limite_gasto")) {
-        return { ok: false, motivo: r.motivo, mensajeLimite };
+        return { ok: false, motivo: r.motivo, mensajeLimite, fotos };
       }
       throw new Error("Respuesta inesperada de web_asistente_reservar");
     },
@@ -51,5 +94,6 @@ Deno.serve((req: Request) =>
     },
     contenido: leerContenido,
     registrar: (uso, opciones) => registrarUso(uso, { ...opciones, cliente: admin }),
+    fotos: leerFotos,
   }),
 );
