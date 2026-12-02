@@ -2,6 +2,16 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.26.0] - 2026-12-02
+
+Objetivo: Facturas: solo PDF, sin promociones, descartar lo que no es factura e inventario de Drive sin IA
+
+### Añadido
+- Facturas: solo PDF, sin promociones, descartar lo que no es factura e inventario de Drive sin IA ([93159cb](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/93159cb906ed062757f86b6b984fb3ae9cb9eba7))
+
+### Cambiado
+- Facturas: importar desde Drive mira las carpetas de 25 en 25 y admite muchas más ([635b57d](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/635b57dd181695cb601ef311c50783406fe3a35c))
+
 ## [1.25.0] - 2026-12-01
 
 Objetivo: Chat de Proyectos: referencias de producto, búsqueda por código e historial de conversaciones

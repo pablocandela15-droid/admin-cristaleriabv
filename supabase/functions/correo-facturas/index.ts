@@ -135,21 +135,21 @@ async function sha256(b: Uint8Array): Promise<string> {
 
 /** Lectura de carpetas de Drive con el ClienteDrive del panel (necesita drive.readonly o drive). */
 function lectorDrive(c: ClienteDrive): DriveLector {
-  const campos = "nextPageToken,files(id,name,mimeType,size,createdTime,description,trashed)";
+  const campos = "nextPageToken,files(id,name,mimeType,size,createdTime,description,trashed,parents,md5Checksum)";
   return {
     alcances: async () => (await c.token()).alcances,
     metadatos: (id) => c.metadatos(id, "id,name,mimeType,trashed"),
-    async hijos(carpeta) {
-      const q = `'${carpeta}' in parents and trashed=false`;
+    async hijos(carpetas) {
+      const q = `(${carpetas.map((id) => `'${id}' in parents`).join(" or ")}) and trashed=false`;
       const salida: FicheroListado[] = [];
       let pagina: string | undefined;
       do {
-        const url = `${URL_DRIVE}/files?q=${encodeURIComponent(q)}&fields=${encodeURIComponent(campos)}&pageSize=500` +
+        const url = `${URL_DRIVE}/files?q=${encodeURIComponent(q)}&fields=${encodeURIComponent(campos)}&pageSize=1000` +
           `&supportsAllDrives=true&includeItemsFromAllDrives=true${pagina ? `&pageToken=${encodeURIComponent(pagina)}` : ""}`;
         const j = await c.json<{ files?: FicheroListado[]; nextPageToken?: string }>(url);
         salida.push(...(j.files ?? []));
         pagina = j.nextPageToken;
-      } while (pagina && salida.length < 5000);
+      } while (pagina && salida.length < 50_000);
       return salida;
     },
     descargar: async (id) => (await c.descargar(id)).bytes,
