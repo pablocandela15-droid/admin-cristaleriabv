@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  FICHEROS_EN_PARALELO,
   AYUDA_PERMISO,
   avanzarImportacion,
   comprobarCarpeta,
@@ -187,6 +188,26 @@ describe("avanzarImportacion", () => {
     const r2 = await avanzarImportacion(d, { ...imp, carpetas: [...imp.carpetas], ficheros: [...imp.ficheros] });
     expect(r2).toMatchObject({ leidos: 3, terminada: true });
     expect(new Set(ocr.map((o) => o.nombre)).size).toBe(MAX_FICHEROS_VUELTA + 3);
+  });
+
+  it("lee varios a la vez (FICHEROS_EN_PARALELO) y no pasa dos veces por el OCR copias iguales de la misma tanda", async () => {
+    const { d, imp, ocr, adjuntos } = montar({
+      raiz00000001: [pdf("fA000000001"), pdf("fB00000dup"), pdf("fC00000dup"), pdf("fD000000001"), pdf("fE000000001"), pdf("fF000000001")],
+    });
+    let aLaVez = 0;
+    let maximo = 0;
+    const descargar = d.lector!.descargar;
+    d.lector!.descargar = async (id) => {
+      maximo = Math.max(maximo, ++aLaVez);
+      await new Promise((r) => setTimeout(r, 5));
+      aLaVez--;
+      return descargar(id);
+    };
+    const r = await avanzarImportacion(d, { ...imp, carpetas: [...imp.carpetas] });
+    expect(maximo).toBe(FICHEROS_EN_PARALELO);
+    expect(r).toMatchObject({ leidos: 5, repetidos: 1, terminada: true });
+    expect(ocr).toHaveLength(5);
+    expect(adjuntos.filter((a) => a.estado === "repetido")).toHaveLength(1);
   });
 
   it("un fichero ya importado no se vuelve a leer", async () => {
