@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.26.1] - 2026-12-02
+
+Objetivo: Usuarios: los superadmins solo los ven otros superadmins
+
+### Cambiado
+- Usuarios: los super admins solo los ven otros super admins ([b0a9b62](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/b0a9b62c00f8dc18e770294e4946ffddb3259ff4))
+
 ## [1.26.0] - 2026-12-02
 
 Objetivo: Facturas: solo PDF, sin promociones, descartar lo que no es factura e inventario de Drive sin IA
