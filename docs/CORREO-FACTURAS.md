@@ -20,7 +20,7 @@ Nada se marca como leído ni se borra del buzón (se abre en solo lectura). La p
 *Facturas › Correo y Drive › Importar desde Drive*: se pega el **enlace de una carpeta** de Google Drive (`https://drive.google.com/drive/folders/…`) y se pulsa *Importar*.
 
 1. El panel comprueba que la cuenta de Google conectada puede ver la carpeta y la apunta.
-2. La recorre **con sus subcarpetas** en tandas (una al pulsar y luego cada 5 minutos, hasta 60 ficheros por tanda, leídos de 5 en 5 a la vez, o lo que quepa en el tiempo de la vuelta): cada **PDF** de hasta 10 MB pasa por el OCR (fotos, promociones y carpetas de promociones se saltan) a nombre de quien pegó el enlace (lo ve en *Cargar*). Documentos de Google, hojas de cálculo, etc. se ignoran.
+2. La recorre **con sus subcarpetas** en tandas (una al pulsar y luego cada 5 minutos, hasta 80 ficheros por tanda, leídos de 5 en 5 a la vez, o lo que quepa en el tiempo de la vuelta): cada **PDF** de hasta 10 MB pasa por el OCR (fotos, promociones y carpetas de promociones se saltan) a nombre de quien pegó el enlace (lo ve en *Cargar*). Documentos de Google, hojas de cálculo, etc. se ignoran.
 3. Al terminar el OCR, una **copia** va a `FACTURAS / <Proveedor> / <mes>` exactamente igual que los adjuntos del correo (descripción «Importada de Drive»).
 4. La carpeta original **no se toca**: ni se mueve ni se borra nada. Cada fichero de Drive se importa una sola vez; uno idéntico a otro ya leído sale como «Repetido». Las copias que el panel deja en FACTURAS no se vuelven a importar.
 
