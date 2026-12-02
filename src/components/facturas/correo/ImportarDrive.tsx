@@ -26,6 +26,7 @@ const enMarcha = (i: ImportacionDrive) => i.estado === "pendiente" || i.estado =
 
 /** Resumen del avance: «12 de 40 leídas · 3 repetidas · 1 con error». */
 function textoAvance(i: ImportacionDrive): string {
+  if (i.modo === "inventario") return `Inventario sin IA: ${i.encontrados} ficheros en ${i.carpetas_vistas} carpetas`;
   const partes = [`${i.leidos} de ${i.encontrados} leídas`];
   if (i.repetidos) partes.push(`${i.repetidos} repetida${i.repetidos === 1 ? "" : "s"}`);
   if (i.saltados) partes.push(`${i.saltados} saltada${i.saltados === 1 ? "" : "s"}`);
@@ -62,8 +63,8 @@ export function ImportarDrive() {
         <h2 className="text-base font-semibold">Importar desde Drive</h2>
       </div>
       <p className="mt-2 text-sm text-muted-foreground">
-        Pega el enlace de una carpeta de Google Drive. Se leen con el OCR todos sus PDF y fotos (también los de sus
-        subcarpetas) y una copia de cada uno queda en <span className="font-medium">FACTURAS / Proveedor / Mes</span>.
+        Pega el enlace de una carpeta de Google Drive. Se leen con el OCR todos sus PDF (también los de sus
+        subcarpetas; las fotos y las promociones se saltan) y una copia de cada uno queda en <span className="font-medium">FACTURAS / Proveedor / Mes</span>.
         La carpeta original no se toca.
       </p>
       <form className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={enviar}>

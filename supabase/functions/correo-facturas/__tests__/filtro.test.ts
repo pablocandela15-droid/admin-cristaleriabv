@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  esPromocion,
   carpetaMes,
   carpetaProveedor,
   evaluarAdjunto,
@@ -46,7 +47,10 @@ describe("adjuntos", () => {
     expect(evaluarAdjunto({ nombre: "f.pdf", mime: "application/pdf", bytes: 0, disposicion: null })).toEqual({ ok: false, motivo: "vacio" });
     expect(evaluarAdjunto({ nombre: "logo.png", mime: "image/png", bytes: 4000, disposicion: "inline" })).toEqual({ ok: false, motivo: "imagen_incrustada" });
     expect(evaluarAdjunto({ nombre: null, mime: "image/jpeg", bytes: 400_000, disposicion: "inline" })).toEqual({ ok: false, motivo: "imagen_incrustada" });
-    expect(evaluarAdjunto({ nombre: "foto.jpg", mime: "image/jpeg", bytes: 400_000, disposicion: "attachment" })).toEqual({ ok: true, tipo: "image/jpeg" });
+    // Solo PDF: las fotos ya no se leen.
+    expect(evaluarAdjunto({ nombre: "foto.jpg", mime: "image/jpeg", bytes: 400_000, disposicion: "attachment" })).toEqual({ ok: false, motivo: "imagen" });
+    expect(evaluarAdjunto({ nombre: "Promocion_navidad.pdf", mime: "application/pdf", bytes: 90_000, disposicion: "attachment" })).toEqual({ ok: false, motivo: "promocion" });
+    expect(evaluarAdjunto({ nombre: "Factura R1865.pdf", mime: "application/pdf", bytes: 90_000, disposicion: "attachment" })).toEqual({ ok: true, tipo: "application/pdf" });
   });
   it("nombre de fichero seguro, con extensión", () => {
     const d = new Date("2026-12-01T10:00:00Z");
@@ -68,5 +72,18 @@ describe("carpetas de Drive (como en el restaurante)", () => {
   });
   it("fecha IMAP", () => {
     expect(fechaImap(new Date("2026-11-24T08:00:00Z"))).toBe("24-Nov-2026");
+  });
+});
+
+describe("esPromocion", () => {
+  it("reconoce la publicidad por el asunto o el nombre del fichero", () => {
+    for (const t of ["Ofertas de diciembre", "PROMOCIÓN exclusiva", "Newsletter nº 12", "Catálogo 2027.pdf", "Black Friday -30%", "folleto_vidrios.pdf", "Descuentos para ti"]) {
+      expect(esPromocion(t), t).toBe(true);
+    }
+  });
+  it("no confunde una factura con una promoción", () => {
+    for (const t of ["Factura R1865", "Adjunto factura noviembre", "Albarán 2234.pdf", "Fra. 2026-118 Vidrios Levante", null, ""]) {
+      expect(esPromocion(t), String(t)).toBe(false);
+    }
   });
 });

@@ -2,7 +2,7 @@
 
 *Facturas › Correo y Drive* (solo con «Editar» en Facturas). Se conectan varias cuentas de correo y cada 5 minutos se miran los correos nuevos:
 
-1. Si el **asunto o el texto** dicen **adjunto**, **adjuntado** o **factura** (y familia: adjunta, adjuntamos, facturas…; sin importar tildes ni mayúsculas), se cogen sus adjuntos **PDF, JPG, PNG o WEBP** de hasta 10 MB. Los logos y firmas incrustados (imágenes pequeñas o «inline» sin nombre) se ignoran.
+1. Si el **asunto o el texto** dicen **adjunto**, **adjuntado** o **factura** (y familia: adjunta, adjuntamos, facturas…; sin importar tildes ni mayúsculas), se cogen **solo sus adjuntos PDF** de hasta 10 MB (las fotos no, desde el 2-dic-2026). Las **promociones** se saltan: correo cuyo asunto, o PDF cuyo nombre, dice «promoción», «oferta», «descuento», «newsletter», «catálogo», «folleto», «rebajas»…
 2. Cada adjunto pasa por el **OCR de Facturas** igual que si se subiera en *Cargar*, a nombre de quien dio de alta la cuenta (lo ve en su lista de Cargar; las repetidas quedan en *Pendientes de decidir*).
 3. Cuando el OCR termina, el original se guarda en **Google Drive** con la misma estructura que el restaurante:
 
@@ -10,7 +10,7 @@
    FACTURAS / <Proveedor> / 2026-11 Noviembre / R1865.pdf
    ```
 
-   Proveedor y mes salen de la factura leída. Si el OCR no puede leerla, va a `Sin proveedor / <mes en que llegó el correo>`. Si era una factura repetida, a la carpeta del proveedor de la que ya existía.
+   Proveedor y mes salen de la factura leída. Si el OCR no puede leerla, va a `Sin proveedor / <mes en que llegó el correo>`. Si el OCR dice que **no es una factura** (publicidad, presupuesto…), no va a Drive: queda «No es factura» (`descartado`). Si era una factura repetida, a la carpeta del proveedor de la que ya existía.
 4. Un fichero idéntico que ya había llegado (por otra cuenta o reenviado) no se vuelve a leer: sale como «Repetido».
 
 Nada se marca como leído ni se borra del buzón (se abre en solo lectura). La primera vez se miran los correos de los **últimos 7 días**; después, solo los nuevos.
@@ -20,11 +20,13 @@ Nada se marca como leído ni se borra del buzón (se abre en solo lectura). La p
 *Facturas › Correo y Drive › Importar desde Drive*: se pega el **enlace de una carpeta** de Google Drive (`https://drive.google.com/drive/folders/…`) y se pulsa *Importar*.
 
 1. El panel comprueba que la cuenta de Google conectada puede ver la carpeta y la apunta.
-2. La recorre **con sus subcarpetas** en tandas (una al pulsar y luego cada 5 minutos, hasta 12 ficheros por tanda): cada **PDF, JPG, PNG o WEBP** de hasta 10 MB pasa por el OCR a nombre de quien pegó el enlace (lo ve en *Cargar*). Documentos de Google, hojas de cálculo, etc. se ignoran.
+2. La recorre **con sus subcarpetas** en tandas (una al pulsar y luego cada 5 minutos, hasta 12 ficheros por tanda): cada **PDF** de hasta 10 MB pasa por el OCR (fotos, promociones y carpetas de promociones se saltan) a nombre de quien pegó el enlace (lo ve en *Cargar*). Documentos de Google, hojas de cálculo, etc. se ignoran.
 3. Al terminar el OCR, una **copia** va a `FACTURAS / <Proveedor> / <mes>` exactamente igual que los adjuntos del correo (descripción «Importada de Drive»).
 4. La carpeta original **no se toca**: ni se mueve ni se borra nada. Cada fichero de Drive se importa una sola vez; uno idéntico a otro ya leído sale como «Repetido». Las copias que el panel deja en FACTURAS no se vuelven a importar.
 
 El avance (leídas de encontradas, repetidas, con error) se ve en la misma pestaña; *Parar* corta la importación (lo leído se queda). Tope: 2000 carpetas y 5000 ficheros por importación.
+
+**Inventario sin IA**: una fila de `drive_importaciones` con `modo = 'inventario'` recorre la carpeta igual pero no lee nada con el OCR: apunta cada carpeta y fichero (nombre, tipo, tamaño, md5) en `drive_inventario`, para decidir qué limpiar antes de importar. Se crea a mano (SQL) y avanza con la misma tarea de cada 5 minutos.
 
 **Permiso de Google**: para leer una carpeta que no ha creado el panel, el token de `GOOGLE_REFRESH_TOKEN` tiene que tener el alcance **`drive.readonly`** (o `drive`), además de `drive.file` para subir las copias. Con solo `drive.file` el panel lo dice al pegar el enlace. Si la carpeta es de otra cuenta de Google, compártela con la cuenta del panel.
 

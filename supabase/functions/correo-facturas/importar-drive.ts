@@ -6,12 +6,12 @@
 //  leer). En cada vuelta (cada 5 minutos o al pulsar «Importar»):
 //
 //   · Si hay ficheros en cola, se leen hasta MAX_FICHEROS_VUELTA: se descarga
-//     cada PDF o foto, se guarda una copia en el cubo y se crea su trabajo de
+//     cada PDF (solo PDF; las fotos y las promociones se saltan), se guarda una copia en el cubo y se crea su trabajo de
 //     OCR a nombre de quien pidió la importación. Al terminar el OCR, el paso
 //     de Drive del motor (pasarADrive) deja una COPIA en
 //     FACTURAS / <Proveedor> / AAAA-MM Mes, igual que los del correo.
 //   · Si no, se mira la siguiente carpeta: sus subcarpetas pasan a la cola de
-//     carpetas y sus PDF/fotos a la de ficheros.
+//     carpetas (salvo las de promociones) y sus PDF a la de ficheros.
 //   · Sin nada en cola: terminada.
 //
 //  La carpeta original NO se toca (ni se mueve ni se borra nada). Cada fichero
@@ -22,7 +22,7 @@
 //  Sin Deno ni Supabase: todo llega por parámetro (las pruebas lo simulan).
 // ============================================================================
 
-import { evaluarAdjunto, nombreArchivo, type TipoAdjunto } from "./filtro.ts";
+import { esPromocion, evaluarAdjunto, nombreArchivo, type TipoAdjunto } from "./filtro.ts";
 import type { NuevoAdjunto, Repositorio } from "./motor.ts";
 
 export const MAX_FICHEROS_VUELTA = 12;
@@ -51,6 +51,8 @@ export interface Importacion {
   carpeta_id: string;
   nombre: string;
   creado_por: string | null;
+  /** «importar» (por defecto) o «inventario»: solo apunta lo que hay, sin OCR. */
+  modo?: "importar" | "inventario";
   carpetas: string[];
   ficheros: FicheroCola[];
   carpetas_vistas: number;
@@ -69,6 +71,8 @@ export interface FicheroListado {
   createdTime?: string;
   description?: string;
   trashed?: boolean;
+  parents?: string[];
+  md5Checksum?: string;
 }
 
 /** Lo que se usa de Google Drive para leer (con permiso de lectura de todo Drive). */
@@ -85,6 +89,8 @@ export interface RepoImportaciones {
   reclamar(id: string): Promise<Importacion | null>;
   guardar(id: string, cambios: Partial<Record<string, unknown>>): Promise<void>;
   yaImportado(driveId: string): Promise<boolean>;
+  /** Inventario: apunta las carpetas y ficheros listados (upsert por id). */
+  inventariar(importacionId: string, hijos: readonly FicheroListado[]): Promise<void>;
 }
 
 export interface DependenciasImportar {
@@ -155,6 +161,7 @@ export function repartirHijos(
     if (h.mimeType === TIPO_CARPETA) {
       // No recorrer la carpeta donde dejamos las copias (si se conoce su id; si no, sus ficheros llevan la marca).
       if (carpetaRaiz && h.id === carpetaRaiz) continue;
+      if (esPromocion(h.name)) continue; // «Promociones», «Ofertas», «Catálogos»…
       carpetas.push(h.id);
       continue;
     }
@@ -162,7 +169,7 @@ export function repartirHijos(
     const bytes = Number(h.size ?? 0);
     const ev = evaluarAdjunto({ nombre: h.name, mime: h.mimeType, bytes, disposicion: "attachment" });
     if (!ev.ok) {
-      // Los documentos de Google, hojas, etc. no cuentan como «saltados»: no son facturas.
+      // Documentos de Google, hojas, etc. no cuentan como «saltados»; fotos, promociones y PDF enormes, sí.
       if (ev.motivo !== "tipo") saltados++;
       continue;
     }
@@ -235,7 +242,8 @@ export async function avanzarImportacion(d: DependenciasImportar, imp: Importaci
       ...extra,
     });
   try {
-    if (!imp.creado_por) throw new Error("Quien pidió esta importación ya no existe: vuelve a pegar el enlace.");
+    const inventario = imp.modo === "inventario";
+    if (!imp.creado_por && !inventario) throw new Error("Quien pidió esta importación ya no existe: vuelve a pegar el enlace.");
     if (!d.lector) throw new Error("Falta conectar Google Drive (secretos GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y GOOGLE_REFRESH_TOKEN).");
     let leidosVuelta = 0;
     while (leidosVuelta < MAX_FICHEROS_VUELTA) {
@@ -269,6 +277,18 @@ export async function avanzarImportacion(d: DependenciasImportar, imp: Importaci
       const lote = estado.carpetas.slice(0, CARPETAS_POR_CONSULTA);
       if (!lote.length) break;
       const hijos = await d.lector.hijos(lote);
+      if (inventario) {
+        // Sin OCR: se apunta todo lo que hay y se sigue por las subcarpetas.
+        const vivos = hijos.filter((h) => !h.trashed);
+        await d.imp.inventariar(imp.id, vivos);
+        const subcarpetas = vivos.filter((h) => h.mimeType === TIPO_CARPETA).map((h) => h.id);
+        estado.carpetas.splice(0, lote.length);
+        estado.carpetas_vistas += lote.length;
+        estado.carpetas.push(...subcarpetas.slice(0, Math.max(0, MAX_CARPETAS - estado.carpetas_vistas - estado.carpetas.length)));
+        estado.encontrados += vivos.length - subcarpetas.length;
+        await guardar({ lease_hasta: new Date(Date.now() + 240_000).toISOString() });
+        continue;
+      }
       const r = repartirHijos(hijos, d.carpetaRaiz);
       estado.carpetas.splice(0, lote.length);
       estado.carpetas_vistas += lote.length;

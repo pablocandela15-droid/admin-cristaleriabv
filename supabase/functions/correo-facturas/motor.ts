@@ -19,7 +19,7 @@
 //  Sin Deno ni Supabase: todo llega por `Dependencias` (las pruebas lo simulan).
 // ============================================================================
 
-import { evaluarAdjunto, fechaImap, nombreArchivo, palabraClave, rutaDrive, CARPETA_RAIZ, type TipoAdjunto, textoDeHtml } from "./filtro.ts";
+import { esPromocion, evaluarAdjunto, fechaImap, nombreArchivo, palabraClave, rutaDrive, CARPETA_RAIZ, type TipoAdjunto, textoDeHtml } from "./filtro.ts";
 import type { ClienteImap } from "./imap.ts";
 
 export const DIAS_PRIMERA_VEZ = 7;
@@ -97,6 +97,8 @@ export interface AdjuntoPendiente {
 /** Lo que hace falta saber del trabajo de OCR de un adjunto para llevarlo a Drive. */
 export interface EstadoLectura {
   estado: string;
+  /** El OCR dijo que no es una factura de proveedor (publicidad, albarán, presupuesto…): no va a FACTURAS. */
+  noEsFactura?: boolean;
   facturaId: number | null;
   proveedor: string | null;
   fecha: string | null;
@@ -153,7 +155,7 @@ export interface ResumenCuenta {
 }
 
 export interface ResumenVuelta {
-  drive: { subidos: number; esperando: number; errores: number; sinDrive: boolean };
+  drive: { subidos: number; esperando: number; errores: number; descartados: number; sinDrive: boolean };
   cuentas: ResumenCuenta[];
 }
 
@@ -170,7 +172,7 @@ export function descripcionCopia(origen: string | null | undefined): string {
 const TERMINADOS = new Set(["completado", "duplicado", "fallido", "cancelado"]);
 
 export async function pasarADrive(d: Dependencias): Promise<ResumenVuelta["drive"]> {
-  const r = { subidos: 0, esperando: 0, errores: 0, sinDrive: !d.drive };
+  const r = { subidos: 0, esperando: 0, errores: 0, descartados: 0, sinDrive: !d.drive };
   const pendientes = await d.repo.adjuntosPendientes(30);
   if (!pendientes.length) return r;
   if (!d.drive) {
@@ -188,6 +190,12 @@ export async function pasarADrive(d: Dependencias): Promise<ResumenVuelta["drive
       if (!l) throw new Error("El trabajo de OCR ya no existe");
       if (!TERMINADOS.has(l.estado) && !perdido) {
         r.esperando++;
+        continue;
+      }
+      if (l.noEsFactura) {
+        await d.repo.actualizarAdjunto(a.id, { estado: "descartado", copia_path: null, error: "No es una factura: no se guarda en Drive" });
+        if (a.copia_path) await d.repo.borrarCopia(a.copia_path).catch((e) => d.log?.(`[drive] copia ${a.copia_path}: ${mensaje(e)}`));
+        r.descartados++;
         continue;
       }
       if (!a.copia_path) throw new Error("No se guardó la copia del adjunto");
@@ -296,6 +304,8 @@ async function tratarCorreo(
   const m = await d.parsear(bruto);
   const palabra = palabraClave(m.asunto, m.texto, textoDeHtml(m.html));
   if (!palabra) return;
+  // Una promoción («Ofertas de diciembre», «Newsletter»…) no es una factura aunque diga «adjunto».
+  if (esPromocion(m.asunto)) return;
   res.conPalabra++;
   const recibido = m.fecha && !Number.isNaN(m.fecha.getTime()) ? m.fecha : (d.ahora ?? (() => new Date()))();
   for (const adj of m.adjuntos) {

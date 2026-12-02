@@ -61,7 +61,7 @@ describe("permisos y carpeta", () => {
 });
 
 describe("repartirHijos", () => {
-  it("subcarpetas a la cola; PDF y fotos a leer; lo demás fuera", () => {
+  it("subcarpetas a la cola; solo PDF a leer; fotos, promociones y lo demás fuera", () => {
     const r = repartirHijos([
       { id: "carpetaA0001", name: "Enero", mimeType: TIPO_CARPETA },
       { id: "raizFACT0001", name: "FACTURAS", mimeType: TIPO_CARPETA },
@@ -72,11 +72,13 @@ describe("repartirHijos", () => {
       { id: "xlsx00000001", name: "cuentas.xlsx", mimeType: "application/vnd.ms-excel", size: "9000" },
       { id: "copia0000001", name: "R1.pdf", mimeType: "application/pdf", size: "9000", description: descripcionCopia("correo") },
       { id: "enorme000001", name: "escaneo.pdf", mimeType: "application/pdf", size: String(40 * 1024 * 1024) },
+      { id: "promo0000001", name: "Ofertas_diciembre.pdf", mimeType: "application/pdf", size: "90000" },
+      { id: "promoCarp001", name: "Promociones", mimeType: TIPO_CARPETA },
     ], "raizFACT0001");
     expect(r.carpetas).toEqual(["carpetaA0001"]);
-    expect(r.ficheros.map((f) => f.id)).toEqual(["pdf000000001", "foto00000001"]);
+    expect(r.ficheros.map((f) => f.id)).toEqual(["pdf000000001"]);
     expect(r.ficheros[0]).toMatchObject({ nombre: "R1865.pdf", mime: "application/pdf", bytes: 120000, creado: "2026-01-10T10:00:00Z" });
-    expect(r.saltados).toBe(2); // la imagen pequeña y el PDF enorme
+    expect(r.saltados).toBe(4); // la foto, la imagen pequeña, el PDF enorme y la promoción
   });
 });
 
@@ -87,6 +89,7 @@ function montar(arbol: Record<string, FicheroListado[]>, opciones: { creado_por?
   const ocr: Array<{ usuario: string; nombre: string }> = [];
   const descargados: string[] = [];
   const consultas: string[][] = [];
+  const inventario: string[] = [];
   let n = 0;
   const imp: Importacion = {
     id: "imp-1", carpeta_id: "raiz00000001", nombre: "Facturas viejas", creado_por: opciones.creado_por === undefined ? "u1" : opciones.creado_por,
@@ -134,6 +137,7 @@ function montar(arbol: Record<string, FicheroListado[]>, opciones: { creado_por?
         Object.assign(imp, c);
       },
       yaImportado: async (id) => adjuntos.some((a) => a.drive_origen_id === id),
+      inventariar: async (_id, hs) => void inventario.push(...hs.map((h) => h.id)),
     },
     lector: {
       alcances: async () => [LECTURA],
@@ -150,7 +154,7 @@ function montar(arbol: Record<string, FicheroListado[]>, opciones: { creado_por?
     sha256: async (b) => createHash("sha256").update(b).digest("hex"),
     ahora: () => new Date("2026-12-01T10:00:00Z"),
   };
-  return { d, imp, adjuntos, ocr, descargados, guardados, consultas };
+  return { d, imp, adjuntos, ocr, descargados, guardados, consultas, inventario };
 }
 
 const pdf = (id: string, nombre = `${id}.pdf`): FicheroListado => ({ id, name: nombre, mimeType: "application/pdf", size: "30000", createdTime: "2025-03-01T09:00:00Z" });
@@ -236,6 +240,20 @@ describe("avanzarImportacion", () => {
     }
     expect(imp).toMatchObject({ estado: "terminada", carpetas_vistas: 61, encontrados: 60, leidos: 60 });
     expect(consultas.map((c) => c.length)).toEqual([1, 25, 25, 10]);
+  });
+
+  it("inventario: apunta todo lo que hay, sin descargar ni pasar nada por el OCR", async () => {
+    const { d, imp, inventario, ocr, descargados } = montar({
+      raiz00000001: [pdf("fA000000001"), { id: "sub000000001", name: "2025", mimeType: TIPO_CARPETA },
+        { id: "foto00000001", name: "ticket.jpg", mimeType: "image/jpeg", size: "300000" }],
+      sub000000001: [pdf("fB000000001")],
+    }, { creado_por: null });
+    const r = await avanzarImportacion(d, { ...imp, modo: "inventario", carpetas: [...imp.carpetas] });
+    expect(r).toMatchObject({ terminada: true, error: null, leidos: 0 });
+    expect(inventario.sort()).toEqual(["fA000000001", "fB000000001", "foto00000001", "sub000000001"]);
+    expect(ocr).toEqual([]);
+    expect(descargados).toEqual([]);
+    expect(imp).toMatchObject({ estado: "terminada", carpetas_vistas: 2, encontrados: 3 });
   });
 
   it("vueltaImportaciones salta las que ya lee otro", async () => {
