@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.29.5] - 2026-12-02
+
+Objetivo: Bajar el ritmo del OCR para no saturar la base de datos
+
+### Cambiado
+- Correo-facturas: ritmo más suave para no saturar la base de datos ([6c171a8](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/6c171a8c34787aeceb2492e9d28f7e7758af8e94))
+
 ## [1.29.4] - 2026-12-02
 
 Objetivo: Que la copia a Drive no deje sin tiempo a la importación de facturas
