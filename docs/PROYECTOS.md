@@ -72,5 +72,6 @@ uso interno), con `chat_catalogos_resumen()`. Quien edita Proyectos importa text
 `chat_catalogos_importar` y los quita con `chat_catalogos_quitar`. **Las tarifas con precios propios se importan así, nunca
 como migración en el repositorio.** `catalogos_paginas` sale de la auditoría. Migración `20261202210000_catalogos_conocimiento.sql`.
 
-Facturas también es una pestaña de Proyectos (para quien tiene permiso de Facturas): muestra `ContenidoFacturas`, lo
+Facturas es una pestaña de Proyectos (para quien tiene permiso de Facturas) y ya no sale en el menú lateral si se ve Proyectos;
+`/facturas` redirige a `/proyectos?pestana=facturas` conservando la URL (`RutaFacturas`). La pestaña muestra `ContenidoFacturas`, lo
 mismo que `/facturas`, que sigue existiendo para los enlaces y para quien solo tiene Facturas.

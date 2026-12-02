@@ -67,7 +67,10 @@ export function AppSidebar() {
     // Ser "admin" ya no da acceso a todo lo demás: solo un super admin lo ve
     // todo pase lo que pase en la tabla de permisos.
     return tienePermisoModulo(modulo, permissions, isSuperAdmin);
-  }).map((modulo) => ({
+  })
+    // Facturas es una pestaña de Proyectos: si ve Proyectos, no sale aparte (quien solo tiene Facturas, sí).
+    .filter((modulo, _i, lista) => modulo.clave !== "facturas" || !lista.some((m) => m.clave === "proyectos" && moduloActivo(m, isEnabled)))
+    .map((modulo) => ({
     title: modulo.nombre,
     url: modulo.rutas[0],
     icon: modulo.icono,

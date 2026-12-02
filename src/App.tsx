@@ -15,6 +15,7 @@ import { rutaServicios } from "@/components/servicios/pestanas";
 import { PanelLayout, CargandoContenido } from "@/components/PanelLayout";
 import { CARGADORES_SECCION } from "@/lib/precargaSecciones";
 import { ColaSubidaProvider } from "@/components/facturas/ColaSubidaProvider";
+import { RutaFacturas } from "@/components/facturas/RutaFacturas";
 import Auth from "./pages/Auth";
 const Dashboard = lazy(CARGADORES_SECCION["/dashboard"]);
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -160,7 +161,7 @@ const App = () => (
                     {/* Con solo «Facturas · Subida» se entra a la pestaña Cargar. */}
                     {/* Proyectos (clientes, presupuesto al cliente, facturas asignadas y beneficio): «Ver» consulta, «Editar» todo. */}
                     <Route path="/proyectos" element={pagina(<Proyectos />, "proyectos")} />
-                    <Route path="/facturas" element={pagina(<Facturas />, ["facturas", "facturas_subida"])} />
+                    <Route path="/facturas" element={pagina(<RutaFacturas><Facturas /></RutaFacturas>, ["facturas", "facturas_subida"])} />
                     {/* La web: una pestaña por sección (Fotos, Tarifas, Contenido). */}
                     <Route path="/web" element={pagina(<Web />, ["web_fotos", "web_tarifas", "web_contenido", "presupuestos"])} />
                     {/* Visitas técnicas (reservas de la web, Google Calendar y rutas): «Ver» consulta, «Editar» todo. */}
