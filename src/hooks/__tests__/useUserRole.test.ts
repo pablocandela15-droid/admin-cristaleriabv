@@ -120,7 +120,7 @@ describe("useUserRole", () => {
 
   it("devuelve rol admin y loading=false para super admin sin esperar a Supabase", async () => {
     vi.mocked(useAuth).mockReturnValue({
-      user: mockUser("miguelsantiagores@gmail.com") as any,
+      user: mockUser("usuario.prueba@example.com") as any,
       session: null,
       loading: false,
       signUp: vi.fn(),

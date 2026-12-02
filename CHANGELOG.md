@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.28.1] - 2026-12-02
+
+Objetivo: Publicar en la web lo pendiente (1.26.1 a 1.28.0) y correo ficticio en una prueba
+
+### Otros
+- Usuarios: correo ficticio en la prueba de roles ([212787f](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/212787fb96766166ff135cf463c2bd4c24b0ed98))
+
 ## [1.28.0] - 2026-12-02
 
 Objetivo: Proyectos: Conocimiento en el chat, importar catálogos desde el panel y Facturas como pestaña
