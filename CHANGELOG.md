@@ -2,6 +2,16 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.29.1] - 2026-12-02
+
+Objetivo: Importar desde Drive más rápido (60 facturas por vuelta)
+
+### Cambiado
+- Facturas: importar desde Drive hasta 60 facturas por vuelta ([6bcf75b](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/6bcf75b06849f73464f28042af501173e44cb06b))
+
+### Otros
+- Facturas: la prueba de lotes de 25 no depende del tamaño de la tanda ([17920fe](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/17920fe62d2dc2e72a482d722958b61528a139da))
+
 ## [1.29.0] - 2026-12-02
 
 Objetivo: Facturas fuera del menú lateral, como pestaña de Proyectos

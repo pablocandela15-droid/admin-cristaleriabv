@@ -25,7 +25,7 @@
 import { esPromocion, evaluarAdjunto, nombreArchivo, type TipoAdjunto } from "./filtro.ts";
 import type { NuevoAdjunto, Repositorio } from "./motor.ts";
 
-export const MAX_FICHEROS_VUELTA = 12;
+export const MAX_FICHEROS_VUELTA = 60;
 export const MAX_CARPETAS = 30000;
 export const MAX_FICHEROS = 100000;
 /** Carpetas que se miran a la vez (una sola consulta a Drive: 'a' in parents or 'b' in parents…). */
