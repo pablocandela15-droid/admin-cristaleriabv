@@ -1,6 +1,6 @@
 # Facturas que llegan por correo (y desde una carpeta de Drive)
 
-*Facturas › Correo y Drive* (solo con «Editar» en Facturas). Se conectan varias cuentas de correo y cada 5 minutos se miran los correos nuevos:
+*Facturas › Correo y Drive* (solo con «Editar» en Facturas). Se conectan varias cuentas de correo y cada hora se miran los correos nuevos:
 
 1. Si el **asunto o el texto** dicen **adjunto**, **adjuntado** o **factura** (y familia: adjunta, adjuntamos, facturas…; sin importar tildes ni mayúsculas), se cogen **solo sus adjuntos PDF** de hasta 10 MB (las fotos no, desde el 2-dic-2026). Las **promociones** se saltan: correo cuyo asunto, o PDF cuyo nombre, dice «promoción», «oferta», «descuento», «newsletter», «catálogo», «folleto», «rebajas»…
 2. Cada adjunto pasa por el **OCR de Facturas** igual que si se subiera en *Cargar*, a nombre de quien dio de alta la cuenta (lo ve en su lista de Cargar; las repetidas quedan en *Pendientes de decidir*).
@@ -27,6 +27,10 @@ Nada se marca como leído ni se borra del buzón (se abre en solo lectura). La p
 El avance (leídas de encontradas, repetidas, con error) se ve en la misma pestaña; *Parar* corta la importación (lo leído se queda). Tope: 2000 carpetas y 5000 ficheros por importación.
 
 **Inventario sin IA**: una fila de `drive_importaciones` con `modo = 'inventario'` recorre la carpeta igual pero no lee nada con el OCR: apunta cada carpeta y fichero (nombre, tipo, tamaño, md5) en `drive_inventario`, para decidir qué limpiar antes de importar. Se crea a mano (SQL) y avanza con la misma tarea de cada 5 minutos.
+
+**Remitentes que no se leen**: `correo_remitentes_excluidos` (de serie google.com, openai.com y chatgpt.com) se edita en el panel, en «Remitentes que no se leen». Cada patrón es una dirección, un dominio (incluye subdominios) o `@dominio`; esos correos se saltan aunque digan «factura».
+
+**Apartar lo que no es factura (sin IA)**: tras el inventario, se pone con SQL `drive_inventario.destino` (`_NO_FACTURAS`, `_CATALOGOS_Y_TARIFAS`…) en lo que hay que quitar de en medio. En cada vuelta, `limpiar-drive.ts` lo **mueve** (no borra nada) a esa carpeta, creada junto a la inventariada; lo que estaba en una subcarpeta va a otra con el mismo nombre dentro del destino. Se apunta `movido_at` y `movido_a`; con `clase = 'devolver'` vuelve a su sitio. Si una carpeta entera se aparta, sus hijos no se marcan (se van con ella).
 
 **Permiso de Google**: para leer una carpeta que no ha creado el panel, el token de `GOOGLE_REFRESH_TOKEN` tiene que tener el alcance **`drive.readonly`** (o `drive`), además de `drive.file` para subir las copias. Con solo `drive.file` el panel lo dice al pegar el enlace. Si la carpeta es de otra cuenta de Google, compártela con la cuenta del panel.
 

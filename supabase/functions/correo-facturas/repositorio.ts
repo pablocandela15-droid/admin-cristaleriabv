@@ -12,12 +12,13 @@ import { STORAGE_BUCKET } from "../procesar-factura/archivo.ts";
 import { extension, type TipoAdjunto } from "./filtro.ts";
 import type { AdjuntoPendiente, Cuenta, EstadoLectura, NuevoAdjunto, Repositorio } from "./motor.ts";
 import type { Importacion, RepoImportaciones } from "./importar-drive.ts";
+import type { Apartado, RepoLimpieza } from "./limpiar-drive.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Supa = any;
 
 const COLUMNAS_CUENTA =
-  "id, nombre, email, servidor, puerto, usuario, carpeta, creado_por, uid_validity, ultimo_uid, correos_revisados, adjuntos_leidos";
+  "id, nombre, email, servidor, puerto, usuario, carpeta, creado_por, uid_validity, ultimo_uid, correos_revisados, adjuntos_leidos, revisado_at";
 
 function falla(contexto: string, error: { message?: string } | null | undefined): never {
   throw new Error(`${contexto}: ${error?.message ?? "error desconocido"}`);
@@ -25,6 +26,12 @@ function falla(contexto: string, error: { message?: string } | null | undefined)
 
 export function crearRepositorio(supabase: Supa, modeloOcr: () => Promise<string>): Repositorio {
   return {
+    async remitentesExcluidos(): Promise<string[]> {
+      const { data, error } = await supabase.from("correo_remitentes_excluidos").select("patron");
+      if (error) falla("remitentes excluidos", error);
+      return (data ?? []).map((r: { patron: string }) => r.patron);
+    },
+
     async cuentasActivas(): Promise<Cuenta[]> {
       const { data, error } = await supabase.from("correo_cuentas").select(COLUMNAS_CUENTA).eq("activa", true).order("created_at");
       if (error) falla("cuentas", error);
@@ -188,5 +195,58 @@ export function crearRepoImportaciones(supabase: Supa): RepoImportaciones {
       if (error) falla("buscar importados", error);
       return (count ?? 0) > 0;
     },
+  };
+}
+
+/** Apartar lo que no es factura (limpiar-drive.ts) sobre drive_inventario. */
+export function crearRepoLimpieza(supabase: Supa): RepoLimpieza {
+  const raices = new Map<string, string>();
+  const raizDe = async (importacionId: string): Promise<string> => {
+    const ya = raices.get(importacionId);
+    if (ya) return ya;
+    const { data, error } = await supabase.from("drive_importaciones").select("carpeta_id").eq("id", importacionId).single();
+    if (error) falla("carpeta inventariada", error);
+    raices.set(importacionId, data.carpeta_id);
+    return data.carpeta_id;
+  };
+  const marcar = async (id: string, cambios: Record<string, unknown>) => {
+    const { error } = await supabase.from("drive_inventario").update(cambios).eq("id", id);
+    if (error) falla("apuntar movimiento", error);
+  };
+  return {
+    async pendientes(max): Promise<Apartado[]> {
+      const cols = "id, nombre, padre, destino, clase, movido_a, importacion_id";
+      const devolver = await supabase.from("drive_inventario").select(cols)
+        .eq("clase", "devolver").not("movido_at", "is", null).is("error_mov", null).limit(max);
+      if (devolver.error) falla("pendientes de devolver", devolver.error);
+      const resto = Math.max(0, max - (devolver.data?.length ?? 0));
+      const mover = resto
+        ? await supabase.from("drive_inventario").select(cols)
+          .not("destino", "is", null).is("movido_at", null).is("error_mov", null)
+          .or("clase.is.null,clase.neq.devolver").order("padre").limit(resto)
+        : { data: [], error: null };
+      if (mover.error) falla("pendientes de mover", mover.error);
+      const filas = [...(devolver.data ?? []), ...(mover.data ?? [])];
+      const salida: Apartado[] = [];
+      for (const f of filas) salida.push({ ...f, raiz: await raizDe(f.importacion_id) });
+      return salida;
+    },
+    async nombreCarpeta(id) {
+      const { data, error } = await supabase.from("drive_inventario").select("nombre").eq("id", id).maybeSingle();
+      if (error) falla("nombre de carpeta", error);
+      return data?.nombre ?? null;
+    },
+    async carpeta(clave) {
+      const { data, error } = await supabase.from("drive_limpieza_carpetas").select("carpeta_id").eq("clave", clave).maybeSingle();
+      if (error) falla("carpeta destino", error);
+      return data?.carpeta_id ?? null;
+    },
+    async guardarCarpeta(clave, id) {
+      const { error } = await supabase.from("drive_limpieza_carpetas").upsert({ clave, carpeta_id: id }, { onConflict: "clave" });
+      if (error) falla("guardar carpeta destino", error);
+    },
+    movido: (id, hacia) => marcar(id, { movido_at: new Date().toISOString(), movido_a: hacia }),
+    devuelto: (id) => marcar(id, { movido_at: null, movido_a: null, destino: null, clase: null }),
+    fallo: (id, error) => marcar(id, { error_mov: error.slice(0, 500) }),
   };
 }
