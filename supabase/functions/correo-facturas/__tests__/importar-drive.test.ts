@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   FICHEROS_EN_PARALELO,
   AYUDA_PERMISO,
@@ -16,7 +16,7 @@ import {
   TIPO_CARPETA,
   vueltaImportaciones,
 } from "../importar-drive.ts";
-import { descripcionCopia, DRIVE_EN_PARALELO, type NuevoAdjunto, pasarADrive, type Dependencias } from "../motor.ts";
+import { descripcionCopia, DRIVE_EN_PARALELO, MS_DRIVE_VUELTA, type NuevoAdjunto, pasarADrive, type Dependencias } from "../motor.ts";
 
 const ID = "1AbCdEfGhIjKlMnOpQrStUv";
 const LECTURA = "https://www.googleapis.com/auth/drive.readonly";
@@ -345,4 +345,36 @@ describe("después del OCR, la copia va a FACTURAS / Proveedor / Mes", () => {
     expect(creadas).toEqual(["root/FACTURAS", "id-FACTURAS/Vidrios Levante", "id-FACTURAS/Vidrios Levante/2025-03 Marzo"]);
     expect(adjuntos.every((a) => a.estado === "guardado")).toBe(true);
   });
+
+  it("la copia a Drive no pasa de MS_DRIVE_VUELTA: deja tiempo a las importaciones", async () => {
+    const pdfs = Array.from({ length: 12 }, (_, i) => pdf(`f${String(i).padStart(10, "0")}`));
+    const { d } = montar({ raiz00000001: pdfs });
+    await avanzarImportacion(d, { ...(await d.imp.reclamar("imp-1"))! });
+    let reloj = 1_000_000;
+    const ahora = vi.spyOn(Date, "now").mockImplementation(() => reloj);
+    try {
+      const dm: Dependencias = {
+        repo: d.repo,
+        drive: {
+          asegurarCarpeta: async (nombre, padre) => `${padre}/${nombre}`,
+          asegurarRuta: async () => Promise.reject(new Error("no se usa")),
+          subir: async () => {
+            reloj += MS_DRIVE_VUELTA / 2;
+            return { id: "driveFile1234" };
+          },
+        },
+        abrirImap: async () => Promise.reject(new Error("no")),
+        descifrar: async () => "",
+        parsear: async () => Promise.reject(new Error("no")),
+        sha256: d.sha256,
+        limite: reloj + 10 * MS_DRIVE_VUELTA,
+      };
+      const r = await pasarADrive(dm);
+      // Primera tanda (5) dentro del tope; tras ella el reloj ya lo ha pasado.
+      expect(r.subidos).toBe(DRIVE_EN_PARALELO);
+    } finally {
+      ahora.mockRestore();
+    }
+  });
 });
+
