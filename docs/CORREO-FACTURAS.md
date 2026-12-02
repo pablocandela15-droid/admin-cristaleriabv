@@ -1,6 +1,6 @@
 # Facturas que llegan por correo (y desde una carpeta de Drive)
 
-*Facturas › Correo y Drive* (solo con «Editar» en Facturas). Se conectan varias cuentas de correo y cada 5 minutos se miran los correos nuevos:
+*Facturas › Correo y Drive* (solo con «Editar» en Facturas). Se conectan varias cuentas de correo y cada hora se miran los correos nuevos:
 
 1. Si el **asunto o el texto** dicen **adjunto**, **adjuntado** o **factura** (y familia: adjunta, adjuntamos, facturas…; sin importar tildes ni mayúsculas), se cogen **solo sus adjuntos PDF** de hasta 10 MB (las fotos no, desde el 2-dic-2026). Las **promociones** se saltan: correo cuyo asunto, o PDF cuyo nombre, dice «promoción», «oferta», «descuento», «newsletter», «catálogo», «folleto», «rebajas»…
 2. Cada adjunto pasa por el **OCR de Facturas** igual que si se subiera en *Cargar*, a nombre de quien dio de alta la cuenta (lo ve en su lista de Cargar; las repetidas quedan en *Pendientes de decidir*).
