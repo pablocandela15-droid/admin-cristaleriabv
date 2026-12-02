@@ -6,6 +6,40 @@
 //  se pasa de un límite, la web responde en local con las preguntas frecuentes.
 // ============================================================================
 
+import { URL_WEB } from "@/lib/web/contenido";
+
+/** De dónde saca fotos el chat cuando el cliente pide o describe una mampara. */
+export type FuenteFotos = "ninguna" | "catalogos" | "books";
+export const FUENTES_FOTOS: { id: FuenteFotos; nombre: string; nota: string }[] = [
+  { id: "catalogos", nombre: "Catálogos", nota: "Fotos de los catálogos elegidos. En el chat sale solo la foto: sin marca, modelo, textos ni precios." },
+  { id: "books", nombre: "Books de fotos", nota: "Fotos publicadas en Web › Fotos (trabajos vuestros), con el título que les pusiste." },
+  { id: "ninguna", nombre: "Sin fotos", nota: "El chat solo responde con texto." },
+];
+
+/** Un catálogo que se puede elegir para las fotos (los de Proyectos › Conocimiento y los que ya tienen fotos). */
+export interface CatalogoFotos {
+  catalogo_id: string;
+  proveedor: string;
+  titulo: string;
+  /** Fotos cargadas en la base de conocimiento de fotos (0 = aún sin fotos). */
+  fotos: number;
+}
+
+/** Foto que devuelve «Probar» (la misma que vería el cliente). */
+export interface FotoChat {
+  id: string;
+  url: string;
+  alt: string;
+  titulo?: string;
+  ancho?: number;
+  alto?: number;
+}
+
+/** Las fotos de los catálogos las sirve la web (/conocimiento/…): en el panel hace falta su dirección completa. */
+export function urlFotoChat(url: string, web = URL_WEB): string {
+  return url.startsWith("/") ? `${web.replace(/\/$/, "")}${url}` : url;
+}
+
 export interface AjustesAsistente {
   activo: boolean;
   modelo: string;
@@ -15,6 +49,8 @@ export interface AjustesAsistente {
   max_mensajes_dia: number;
   max_mensajes_ip_hora: number;
   gasto_max_mes_usd: number;
+  fotos_fuente: FuenteFotos;
+  fotos_catalogos: string[];
 }
 
 export interface ResumenAsistente {
@@ -85,6 +121,7 @@ export function errorAjustes(a: AjustesAsistente): string | null {
   if (!Number.isFinite(a.gasto_max_mes_usd) || a.gasto_max_mes_usd < LIMITES.gasto.min || a.gasto_max_mes_usd > LIMITES.gasto.max) {
     return `Gasto máximo al mes: entre ${LIMITES.gasto.min} y ${LIMITES.gasto.max} $.`;
   }
+  if (a.fotos_fuente === "catalogos" && !a.fotos_catalogos.length) return "Elige al menos un catálogo para las fotos (o cambia la fuente).";
   return null;
 }
 
@@ -92,7 +129,9 @@ export function mismosAjustes(a: AjustesAsistente, b: AjustesAsistente): boolean
   return a.activo === b.activo && a.modelo === b.modelo && a.instrucciones === b.instrucciones
     && a.mensaje_limite === b.mensaje_limite
     && a.max_mensajes_dia === b.max_mensajes_dia && a.max_mensajes_ip_hora === b.max_mensajes_ip_hora
-    && Number(a.gasto_max_mes_usd) === Number(b.gasto_max_mes_usd);
+    && Number(a.gasto_max_mes_usd) === Number(b.gasto_max_mes_usd)
+    && a.fotos_fuente === b.fotos_fuente
+    && [...a.fotos_catalogos].sort().join("|") === [...b.fotos_catalogos].sort().join("|");
 }
 
 /** Resumen de la base (jsonb) con ceros donde falte algo. */

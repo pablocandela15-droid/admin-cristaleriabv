@@ -10,8 +10,20 @@ vi.mock("https://esm.sh/@supabase/supabase-js@2.57.4", () => ({ createClient: vi
 
 import {
   avisoContacto, construirSistema, contactoOficina, cuerpoOpenAI, datosNegocio, limpiarRespuesta, manejarWebChat, validarEntrada,
-  MODELO_POR_DEFECTO, REGLAS, type DependenciasWebChat, type Reserva,
+  MODELO_POR_DEFECTO, REGLAS, type AjustesFotos, type DependenciasWebChat, type Reserva,
 } from "../logica.ts";
+import type { FotoConocimiento } from "../fotos.ts";
+
+const FOTO_NEGRA: FotoConocimiento = {
+  id: "prov-abatible-negra", origen: "catalogo", url: "/conocimiento/prov/prov-abatible-negra.webp", categoria: "mamparas", grupo: "m1",
+  color: "negro", acabados: ["negro", "plata"], apertura: "abatible", configuracion: "frontal", ubicacion: "ducha", perfileria: "minima",
+  ancho: 300, alto: 400, medidas: { tipo: "frontal", min: 600, max: 1000 },
+};
+const FOTO_BLANCA: FotoConocimiento = {
+  id: "prov-corredera-blanca", origen: "catalogo", url: "/conocimiento/prov/prov-corredera-blanca.webp", categoria: "mamparas", grupo: "m2",
+  color: "blanco", acabados: ["blanco"], apertura: "corredera", configuracion: "frontal", ubicacion: "ducha", perfileria: "completa",
+};
+const CON_FOTOS = { fuente: "catalogos", catalogos: ["prov--cat"] } as const;
 
 const CLAVE = "sk-clave-de-openai-de-pruebas-0123456789";
 const CONTENIDO = {
@@ -36,6 +48,7 @@ function montar(e: {
   clave?: string;
   permiso?: boolean;
   openai?: (cuerpo: Record<string, unknown>, n: number) => Response;
+  fotos?: FotoConocimiento[] | "falla";
 } = {}) {
   const llamadas: Array<Record<string, unknown>> = [];
   let n = 0;
@@ -65,7 +78,15 @@ function montar(e: {
     contenido: async () => CONTENIDO,
     registrar,
   };
-  return { deps, llamadas, reservas, marcados, registrar };
+  const pedidasFotos: AjustesFotos[] = [];
+  if (e.fotos) {
+    deps.fotos = async (a) => {
+      pedidasFotos.push(a);
+      if (e.fotos === "falla") throw new Error("sin tabla");
+      return e.fotos as FotoConocimiento[];
+    };
+  }
+  return { deps, llamadas, reservas, marcados, registrar, pedidasFotos };
 }
 
 const pedir = (cuerpo: unknown) => new Request("https://x.supabase.co/functions/v1/web-chat", { method: "POST", body: JSON.stringify(cuerpo) });
@@ -227,5 +248,69 @@ describe("«Probar» del panel", () => {
     const r = await manejarWebChat(pedir({ ...pregunta(), prueba: true }), m.deps);
     expect(r.status).toBe(502);
     expect((await r.json()).error).toContain("sin saldo");
+  });
+});
+
+describe("fotos en el chat", () => {
+  const conAjustes = (extra: Partial<Extract<Reserva, { ok: true }>> = {}): Reserva =>
+    ({ ok: true, id: 7, modelo: MODELO_POR_DEFECTO, instrucciones: "", fotos: { ...CON_FOTOS, catalogos: [...CON_FOTOS.catalogos] }, ...extra });
+
+  it("si pide una mampara, la respuesta lleva las fotos (solo la foto) y la IA sabe cuáles verá", async () => {
+    const m = montar({ reserva: conAjustes(), fotos: [FOTO_BLANCA, FOTO_NEGRA] });
+    const r = await manejarWebChat(pedir(pregunta("Quiero una mampara negra con la perfilería mínima")), m.deps);
+    const datos = await r.json();
+    expect(datos.modo).toBe("ia");
+    expect(datos.fotos).toEqual([{ id: FOTO_NEGRA.id, url: FOTO_NEGRA.url, alt: expect.stringContaining("perfil negro"), ancho: 300, alto: 400 }]);
+    expect(datos.fotos[0].titulo).toBeUndefined();
+    expect(m.pedidasFotos).toEqual([{ fuente: "catalogos", catalogos: ["prov--cat"] }]);
+    const sistema = (m.llamadas[0].messages as Array<{ content: string }>)[0].content;
+    expect(sistema).toContain("FOTOS QUE VERÁ EL CLIENTE");
+    expect(sistema).toContain("perfilería mínima");
+  });
+
+  it("si no pide nada que enseñar, ni fotos ni bloque", async () => {
+    const m = montar({ reserva: conAjustes(), fotos: [FOTO_NEGRA] });
+    const datos = await (await manejarWebChat(pedir(pregunta("¿Cuánto cuesta una mampara?")), m.deps)).json();
+    expect(datos.fotos).toBeUndefined();
+    expect((m.llamadas[0].messages as Array<{ content: string }>)[0].content).not.toContain("FOTOS QUE VERÁ");
+  });
+
+  it("con la fuente en «ninguna» no carga fotos", async () => {
+    const m = montar({ reserva: conAjustes({ fotos: { fuente: "ninguna", catalogos: [] } }), fotos: [FOTO_NEGRA] });
+    const datos = await (await manejarWebChat(pedir(pregunta("Quiero una mampara negra")), m.deps)).json();
+    expect(datos.fotos).toBeUndefined();
+    expect(m.pedidasFotos).toEqual([]);
+  });
+
+  it("apagado: responde en local pero con las fotos (no gastan IA)", async () => {
+    const m = montar({ reserva: { ok: false, motivo: "apagado", fotos: { fuente: "catalogos", catalogos: ["prov--cat"] } }, fotos: [FOTO_NEGRA] });
+    const datos = await (await manejarWebChat(pedir(pregunta("Quiero una mampara negra")), m.deps)).json();
+    expect(datos).toMatchObject({ modo: "local", motivo: "apagado", fotos: [{ id: FOTO_NEGRA.id }] });
+    expect(m.llamadas).toHaveLength(0);
+  });
+
+  it("si las fotos fallan, el chat responde igual sin fotos", async () => {
+    const m = montar({ reserva: conAjustes(), fotos: "falla" });
+    const datos = await (await manejarWebChat(pedir(pregunta("Quiero una mampara negra")), m.deps)).json();
+    expect(datos.modo).toBe("ia");
+    expect(datos.fotos).toBeUndefined();
+  });
+
+  it("no repite las ya vistas si hay otras que encajan", async () => {
+    const otra = { ...FOTO_NEGRA, id: "prov-abatible-negra-2", grupo: "m3" };
+    const m = montar({ reserva: conAjustes(), fotos: [FOTO_NEGRA, otra] });
+    const datos = await (await manejarWebChat(pedir({ ...pregunta("Quiero una mampara negra"), fotos_vistas: [FOTO_NEGRA.id, "NO VÁLIDO"] }), m.deps)).json();
+    expect(datos.fotos.map((f: { id: string }) => f.id)).toEqual([otra.id]);
+  });
+
+  it("«Probar» usa la fuente y los catálogos del formulario (sin guardar)", async () => {
+    const m = montar({ reserva: conAjustes({ fotos: { fuente: "ninguna", catalogos: [] } }), fotos: [FOTO_NEGRA] });
+    const datos = await (await manejarWebChat(pedir({ ...pregunta("Quiero una mampara negra"), prueba: true, fotos_fuente: "catalogos", fotos_catalogos: ["otro--cat"] }), m.deps)).json();
+    expect(datos.fotos).toHaveLength(1);
+    expect(m.pedidasFotos).toEqual([{ fuente: "catalogos", catalogos: ["otro--cat"] }]);
+    expect(validarEntrada({ ...pregunta(), prueba: true, fotos_fuente: "todas" }).ok).toBe(false);
+    expect(validarEntrada({ ...pregunta(), prueba: true, fotos_fuente: "catalogos", fotos_catalogos: ["Mal Id"] }).ok).toBe(false);
+    const sinPrueba = validarEntrada({ ...pregunta(), fotos_fuente: "books" });
+    expect(sinPrueba.ok && sinPrueba.fotos).toBeNull();
   });
 });
