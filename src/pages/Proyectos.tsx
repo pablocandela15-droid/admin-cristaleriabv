@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { BookOpen, Briefcase, Loader2, MessageSquare, Receipt, Settings2, Users } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -34,6 +34,10 @@ export default function Proyectos() {
   const [params, setParams] = useSearchParams();
   const pedida = params.get("pestana") as Pestana | null;
   const [pestana, setPestana] = useState<Pestana>(pedida && PESTANAS.includes(pedida) ? pedida : "proyectos");
+  // Un enlace a /proyectos?pestana=… estando ya aquí (p. ej. /facturas?tab=cargar, que redirige) cambia de pestaña.
+  useEffect(() => {
+    if (pedida && PESTANAS.includes(pedida)) setPestana(pedida);
+  }, [pedida]);
   const abierto = params.get("id");
   const { canAccess: puedeEditar, loading } = useCanAccessSection("proyectos", "edit");
   const { data: config, isLoading: cargandoConfig } = useConfigProyectos();
