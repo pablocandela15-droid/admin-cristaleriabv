@@ -320,7 +320,7 @@ describe("menú del panel normal · cabecera con el negocio", () => {
       </MemoryRouter>,
     );
     expect(screen.getAllByRole("link").map((l) => l.getAttribute("aria-label"))).toEqual([
-      "Dashboard", "Proyectos", "Facturas", "Web", "Visitas técnicas", "Newsletter", "Usuarios", "Nueva petición", "Ayuda",
+      "Dashboard", "Proyectos", "Web", "Visitas técnicas", "Newsletter", "Usuarios", "Nueva petición", "Ayuda",
     ]);
   });
 });

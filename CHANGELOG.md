@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.29.0] - 2026-12-02
+
+Objetivo: Facturas fuera del menú lateral, como pestaña de Proyectos
+
+### Añadido
+- Proyectos: Facturas fuera del menú lateral, como pestaña de Proyectos ([30e7c60](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/30e7c6095bb0aa98575be7d79dc312a15fcd328f))
+
 ## [1.28.1] - 2026-12-02
 
 Objetivo: Publicar en la web lo pendiente (1.26.1 a 1.28.0) y correo ficticio en una prueba
