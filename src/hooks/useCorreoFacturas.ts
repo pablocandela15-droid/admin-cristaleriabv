@@ -29,7 +29,7 @@ export interface CuentaCorreo {
   created_at: string;
 }
 
-export type EstadoAdjuntoCorreo = "leyendo" | "guardado" | "repetido" | "error";
+export type EstadoAdjuntoCorreo = "leyendo" | "guardado" | "repetido" | "error" | "descartado";
 
 export interface AdjuntoCorreo {
   id: number;
@@ -75,6 +75,8 @@ export interface ImportacionDrive {
   id: string;
   carpeta_id: string;
   nombre: string;
+  /** «inventario»: solo se apuntó lo que hay, sin OCR. */
+  modo?: "importar" | "inventario";
   estado: EstadoImportacion;
   carpetas_vistas: number;
   encontrados: number;
@@ -146,7 +148,7 @@ export function useImportacionesDrive(enabled = true) {
     refetchInterval: (q) => ((q.state.data as ImportacionDrive[] | undefined)?.some((i) => i.estado === "pendiente" || i.estado === "leyendo") ? 15_000 : 60_000),
     queryFn: async (): Promise<ImportacionDrive[]> => {
       const { data, error } = await sb.from("drive_importaciones")
-        .select("id, carpeta_id, nombre, estado, carpetas_vistas, encontrados, leidos, repetidos, saltados, errores, ultimo_error, terminada_at, created_at")
+        .select("id, carpeta_id, nombre, modo, estado, carpetas_vistas, encontrados, leidos, repetidos, saltados, errores, ultimo_error, terminada_at, created_at")
         .order("created_at", { ascending: false })
         .limit(10);
       if (error) throw new Error(error.message);

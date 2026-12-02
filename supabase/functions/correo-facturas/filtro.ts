@@ -6,9 +6,10 @@
 //  · Un correo cuenta si el ASUNTO o el TEXTO dicen «adjunto», «adjuntado»
 //    (y familia: adjunta, adjuntamos, adjuntada…) o «factura» (facturas,
 //    facturación…). Sin tildes ni mayúsculas: «ADJUNTO», «Factúra» valen.
-//  · De ese correo se leen los adjuntos PDF, JPG, PNG y WEBP de hasta 10 MB.
-//    Se descartan las imágenes pequeñas (logos y firmas incrustados en el
-//    cuerpo, < 15 KB) y las de tipo «inline» sin nombre.
+//  · De ese correo se leen SOLO los adjuntos PDF de hasta 10 MB (las fotos,
+//    logos y firmas no: orden de Pablo, 2-dic-2026).
+//  · Las promociones se saltan: correo cuyo asunto, o adjunto cuyo nombre,
+//    dice «promoción», «oferta», «descuento», «newsletter», «catálogo»…
 //  · En Drive cada documento va a FACTURAS / <Proveedor> / AAAA-MM Mes /
 //    <nombre del adjunto>, como en el restaurante. Sin proveedor reconocido:
 //    «Sin proveedor».
@@ -85,19 +86,29 @@ export interface AdjuntoCorreo {
   disposicion: string | null;
 }
 
-export type MotivoDescarte = "tipo" | "grande" | "vacio" | "imagen_incrustada";
+export type MotivoDescarte = "tipo" | "grande" | "vacio" | "imagen_incrustada" | "imagen" | "promocion";
 
-/** Si el adjunto se lee: su tipo; si no, el motivo. */
+/** Si el adjunto se lee: su tipo (solo PDF); si no, el motivo. */
 export function evaluarAdjunto(a: AdjuntoCorreo): { ok: true; tipo: TipoAdjunto } | { ok: false; motivo: MotivoDescarte } {
   const tipo = tipoAdmitido(a.mime, a.nombre);
   if (!tipo) return { ok: false, motivo: "tipo" };
-  if (!(a.bytes > 0)) return { ok: false, motivo: "vacio" };
-  if (a.bytes > MAX_BYTES_ADJUNTO) return { ok: false, motivo: "grande" };
   if (tipo !== "application/pdf") {
     const incrustada = (a.disposicion ?? "").toLowerCase() === "inline" && !a.nombre;
-    if (incrustada || a.bytes < MIN_BYTES_IMAGEN) return { ok: false, motivo: "imagen_incrustada" };
+    return { ok: false, motivo: incrustada || a.bytes < MIN_BYTES_IMAGEN ? "imagen_incrustada" : "imagen" };
   }
+  if (!(a.bytes > 0)) return { ok: false, motivo: "vacio" };
+  if (a.bytes > MAX_BYTES_ADJUNTO) return { ok: false, motivo: "grande" };
+  if (esPromocion(a.nombre)) return { ok: false, motivo: "promocion" };
   return { ok: true, tipo };
+}
+
+/** Palabras de publicidad: «promoción», «oferta», «descuento», «newsletter», «catálogo», «folleto», «rebajas»… */
+const RE_PROMOCION =
+  /(?:^|[^a-z0-9])(promo(?:cion|ciones|cional|ciones|s)?|ofertas?|descuentos?|newsletter|boletin|catalogos?|folletos?|publicidad|publicitari[oa]s?|rebajas|black ?friday|cyber ?monday|sorteos?|webinar|invitacion)(?=$|[^a-z0-9])/;
+
+/** ¿El texto (asunto, nombre de fichero) es de una promoción y no de una factura? */
+export function esPromocion(...textos: Array<string | null | undefined>): boolean {
+  return textos.some((t) => !!t && RE_PROMOCION.test(sinTildes(t).replace(/[_.-]+/g, " ")));
 }
 
 /** Extensión de fichero para el tipo. */

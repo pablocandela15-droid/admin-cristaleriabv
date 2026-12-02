@@ -40,6 +40,7 @@ const ESTADOS: Record<EstadoAdjuntoCorreo, { texto: string; clase: string }> = {
   guardado: { texto: "En Drive", clase: "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100" },
   repetido: { texto: "Repetido", clase: "bg-muted text-muted-foreground" },
   error: { texto: "Error", clase: "bg-red-100 text-red-900 dark:bg-red-900/40 dark:text-red-100" },
+  descartado: { texto: "No es factura", clase: "bg-muted text-muted-foreground" },
 };
 
 const fecha = (iso: string) => new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
