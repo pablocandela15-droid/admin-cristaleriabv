@@ -18,7 +18,7 @@ import type { Apartado, RepoLimpieza } from "./limpiar-drive.ts";
 type Supa = any;
 
 const COLUMNAS_CUENTA =
-  "id, nombre, email, servidor, puerto, usuario, carpeta, creado_por, uid_validity, ultimo_uid, correos_revisados, adjuntos_leidos";
+  "id, nombre, email, servidor, puerto, usuario, carpeta, creado_por, uid_validity, ultimo_uid, correos_revisados, adjuntos_leidos, revisado_at";
 
 function falla(contexto: string, error: { message?: string } | null | undefined): never {
   throw new Error(`${contexto}: ${error?.message ?? "error desconocido"}`);
