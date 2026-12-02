@@ -98,13 +98,32 @@ Deno.serve(
         );
       }
 
+      // Los super admins solo los ve otro super admin (dueño, 02/12/2026): a
+      // quien no lo es se le quitan de la lista, igual que la RLS de user_roles,
+      // user_permissions y super_admins (20261202120000_ocultar_super_admins.sql).
+      // Si no se puede comprobar, 503 sin lista (fail-closed).
+      const { data: esSuperAdmin, error: errorSuperAdmin } = (await supabaseAdmin.rpc("is_super_admin", { _user_id: currentUser.id })) as RespuestaRpc;
+      if (errorSuperAdmin) {
+        console.error("Error comprobando is_super_admin:", errorSuperAdmin);
+        return respuestaJson({ error: "No se pudieron verificar tus permisos. Vuelve a intentarlo." }, 503);
+      }
+      let ocultos = new Set<string>();
+      if (esSuperAdmin !== true) {
+        const { data: filas, error: errorFilas } = await supabaseAdmin.from("super_admins").select("user_id");
+        if (errorFilas) {
+          console.error("Error leyendo super_admins:", errorFilas);
+          return respuestaJson({ error: "No se pudieron verificar tus permisos. Vuelve a intentarlo." }, 503);
+        }
+        ocultos = new Set(((filas ?? []) as Array<{ user_id: string | null }>).map((f) => f.user_id).filter((id): id is string => !!id));
+      }
+
       // Auth entrega solo una página si se omiten page/perPage.
       const users: Array<{ id: string; email?: string; display_name: string | null; created_at: string; access_blocked: boolean }> = [];
       const perPage = 1000;
       for (let page = 1; ; page++) {
         const { data: authUsers, error: usersError } = await supabaseAdmin.auth.admin.listUsers({ page, perPage });
         if (usersError || !authUsers?.users) throw usersError ?? new Error("Auth no devolvió la lista de usuarios");
-        users.push(...authUsers.users.map((user) => ({
+        users.push(...authUsers.users.filter((user) => !ocultos.has(user.id)).map((user) => ({
           id: user.id,
           email: user.email,
           display_name: typeof user.user_metadata?.display_name === "string" ? user.user_metadata.display_name : null,
