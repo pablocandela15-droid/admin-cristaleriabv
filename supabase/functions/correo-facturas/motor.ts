@@ -31,6 +31,8 @@ export const MAX_INTENTOS_DRIVE = 5;
 /** Adjuntos leídos que se copian a Drive como mucho en una vuelta, y cuántos a la vez. */
 export const MAX_DRIVE_VUELTA = 120;
 export const DRIVE_EN_PARALELO = 5;
+/** Tiempo máximo de la copia a Drive dentro de una vuelta. */
+export const MS_DRIVE_VUELTA = 45_000;
 /** Un trabajo de OCR que lleva más de esto sin terminar se da por perdido y el original va igual a Drive. */
 export const HORAS_TRABAJO_PERDIDO = 6;
 
@@ -258,8 +260,10 @@ export async function pasarADrive(d: Dependencias): Promise<ResumenVuelta["drive
     }
   };
 
+  // Como mucho MS_DRIVE_VUELTA: el resto de la vuelta es para el correo y las importaciones.
+  const tope = Math.min(d.limite ?? Infinity, Date.now() + MS_DRIVE_VUELTA);
   for (let i = 0; i < pendientes.length; i += DRIVE_EN_PARALELO) {
-    if (d.limite && Date.now() > d.limite) break;
+    if (Date.now() > tope) break;
     await Promise.all(pendientes.slice(i, i + DRIVE_EN_PARALELO).map(uno));
   }
   return r;
