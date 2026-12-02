@@ -9,7 +9,8 @@ import { configModelo } from "../procesar-factura/modelo.ts";
 import { ayudaLogin, cifrarContrasena, descifrarContrasena, validarCuenta } from "./cuentas.ts";
 import { ClienteImap, ErrorImap, type TransporteImap } from "./imap.ts";
 import { type CorreoParseado, type Cuenta, type Dependencias, vuelta } from "./motor.ts";
-import { crearRepoImportaciones, crearRepositorio } from "./repositorio.ts";
+import { crearRepoImportaciones, crearRepoLimpieza, crearRepositorio } from "./repositorio.ts";
+import { type DriveMovedor, vueltaLimpieza } from "./limpiar-drive.ts";
 import {
   comprobarCarpeta,
   type DependenciasImportar,
@@ -178,7 +179,26 @@ async function vueltaCompleta(supabase: any, soloCuenta?: string) {
     console.error("[correo-facturas] importaciones · error:", mensaje(e));
     return [];
   });
-  return { ...r, importaciones };
+  const limpieza = await vueltaLimpieza({
+    repo: crearRepoLimpieza(supabase),
+    drive: d.drive instanceof ClienteDrive ? movedorDrive(d.drive) : null,
+    limite: d.limite,
+    log: d.log,
+  }).catch((e) => {
+    console.error("[correo-facturas] limpieza · error:", mensaje(e));
+    return null;
+  });
+  return { ...r, importaciones, limpieza };
+}
+
+/** Mover dentro de Drive (apartar lo que no es factura) con el ClienteDrive del panel (necesita el alcance drive). */
+function movedorDrive(c: ClienteDrive): DriveMovedor {
+  return {
+    padres: async (id) => (await c.metadatos(id, "id,parents"))?.parents ?? null,
+    crearCarpeta: (nombre, padre) => c.crearCarpeta(nombre, padre),
+    asegurarCarpeta: (nombre, padre) => c.asegurarCarpeta(nombre, padre),
+    mover: (id, hacia, desde) => c.mover(id, hacia, desde),
+  };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

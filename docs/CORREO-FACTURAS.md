@@ -28,6 +28,8 @@ El avance (leídas de encontradas, repetidas, con error) se ve en la misma pesta
 
 **Inventario sin IA**: una fila de `drive_importaciones` con `modo = 'inventario'` recorre la carpeta igual pero no lee nada con el OCR: apunta cada carpeta y fichero (nombre, tipo, tamaño, md5) en `drive_inventario`, para decidir qué limpiar antes de importar. Se crea a mano (SQL) y avanza con la misma tarea de cada 5 minutos.
 
+**Apartar lo que no es factura (sin IA)**: tras el inventario, se pone con SQL `drive_inventario.destino` (`_NO_FACTURAS`, `_CATALOGOS_Y_TARIFAS`…) en lo que hay que quitar de en medio. En cada vuelta, `limpiar-drive.ts` lo **mueve** (no borra nada) a esa carpeta, creada junto a la inventariada; lo que estaba en una subcarpeta va a otra con el mismo nombre dentro del destino. Se apunta `movido_at` y `movido_a`; con `clase = 'devolver'` vuelve a su sitio. Si una carpeta entera se aparta, sus hijos no se marcan (se van con ella).
+
 **Permiso de Google**: para leer una carpeta que no ha creado el panel, el token de `GOOGLE_REFRESH_TOKEN` tiene que tener el alcance **`drive.readonly`** (o `drive`), además de `drive.file` para subir las copias. Con solo `drive.file` el panel lo dice al pegar el enlace. Si la carpeta es de otra cuenta de Google, compártela con la cuenta del panel.
 
 ## Dar de alta una cuenta
