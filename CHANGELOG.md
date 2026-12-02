@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.30.0] - 2026-12-02
+
+Objetivo: Fotos de mamparas en el chat de la web: base de conocimiento de fotos (PoC catálogo Profiltek) y ajuste «Fotos en el chat» (catálogos o books)
+
+### Añadido
+- Web-chat: fotos de mamparas en el chat desde catálogos o books ([a2a70c8](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/a2a70c8a76544dfe802b46941e43827c1ae88cfe))
+
 ## [1.29.3] - 2026-12-02
 
 Objetivo: Copiar a Drive en paralelo para que la importación de facturas no se quede sin tiempo
