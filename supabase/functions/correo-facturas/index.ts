@@ -135,7 +135,7 @@ async function sha256(b: Uint8Array): Promise<string> {
 
 /** Lectura de carpetas de Drive con el ClienteDrive del panel (necesita drive.readonly o drive). */
 function lectorDrive(c: ClienteDrive): DriveLector {
-  const campos = "nextPageToken,files(id,name,mimeType,size,createdTime,description,trashed)";
+  const campos = "nextPageToken,files(id,name,mimeType,size,createdTime,description,trashed,parents,md5Checksum)";
   return {
     alcances: async () => (await c.token()).alcances,
     metadatos: (id) => c.metadatos(id, "id,name,mimeType,trashed"),

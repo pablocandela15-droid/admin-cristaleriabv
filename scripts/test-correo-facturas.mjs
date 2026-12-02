@@ -19,6 +19,8 @@ const MIGRACION = await leer("supabase/migrations/20261201400000_correo_facturas
 const ROLLBACK = await leer("supabase/rollbacks/20261201400000_correo_facturas_ROLLBACK.sql");
 const DRIVE = await leer("supabase/migrations/20261201500000_importar_drive.sql");
 const DRIVE_ROLLBACK = await leer("supabase/rollbacks/20261201500000_importar_drive_ROLLBACK.sql");
+const DESCARTADO = await leer("supabase/migrations/20261202100000_correo_descartado.sql");
+const DESCARTADO_ROLLBACK = await leer("supabase/rollbacks/20261202100000_correo_descartado_ROLLBACK.sql");
 
 let comprobaciones = 0;
 const ok = (v, msg) => { assert.ok(v, msg); comprobaciones++; };
@@ -65,6 +67,7 @@ async function aplicar() {
   await q("select public.instalar_auditoria_panel()");
   await db.exec(MIGRACION.match(/^drop trigger if exists trg_auditoria on public\.correo_\w+;$/gm).join("\n"));
   await db.exec("drop trigger if exists trg_auditoria on public.drive_importaciones;");
+  await db.exec(adaptar(DESCARTADO));
 }
 
 // ─── 1. Se aplica (y dos veces) ─────────────────────────────────────────────
@@ -100,6 +103,10 @@ await q(`insert into public.correo_adjuntos (cuenta_id, uid, nombre, mime, bytes
   values ($1, 10, 'R1865.pdf', 'application/pdf', 1000, repeat('a', 64), 'correo/2026/12/1.pdf')`, [c]);
 await falla(q(`insert into public.correo_adjuntos (cuenta_id, uid, nombre, mime, bytes, sha256)
   values ($1, 10, 'R1865.pdf', 'application/pdf', 1000, repeat('a', 64))`, [c]), /duplicate|unique/i, "el mismo adjunto del mismo correo, una vez");
+// Lo que no es factura queda «descartado».
+await q("update public.correo_adjuntos set estado = 'descartado' where uid = 10");
+await falla(q("update public.correo_adjuntos set estado = 'tirado' where uid = 10"), /check/i, "solo estados conocidos");
+await q("update public.correo_adjuntos set estado = 'leyendo' where uid = 10");
 // Importar desde Drive: un fichero de Drive no lleva cuenta ni UID; cada uno se importa una vez.
 const imp = (await uno(`insert into public.drive_importaciones (carpeta_id, nombre, creado_por, carpetas)
   values ('1AbCdEfGhIjKlMnOp', 'Facturas viejas', $1, '["1AbCdEfGhIjKlMnOp"]') returning id`, [EDITA])).id;
@@ -141,6 +148,11 @@ igual(await cuenta("select count(*)::int n from public.correo_adjuntos"), 0, "ni
 
 // ─── 5. Vuelta atrás y reaplicación ─────────────────────────────────────────
 await comoServidor();
+// La de «descartado»: vuelven a «error».
+await q("update public.correo_adjuntos set estado = 'descartado' where uid = 10");
+await db.exec(adaptar(DESCARTADO_ROLLBACK));
+igual((await uno("select estado from public.correo_adjuntos where uid = 10")).estado, "error", "la vuelta atrás pasa los descartados a error");
+await db.exec(adaptar(DESCARTADO_ROLLBACK));
 // Solo la de Drive: quedan las cuentas y los adjuntos del correo, y el cron como estaba.
 await db.exec(adaptar(DRIVE_ROLLBACK));
 igual(await cuenta("select count(*)::int n from pg_class where relname = 'drive_importaciones'"), 0, "la vuelta atrás de Drive quita sus importaciones");

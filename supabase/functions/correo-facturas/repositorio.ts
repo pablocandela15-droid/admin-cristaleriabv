@@ -79,7 +79,7 @@ export function crearRepositorio(supabase: Supa, modeloOcr: () => Promise<string
 
     async estadoLectura(trabajoId): Promise<EstadoLectura | null> {
       const { data: t, error } = await supabase.from("ocr_trabajos")
-        .select("estado, factura_id, documento_pendiente").eq("id", trabajoId).maybeSingle();
+        .select("estado, error, factura_id, documento_pendiente").eq("id", trabajoId).maybeSingle();
       if (error) falla("trabajo de OCR", error);
       if (!t) return null;
       // Completado: su factura. Repetido: la factura que ya existía.
@@ -99,7 +99,8 @@ export function crearRepositorio(supabase: Supa, modeloOcr: () => Promise<string
         proveedor = t.documento_pendiente.datos.proveedor ?? null;
         fecha = fecha ?? t.documento_pendiente.datos.fecha ?? null;
       }
-      return { estado: t.estado, facturaId, proveedor, fecha };
+      const noEsFactura = t.estado === "fallido" && /no es una factura/i.test(String(t.error ?? ""));
+      return { estado: t.estado, noEsFactura, facturaId, proveedor, fecha };
     },
 
     async descargar(ruta) {
@@ -161,6 +162,25 @@ export function crearRepoImportaciones(supabase: Supa): RepoImportaciones {
     async guardar(id, cambios) {
       const { error } = await supabase.from("drive_importaciones").update(cambios).eq("id", id);
       if (error) falla("guardar importación", error);
+    },
+
+    async inventariar(importacionId, hijos) {
+      for (let i = 0; i < hijos.length; i += 500) {
+        const filas = hijos.slice(i, i + 500).map((h) => ({
+          id: h.id,
+          importacion_id: importacionId,
+          padre: h.parents?.[0] ?? null,
+          nombre: h.name.slice(0, 1000),
+          mime: h.mimeType,
+          es_carpeta: h.mimeType === "application/vnd.google-apps.folder",
+          bytes: h.size ? Number(h.size) : null,
+          md5: h.md5Checksum ?? null,
+          creado: h.createdTime ?? null,
+          descripcion: h.description ? h.description.slice(0, 500) : null,
+        }));
+        const { error } = await supabase.from("drive_inventario").upsert(filas, { onConflict: "id" });
+        if (error) falla("guardar inventario", error);
+      }
     },
 
     async yaImportado(driveId) {
