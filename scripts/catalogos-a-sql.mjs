@@ -7,7 +7,9 @@
 // Páginas: si el texto trae marcas «[**Page N**]()», se parte por ellas (N es
 // la página del PDF); si no, por las líneas `---`; y si así sale un único
 // bloque grande, en trozos de ~4000 caracteres (el título lo avisa: «por
-// partes, sin nº de página»). Los catálogos `gme--…` son de uso interno.
+// partes, sin nº de página»). Las tarifas que imprimen «Página N de M» al pie
+// se parten por ese pie. Son de uso interno los `gme--…` y los que dicen
+// «uso: interno» o «Uso interno» en la cabecera (tarifas con precios propios).
 // Las filas se insertan con upsert por (catalogo_id, pagina): repetir es seguro.
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -43,7 +45,21 @@ export function leerCatalogo(texto) {
   let titulo = meta.titulo;
   let paginas;
   const marcas = [...cuerpo.matchAll(/\[\*\*Page (\d+)\*\*\]\([^)]*\)/g)];
-  if (marcas.length > 3) {
+  const pies = [...cuerpo.matchAll(/P[áa]gina (\d+) de (\d+)/g)];
+  if (marcas.length <= 3 && pies.length > 3) {
+    // El pie cierra su página: lo que hay desde el pie anterior es la página N.
+    const porNumero = new Map();
+    let desde = 0;
+    for (const pie of pies) {
+      const fin = pie.index + pie[0].length;
+      const n = Number(pie[1]);
+      porNumero.set(n, (porNumero.get(n) ?? "") + cuerpo.slice(desde, fin));
+      desde = fin;
+    }
+    const max = Math.max(...porNumero.keys());
+    if (desde < cuerpo.length) porNumero.set(max, porNumero.get(max) + cuerpo.slice(desde));
+    paginas = Array.from({ length: max }, (_, k) => porNumero.get(k + 1) ?? "");
+  } else if (marcas.length > 3) {
     const porNumero = new Map();
     marcas.forEach((mk, j) => {
       const fin = j + 1 < marcas.length ? marcas[j + 1].index : cuerpo.length;
@@ -53,7 +69,7 @@ export function leerCatalogo(texto) {
     paginas = Array.from({ length: max }, (_, k) => porNumero.get(k + 1) ?? "");
   } else {
     paginas = cuerpo.split(/\n---\n/);
-    if (paginas.length <= 3 && cuerpo.length > 8000) {
+    if (paginas.length <= 3 && cuerpo.length > 4000) {
       paginas = [];
       let actual = "";
       for (const parrafo of cuerpo.split("\n\n")) {
@@ -67,6 +83,7 @@ export function leerCatalogo(texto) {
       titulo += " (por partes, sin nº de página)";
     }
   }
+  const interno = meta.id.startsWith("gme--") || /^interno$/i.test(meta.uso ?? "") || /uso interno/i.test(meta.nota ?? "");
   const filas = [];
   paginas.forEach((p, i) => {
     if (p.replace(/\W/gu, "").length < 20) return;
@@ -77,7 +94,7 @@ export function leerCatalogo(texto) {
       url: meta.url || null,
       pagina: i + 1,
       texto: limpiar(p).slice(0, MAX_PAGINA),
-      uso_interno: meta.id.startsWith("gme--"),
+      uso_interno: interno,
     });
   });
   return filas;

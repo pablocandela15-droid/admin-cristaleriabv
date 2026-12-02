@@ -40,6 +40,8 @@ const MIGRACION_REF = await leer("supabase/migrations/20261201600000_chat_refere
 const ROLLBACK_REF = await leer("supabase/rollbacks/20261201600000_chat_referencias_ROLLBACK.sql");
 const MIGRACION_CONV = await leer("supabase/migrations/20261201610000_chat_conversaciones.sql");
 const ROLLBACK_CONV = await leer("supabase/rollbacks/20261201610000_chat_conversaciones_ROLLBACK.sql");
+const MIGRACION_CONOC = await leer("supabase/migrations/20261202120000_catalogos_conocimiento.sql");
+const ROLLBACK_CONOC = await leer("supabase/rollbacks/20261202120000_catalogos_conocimiento_ROLLBACK.sql");
 const MIGRACION_TEXTOS = await leer("supabase/migrations/20261201150000_catalogos_textos.sql");
 const ROLLBACK_TEXTOS = await leer("supabase/rollbacks/20261201150000_catalogos_textos_ROLLBACK.sql");
 const sinAuditoria =(sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
@@ -266,6 +268,31 @@ igual(await cuenta("select count(*)::int n from pg_proc where proname = 'chat_bu
 await db.exec(MIGRACION_REF);
 await db.exec(ROLLBACK_TEXTOS);
 igual(await cuenta("select count(*)::int n from public.catalogos_paginas"), paginasAntes, "la vuelta atrás quita solo esas páginas");
+
+// Conocimiento (20261202120000): resumen por catálogo e importación desde el panel (solo quien edita Proyectos).
+await aplicar(MIGRACION_CONOC);
+await aplicar(MIGRACION_CONOC);
+igual(await cuenta("select count(*)::int n from pg_trigger where tgname = 'trg_auditoria' and tgrelid = 'public.catalogos_paginas'::regclass"), 0, "los textos de catálogos no se auditan");
+const tarifa = { catalogo_id: "persilevante--tarifa-prueba", proveedor: "PersiLevante", titulo: "Tarifa de prueba", url: null, uso_interno: true,
+  paginas: [{ pagina: 1, texto: "Eje octogonal 40 código 1234567890 12,50 €" }, { pagina: 2, texto: "Cápsula 40" }, { pagina: 3, texto: "  " }] };
+await comoUsuario(VER);
+await falla(q("select public.chat_catalogos_importar($1)", [JSON.stringify(tarifa)]), /editar Proyectos/, "con solo «Ver» no se importa");
+await comoUsuario(EDITA);
+igual((await uno("select public.chat_catalogos_importar($1) n", [JSON.stringify(tarifa)])).n, 2, "quien edita Proyectos importa (sin páginas vacías)");
+igual((await uno("select public.chat_catalogos_importar($1) n", [JSON.stringify({ ...tarifa, paginas: [tarifa.paginas[0]] })])).n, 1, "importar otra vez sustituye las páginas");
+await falla(q("select public.chat_catalogos_importar($1)", [JSON.stringify({ ...tarifa, catalogo_id: "../x" })]), /no válido/, "identificador con formato fijo");
+await comoUsuario(VER);
+const resumen = (await q("select catalogo_id, proveedor, paginas, uso_interno from public.chat_catalogos_resumen() where proveedor = 'PersiLevante'")).rows;
+igual(resumen, [{ catalogo_id: "persilevante--tarifa-prueba", proveedor: "PersiLevante", paginas: 1, uso_interno: true }], "el resumen da un renglón por catálogo");
+await falla(q("select public.chat_catalogos_quitar('persilevante--tarifa-prueba')"), /editar Proyectos/, "con solo «Ver» no se quita");
+await comoUsuario(STAFF);
+igual((await q("select * from public.chat_catalogos_resumen()")).rows, [], "sin la sección no se ve el resumen");
+await comoUsuario(EDITA);
+igual((await uno("select public.chat_catalogos_quitar('persilevante--tarifa-prueba') n")).n, 1, "quien edita Proyectos lo quita");
+await comoServidor();
+await db.exec(ROLLBACK_CONOC);
+igual(await cuenta("select count(*)::int n from pg_proc where proname like 'chat_catalogos_%'"), 0, "la vuelta atrás quita las funciones de Conocimiento");
+await aplicar(MIGRACION_CONOC);
 
 // Fotos del chat (20261201410000): cubo privado de caché; lo usa quien ve Proyectos o Facturas, con nombres fijos.
 await aplicar(MIGRACION_FOTOS);
