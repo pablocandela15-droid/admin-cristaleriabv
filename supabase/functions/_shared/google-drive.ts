@@ -215,7 +215,8 @@ export class ClienteDrive {
 
   /** Subcarpeta por nombre dentro de `padre` (null si no hay). */
   async buscarCarpeta(nombre: string, padre: string): Promise<string | null> {
-    if (!esIdDrive(padre)) throw new ErrorDrive("Id de carpeta no válido", "respuesta");
+    // «root» = Mi unidad.
+    if (padre !== "root" && !esIdDrive(padre)) throw new ErrorDrive("Id de carpeta no válido", "respuesta");
     const q = `name='${nombre.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}' and '${padre}' in parents and mimeType='${TIPO_CARPETA}' and trashed=false`;
     const j = await this.json<{ files?: Array<{ id: string }> }>(
       `${URL_DRIVE}/files?q=${encodeURIComponent(q)}&fields=${encodeURIComponent("files(id,name)")}&pageSize=10&supportsAllDrives=true&includeItemsFromAllDrives=true`,
