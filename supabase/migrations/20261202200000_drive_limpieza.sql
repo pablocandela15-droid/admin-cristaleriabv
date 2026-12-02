@@ -76,3 +76,34 @@ $$;
 comment on function public.correo_disparar() is
   'Cron correo-facturas (cada 5 min): POST a la Edge Function con x-ocr-secret. Sin cuentas activas, adjuntos '
   'pendientes, importaciones de Drive en marcha ni nada por apartar no llama. Sin project_url u ocr_trabajos_secret en Vault devuelve sin_vault.';
+
+-- ============================================================================
+--  Remitentes que el lector del correo no mira (avisos de Google, ChatGPT…)
+-- ----------------------------------------------------------------------------
+--  patron = una dirección (avisos@x.com), un dominio (google.com, que cubre
+--  también sus subdominios) o @dominio. Se edita desde el panel con «Editar»
+--  en Facturas; la Edge Function lo lee al empezar cada vuelta.
+-- ============================================================================
+create table if not exists public.correo_remitentes_excluidos (
+  id          uuid primary key default gen_random_uuid(),
+  patron      text not null unique check (patron = lower(patron) and patron ~ '^@?[a-z0-9._+-]+(@[a-z0-9.-]+)?$' and length(patron) between 3 and 200),
+  creado_por  uuid references auth.users(id) on delete set null default auth.uid(),
+  created_at  timestamptz not null default now()
+);
+comment on table public.correo_remitentes_excluidos is
+  'Remitentes cuyos correos no lee correo-facturas: dirección, dominio (con subdominios) o @dominio.';
+insert into public.correo_remitentes_excluidos (patron, creado_por)
+  values ('google.com', null), ('openai.com', null), ('chatgpt.com', null)
+  on conflict (patron) do nothing;
+alter table public.correo_remitentes_excluidos enable row level security;
+revoke all on table public.correo_remitentes_excluidos from public, anon, authenticated;
+grant all on table public.correo_remitentes_excluidos to service_role;
+drop trigger if exists trg_auditoria on public.correo_remitentes_excluidos;
+grant select, delete on table public.correo_remitentes_excluidos to authenticated;
+grant insert (patron) on table public.correo_remitentes_excluidos to authenticated;
+drop policy if exists "acceso_panel_no_bloqueado" on public.correo_remitentes_excluidos;
+create policy "acceso_panel_no_bloqueado" on public.correo_remitentes_excluidos as restrictive for all to authenticated
+  using ((select private.sesion_panel_permitida())) with check ((select private.sesion_panel_permitida()));
+drop policy if exists correo_remitentes_excluidos_editar on public.correo_remitentes_excluidos;
+create policy correo_remitentes_excluidos_editar on public.correo_remitentes_excluidos for all to authenticated
+  using ((select public.can_edit_section('facturas'))) with check ((select public.can_edit_section('facturas')));

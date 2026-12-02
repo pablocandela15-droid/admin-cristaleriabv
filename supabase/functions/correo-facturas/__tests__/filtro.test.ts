@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   esPromocion,
+  remitenteExcluido,
   carpetaMes,
   carpetaProveedor,
   evaluarAdjunto,
@@ -85,5 +86,22 @@ describe("esPromocion", () => {
     for (const t of ["Factura R1865", "Adjunto factura noviembre", "Albarán 2234.pdf", "Fra. 2026-118 Vidrios Levante", null, ""]) {
       expect(esPromocion(t), String(t)).toBe(false);
     }
+  });
+});
+
+describe("remitenteExcluido", () => {
+  const lista = ["google.com", "@openai.com", "avisos@banco.es"];
+  it("por dominio (con subdominios), @dominio o dirección exacta", () => {
+    expect(remitenteExcluido("Google <no-reply@accounts.google.com>", lista)).toBe(true);
+    expect(remitenteExcluido("payments-noreply@google.com", lista)).toBe(true);
+    expect(remitenteExcluido("OpenAI <noreply@OpenAI.com>", lista)).toBe(true);
+    expect(remitenteExcluido("Banco <avisos@banco.es>", lista)).toBe(true);
+  });
+  it("no confunde dominios parecidos ni otros remitentes", () => {
+    expect(remitenteExcluido("Pablo <pablo@gmail.com>", lista)).toBe(false);
+    expect(remitenteExcluido("x@notgoogle.com", lista)).toBe(false);
+    expect(remitenteExcluido("otro@banco.es", lista)).toBe(false);
+    expect(remitenteExcluido(null, lista)).toBe(false);
+    expect(remitenteExcluido("a@google.com", [])).toBe(false);
   });
 });

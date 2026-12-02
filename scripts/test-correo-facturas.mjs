@@ -168,6 +168,15 @@ await falla(q("update public.drive_inventario set destino = 'no facturas' where 
 await q("insert into public.drive_limpieza_carpetas (clave, carpeta_id) values ('carpeta000001:_NO_FACTURAS', 'destino000001')");
 await comoUsuario(EDITA);
 await falla(q("select * from public.drive_limpieza_carpetas"), /permission denied/i, "las carpetas destino, solo la función");
+igual((await q("select patron from public.correo_remitentes_excluidos order by patron")).rows.map((r) => r.patron),
+  ["chatgpt.com", "google.com", "openai.com"], "con «Editar» ve los remitentes excluidos (Google y ChatGPT, de serie)");
+await q("insert into public.correo_remitentes_excluidos (patron) values ('avisos@banco.es')");
+await falla(q("insert into public.correo_remitentes_excluidos (patron) values ('No Vale')"), /check/i, "patrón en minúsculas y sin espacios");
+await q("delete from public.correo_remitentes_excluidos where patron = 'avisos@banco.es'");
+await comoUsuario(VER);
+igual(await cuenta("select count(*)::int n from public.correo_remitentes_excluidos"), 0, "con solo «Ver» no los ve");
+await falla(q("insert into public.correo_remitentes_excluidos (patron) values ('x.com')"), /row-level security|permission denied/i, "ni los añade");
+await comoUsuario(EDITA);
 await comoServidor();
 await q("delete from public.drive_inventario where id = 'apartado000001'");
 await q("update public.correo_cuentas set activa = true where id = any($1)", [cuentasActivas]);
@@ -176,7 +185,7 @@ await q("update public.correo_adjuntos set estado = 'leyendo' where id = any($1)
 // ─── 5. Vuelta atrás y reaplicación ─────────────────────────────────────────
 await comoServidor();
 await db.exec(adaptar(LIMPIEZA_ROLLBACK));
-igual(await cuenta("select count(*)::int n from pg_class where relname = 'drive_limpieza_carpetas'"), 0, "la vuelta atrás de la limpieza quita su tabla");
+igual(await cuenta("select count(*)::int n from pg_class where relname in ('drive_limpieza_carpetas', 'correo_remitentes_excluidos')"), 0, "la vuelta atrás de la limpieza quita sus tablas");
 igual(await cuenta("select count(*)::int n from information_schema.columns where table_name = 'drive_inventario' and column_name = 'destino'"), 0, "y sus columnas");
 igual((await uno("select public.correo_disparar() r")).r, "sin_vault", "y el cron sigue");
 await db.exec(adaptar(LIMPIEZA_ROLLBACK));

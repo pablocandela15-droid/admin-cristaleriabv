@@ -32,6 +32,7 @@ import {
 } from "@/hooks/useCorreoFacturas";
 import { haceCuanto } from "@/lib/servicios";
 import { ImportarDrive } from "./ImportarDrive";
+import { RemitentesExcluidos } from "./RemitentesExcluidos";
 
 const VACIO: FormularioCuenta = { id: null, nombre: "", email: "", servidor: "", puerto: 993, usuario: "", carpeta: "INBOX", activa: true, contrasena: "" };
 
@@ -84,7 +85,7 @@ export function TabCorreo() {
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
           Cada 5 minutos se miran los correos nuevos. Si el asunto o el texto dicen <b>adjunto</b>, <b>adjuntado</b> o{" "}
-          <b>factura</b>, sus PDF y fotos se leen con el OCR y se guardan en Drive en{" "}
+          <b>factura</b>, sus PDF se leen con el OCR y se guardan en Drive en{" "}
           <span className="font-medium">FACTURAS / Proveedor / Mes</span>. No se marca nada como leído.
         </p>
 
@@ -125,6 +126,8 @@ export function TabCorreo() {
           </ul>
         )}
       </section>
+
+      <RemitentesExcluidos />
 
       <ImportarDrive />
 

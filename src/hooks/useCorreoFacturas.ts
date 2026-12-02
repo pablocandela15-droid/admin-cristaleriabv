@@ -220,3 +220,53 @@ export function servidorSugerido(email: string): string {
 export function esGmail(servidor: string): boolean {
   return servidor.trim().toLowerCase() === "imap.gmail.com";
 }
+
+// Remitentes que el lector del correo no mira (avisos de Google, ChatGPT…). Esta tabla sí se edita desde el
+// panel (RLS: «Editar» en Facturas).
+export const CLAVE_REMITENTES_EXCLUIDOS = ["correo-facturas", "remitentes-excluidos"] as const;
+
+export interface RemitenteExcluido {
+  id: string;
+  patron: string;
+}
+
+/** Normaliza lo escrito: «Avisos <AVISOS@Banco.es>» → «avisos@banco.es»; null si no vale. */
+export function normalizarPatron(texto: string): string | null {
+  const t = texto.trim().toLowerCase();
+  const dir = /<([^<>\s]+)>/.exec(t)?.[1] ?? t;
+  return /^@?[a-z0-9._+-]+(@[a-z0-9.-]+)?$/.test(dir) && dir.length >= 3 && dir.length <= 200 && /[.@]/.test(dir) ? dir : null;
+}
+
+export function useRemitentesExcluidos(enabled = true) {
+  return useQuery({
+    queryKey: CLAVE_REMITENTES_EXCLUIDOS,
+    enabled,
+    queryFn: async (): Promise<RemitenteExcluido[]> => {
+      const { data, error } = await sb.from("correo_remitentes_excluidos").select("id, patron").order("patron");
+      if (error) throw new Error(error.message);
+      return (data ?? []) as RemitenteExcluido[];
+    },
+  });
+}
+
+export function useAnadirRemitenteExcluido() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (patron: string) => {
+      const { error } = await sb.from("correo_remitentes_excluidos").insert({ patron });
+      if (error) throw new Error(error.code === "23505" ? "Ya está en la lista" : error.message);
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: CLAVE_REMITENTES_EXCLUIDOS }),
+  });
+}
+
+export function useQuitarRemitenteExcluido() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await sb.from("correo_remitentes_excluidos").delete().eq("id", id);
+      if (error) throw new Error(error.message);
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: CLAVE_REMITENTES_EXCLUIDOS }),
+  });
+}

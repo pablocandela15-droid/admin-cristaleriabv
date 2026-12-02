@@ -1,5 +1,6 @@
 -- Vuelta atrás de 20261202200000_drive_limpieza.sql. NO devuelve en Drive lo ya movido:
 -- antes, poner clase = 'devolver' en drive_inventario y esperar a que el cron lo devuelva.
+drop table if exists public.correo_remitentes_excluidos;
 drop table if exists public.drive_limpieza_carpetas;
 drop index if exists public.idx_drive_inventario_por_mover;
 alter table public.drive_inventario drop constraint if exists drive_inventario_destino_check;
