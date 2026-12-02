@@ -16,7 +16,7 @@ import {
   TIPO_CARPETA,
   vueltaImportaciones,
 } from "../importar-drive.ts";
-import { descripcionCopia, type NuevoAdjunto, pasarADrive, type Dependencias } from "../motor.ts";
+import { descripcionCopia, DRIVE_EN_PARALELO, type NuevoAdjunto, pasarADrive, type Dependencias } from "../motor.ts";
 
 const ID = "1AbCdEfGhIjKlMnOpQrStUv";
 const LECTURA = "https://www.googleapis.com/auth/drive.readonly";
@@ -293,7 +293,7 @@ describe("después del OCR, la copia va a FACTURAS / Proveedor / Mes", () => {
     const dm: Dependencias = {
       repo: d.repo,
       drive: {
-        asegurarCarpeta: async (nombre) => `id-${nombre}`,
+        asegurarCarpeta: async (nombre, padre) => (padre === "root" ? `id-${nombre}` : `${padre}/${nombre}`),
         asegurarRuta: async (raiz, tramos) => [raiz, ...tramos].join("/"),
         subir: async (carpeta, nombre, _t, _b, descripcion) => {
           subidas.push({ ruta: `${carpeta}/${nombre}`, descripcion });
@@ -309,5 +309,40 @@ describe("después del OCR, la copia va a FACTURAS / Proveedor / Mes", () => {
     expect(r.subidos).toBe(1);
     expect(subidas).toEqual([{ ruta: "id-FACTURAS/Vidrios Levante/2025-03 Marzo/Factura marzo.pdf", descripcion: "Importada de Drive · Cristalería BV" }]);
     expect(adjuntos[0]).toMatchObject({ estado: "guardado", drive_ruta: "FACTURAS / Vidrios Levante / 2025-03 Marzo / Factura marzo.pdf" });
+  });
+
+  it("sube varios a la vez sin crear dos veces la misma carpeta de proveedor o mes", async () => {
+    const pdfs = Array.from({ length: 7 }, (_, i) => pdf(`f${String(i).padStart(10, "0")}`));
+    const { d, adjuntos } = montar({ raiz00000001: pdfs });
+    await avanzarImportacion(d, { ...(await d.imp.reclamar("imp-1"))! });
+    const creadas: string[] = [];
+    let aLaVez = 0;
+    let maximo = 0;
+    const dm: Dependencias = {
+      repo: d.repo,
+      drive: {
+        asegurarCarpeta: async (nombre, padre) => {
+          creadas.push(`${padre}/${nombre}`);
+          await new Promise((r) => setTimeout(r, 5));
+          return padre === "root" ? `id-${nombre}` : `${padre}/${nombre}`;
+        },
+        asegurarRuta: async () => Promise.reject(new Error("no se usa")),
+        subir: async () => {
+          maximo = Math.max(maximo, ++aLaVez);
+          await new Promise((r) => setTimeout(r, 5));
+          aLaVez--;
+          return { id: "driveFile1234" };
+        },
+      },
+      abrirImap: async () => Promise.reject(new Error("no")),
+      descifrar: async () => "",
+      parsear: async () => Promise.reject(new Error("no")),
+      sha256: d.sha256,
+    };
+    const r = await pasarADrive(dm);
+    expect(r.subidos).toBe(7);
+    expect(maximo).toBe(DRIVE_EN_PARALELO);
+    expect(creadas).toEqual(["root/FACTURAS", "id-FACTURAS/Vidrios Levante", "id-FACTURAS/Vidrios Levante/2025-03 Marzo"]);
+    expect(adjuntos.every((a) => a.estado === "guardado")).toBe(true);
   });
 });

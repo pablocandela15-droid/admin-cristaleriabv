@@ -28,6 +28,9 @@ export const MAX_CORREOS_VUELTA = 40;
 export const MINUTOS_ENTRE_LECTURAS = 60;
 export const MAX_BYTES_CORREO = 30 * 1024 * 1024;
 export const MAX_INTENTOS_DRIVE = 5;
+/** Adjuntos leídos que se copian a Drive como mucho en una vuelta, y cuántos a la vez. */
+export const MAX_DRIVE_VUELTA = 120;
+export const DRIVE_EN_PARALELO = 5;
 /** Un trabajo de OCR que lleva más de esto sin terminar se da por perdido y el original va igual a Drive. */
 export const HORAS_TRABAJO_PERDIDO = 6;
 
@@ -181,16 +184,37 @@ const TERMINADOS = new Set(["completado", "duplicado", "fallido", "cancelado"]);
 
 export async function pasarADrive(d: Dependencias): Promise<ResumenVuelta["drive"]> {
   const r = { subidos: 0, esperando: 0, errores: 0, descartados: 0, sinDrive: !d.drive };
-  const pendientes = await d.repo.adjuntosPendientes(30);
+  const pendientes = await d.repo.adjuntosPendientes(MAX_DRIVE_VUELTA);
   if (!pendientes.length) return r;
   if (!d.drive) {
     r.esperando = pendientes.length;
     return r;
   }
+  const drive = d.drive;
   const ahora = (d.ahora ?? (() => new Date()))();
-  let raiz: string | null = null;
-  for (const a of pendientes) {
-    if (d.limite && Date.now() > d.limite) break;
+  // Carpetas ya vistas en esta vuelta (cada tramo una sola vez, aunque se suban varios a la vez:
+  // así no se crean dos carpetas iguales para el mismo proveedor o mes).
+  const carpetas = new Map<string, Promise<string>>();
+  const carpeta = (clave: string, crear: () => Promise<string>) => {
+    let p = carpetas.get(clave);
+    if (!p) {
+      p = crear();
+      carpetas.set(clave, p);
+      p.catch(() => carpetas.delete(clave));
+    }
+    return p;
+  };
+  const raiz = () => carpeta("", async () => d.carpetaRaiz || (await drive.asegurarCarpeta(CARPETA_RAIZ, "root")));
+  const ruta = async (tramos: readonly string[]) => {
+    let actual = await raiz();
+    for (let i = 0; i < tramos.length; i++) {
+      const padre = actual;
+      actual = await carpeta(tramos.slice(0, i + 1).join("\u0000"), () => drive.asegurarCarpeta(tramos[i], padre));
+    }
+    return actual;
+  };
+
+  const uno = async (a: AdjuntoPendiente) => {
     try {
       if (!a.trabajo_id) throw new Error("El adjunto no tiene trabajo de OCR");
       const l = await d.repo.estadoLectura(a.trabajo_id);
@@ -198,21 +222,20 @@ export async function pasarADrive(d: Dependencias): Promise<ResumenVuelta["drive
       if (!l) throw new Error("El trabajo de OCR ya no existe");
       if (!TERMINADOS.has(l.estado) && !perdido) {
         r.esperando++;
-        continue;
+        return;
       }
       if (l.noEsFactura) {
         await d.repo.actualizarAdjunto(a.id, { estado: "descartado", copia_path: null, error: "No es una factura: no se guarda en Drive" });
         if (a.copia_path) await d.repo.borrarCopia(a.copia_path).catch((e) => d.log?.(`[drive] copia ${a.copia_path}: ${mensaje(e)}`));
         r.descartados++;
-        continue;
+        return;
       }
       if (!a.copia_path) throw new Error("No se guardó la copia del adjunto");
       const bytes = await d.repo.descargar(a.copia_path);
       const recibido = new Date(a.recibido_at);
       const tramos = rutaDrive(l.proveedor, l.fecha, recibido);
-      raiz ??= d.carpetaRaiz || (await d.drive.asegurarCarpeta(CARPETA_RAIZ, "root"));
-      const carpeta = await d.drive.asegurarRuta(raiz, tramos);
-      const f = await d.drive.subir(carpeta, a.nombre, a.mime, bytes, descripcionCopia(a.origen));
+      const destino = await ruta(tramos);
+      const f = await drive.subir(destino, a.nombre, a.mime, bytes, descripcionCopia(a.origen));
       await d.repo.actualizarAdjunto(a.id, {
         estado: "guardado",
         drive_id: f.id,
@@ -233,6 +256,11 @@ export async function pasarADrive(d: Dependencias): Promise<ResumenVuelta["drive
         ...(intentos >= MAX_INTENTOS_DRIVE ? { estado: "error" } : {}),
       });
     }
+  };
+
+  for (let i = 0; i < pendientes.length; i += DRIVE_EN_PARALELO) {
+    if (d.limite && Date.now() > d.limite) break;
+    await Promise.all(pendientes.slice(i, i + DRIVE_EN_PARALELO).map(uno));
   }
   return r;
 }
