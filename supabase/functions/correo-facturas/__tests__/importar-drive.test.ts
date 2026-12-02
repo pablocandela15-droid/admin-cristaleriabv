@@ -359,7 +359,7 @@ describe("después del OCR, la copia va a FACTURAS / Proveedor / Mes", () => {
           asegurarCarpeta: async (nombre, padre) => `${padre}/${nombre}`,
           asegurarRuta: async () => Promise.reject(new Error("no se usa")),
           subir: async () => {
-            reloj += MS_DRIVE_VUELTA / 2;
+            reloj += MS_DRIVE_VUELTA;
             return { id: "driveFile1234" };
           },
         },

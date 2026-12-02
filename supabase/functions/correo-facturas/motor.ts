@@ -30,7 +30,7 @@ export const MAX_BYTES_CORREO = 30 * 1024 * 1024;
 export const MAX_INTENTOS_DRIVE = 5;
 /** Adjuntos leídos que se copian a Drive como mucho en una vuelta, y cuántos a la vez. */
 export const MAX_DRIVE_VUELTA = 120;
-export const DRIVE_EN_PARALELO = 5;
+export const DRIVE_EN_PARALELO = 2;
 /** Tiempo máximo de la copia a Drive dentro de una vuelta. */
 export const MS_DRIVE_VUELTA = 45_000;
 /** Un trabajo de OCR que lleva más de esto sin terminar se da por perdido y el original va igual a Drive. */
