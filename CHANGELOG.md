@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.27.0] - 2026-12-02
+
+Objetivo: Apartar en Drive lo que no es factura (sin borrar, sin IA)
+
+### Añadido
+- Facturas: apartar en Drive lo que no es factura, sin borrar y sin IA ([c5c3ac4](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/c5c3ac4f5af6bbcb806d157ad4953feaa1c521f8))
+
 ## [1.26.0] - 2026-12-02
 
 Objetivo: Facturas: solo PDF, sin promociones, descartar lo que no es factura e inventario de Drive sin IA
