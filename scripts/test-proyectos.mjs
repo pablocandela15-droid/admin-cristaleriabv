@@ -40,8 +40,8 @@ const MIGRACION_REF = await leer("supabase/migrations/20261201600000_chat_refere
 const ROLLBACK_REF = await leer("supabase/rollbacks/20261201600000_chat_referencias_ROLLBACK.sql");
 const MIGRACION_CONV = await leer("supabase/migrations/20261201610000_chat_conversaciones.sql");
 const ROLLBACK_CONV = await leer("supabase/rollbacks/20261201610000_chat_conversaciones_ROLLBACK.sql");
-const MIGRACION_CONOC = await leer("supabase/migrations/20261202120000_catalogos_conocimiento.sql");
-const ROLLBACK_CONOC = await leer("supabase/rollbacks/20261202120000_catalogos_conocimiento_ROLLBACK.sql");
+const MIGRACION_CONOC = await leer("supabase/migrations/20261202210000_catalogos_conocimiento.sql");
+const ROLLBACK_CONOC = await leer("supabase/rollbacks/20261202210000_catalogos_conocimiento_ROLLBACK.sql");
 const MIGRACION_TEXTOS = await leer("supabase/migrations/20261201150000_catalogos_textos.sql");
 const ROLLBACK_TEXTOS = await leer("supabase/rollbacks/20261201150000_catalogos_textos_ROLLBACK.sql");
 const sinAuditoria =(sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
@@ -269,7 +269,7 @@ await db.exec(MIGRACION_REF);
 await db.exec(ROLLBACK_TEXTOS);
 igual(await cuenta("select count(*)::int n from public.catalogos_paginas"), paginasAntes, "la vuelta atrás quita solo esas páginas");
 
-// Conocimiento (20261202120000): resumen por catálogo e importación desde el panel (solo quien edita Proyectos).
+// Conocimiento (20261202210000): resumen por catálogo e importación desde el panel (solo quien edita Proyectos).
 await aplicar(MIGRACION_CONOC);
 await aplicar(MIGRACION_CONOC);
 igual(await cuenta("select count(*)::int n from pg_trigger where tgname = 'trg_auditoria' and tgrelid = 'public.catalogos_paginas'::regclass"), 0, "los textos de catálogos no se auditan");
