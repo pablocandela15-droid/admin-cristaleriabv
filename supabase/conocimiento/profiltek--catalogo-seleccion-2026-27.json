@@ -1,0 +1,2230 @@
+{
+  "catalogo_id": "profiltek--catalogo-seleccion-2026-27",
+  "proveedor": "Profiltek",
+  "titulo": "Catálogo Selección 2026/27",
+  "categoria": "mamparas",
+  "nota": "Base de conocimiento de fotos para el chat de la web. Sin precios ni códigos: solo lo que sirve para elegir una foto (tipo, apertura, perfilería, acabados, vidrios y medidas). Las fotos salen del PDF oficial (imágenes incrustadas, sin texto) y se sirven desde la web (cristaleriabv, public/conocimiento/profiltek/). Copia en Google Drive.",
+  "modelos": [
+    {
+      "id": "fado",
+      "nombre": "Fado",
+      "serie": "Salma Fijos",
+      "apertura": "fija",
+      "configuracion": "fijo",
+      "ubicacion": "ducha",
+      "hojas": "1 hoja fija (ducha abierta tipo walk-in) con barra estabilizadora",
+      "perfileria": "minima",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "blanco",
+        "cromo",
+        "negro",
+        "oro",
+        "terracota"
+      ],
+      "vidrios": [
+        "transparente",
+        "wavy"
+      ],
+      "grosor_mm": "6 u 8",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 785,
+        "max": 1400
+      },
+      "a_medida": true
+    },
+    {
+      "id": "salma-sa310",
+      "nombre": "Salma SA-310",
+      "serie": "Salma Correderas",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "1 hoja corredera + 1 fija",
+      "perfileria": "reducida",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro",
+        "oro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "acido",
+        "gris"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 950,
+        "max": 1780
+      },
+      "a_medida": true,
+      "extra": "Se puede añadir un fijo lateral (de 30 a 100 cm) para cerrar en esquina."
+    },
+    {
+      "id": "salma-sa310-lateral",
+      "nombre": "Salma SA-310 con fijo lateral",
+      "serie": "Salma Correderas",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "frontal corredera (1 corredera + 1 fija) + 1 fijo lateral",
+      "perfileria": "reducida",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro",
+        "oro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 300,
+        "lado_max": 1780
+      },
+      "a_medida": true
+    },
+    {
+      "id": "salma-sa325",
+      "nombre": "Salma SA-325",
+      "serie": "Salma Correderas",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "2 hojas correderas + 2 fijas (abre por el centro)",
+      "perfileria": "reducida",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro",
+        "oro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 1350,
+        "max": 1780
+      },
+      "a_medida": true
+    },
+    {
+      "id": "salma-sa320",
+      "nombre": "Salma SA-320",
+      "serie": "Salma Correderas",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "angular: 2 hojas correderas + 2 fijas (entrada por la esquina)",
+      "perfileria": "reducida",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro",
+        "oro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 675,
+        "lado_max": 1390
+      },
+      "a_medida": true
+    },
+    {
+      "id": "salma-plus-sa810",
+      "nombre": "Salma Plus SA-810",
+      "serie": "Salma Plus",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "1 hoja corredera (8 mm) + 1 fija",
+      "perfileria": "reducida",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente"
+      ],
+      "grosor_mm": "8 la corredera, 6 el fijo",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 1160,
+        "max": 1800
+      },
+      "a_medida": true,
+      "extra": "Se puede añadir un fijo lateral (de 68 a 90 cm)."
+    },
+    {
+      "id": "salma-plus-sa810-lateral",
+      "nombre": "Salma Plus SA-810 con fijo lateral",
+      "serie": "Salma Plus",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "frontal corredera + 1 fijo lateral",
+      "perfileria": "reducida",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente"
+      ],
+      "grosor_mm": "8 y 6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 680,
+        "lado_max": 1800
+      },
+      "a_medida": true
+    },
+    {
+      "id": "salma-plus-sa825",
+      "nombre": "Salma Plus SA-825",
+      "serie": "Salma Plus",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "2 hojas correderas + 2 fijas (abre por el centro)",
+      "perfileria": "reducida",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente"
+      ],
+      "grosor_mm": "8 y 6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 1360,
+        "max": 1800
+      },
+      "a_medida": true
+    },
+    {
+      "id": "salma-plus-sa820",
+      "nombre": "Salma Plus SA-820",
+      "serie": "Salma Plus",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "angular: 2 hojas correderas + 2 fijas",
+      "perfileria": "reducida",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente"
+      ],
+      "grosor_mm": "8 y 6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 680,
+        "lado_max": 1400
+      },
+      "a_medida": true
+    },
+    {
+      "id": "elma-el210",
+      "nombre": "Elma EL-210",
+      "serie": "Elma",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "1 hoja corredera + 1 fija, con cierre progresivo",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "plata",
+        "blanco",
+        "cromo",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 900,
+        "max": 2000
+      },
+      "a_medida": true
+    },
+    {
+      "id": "elma-el225",
+      "nombre": "Elma EL-225",
+      "serie": "Elma",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "4 hojas: 2 correderas + 2 fijas",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "plata",
+        "blanco",
+        "cromo",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 1100,
+        "max": 2000
+      },
+      "a_medida": true
+    },
+    {
+      "id": "elma-el216",
+      "nombre": "Elma EL-216",
+      "serie": "Elma",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "frontal 1 corredera + 1 fija + 1 fijo lateral",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "plata",
+        "blanco",
+        "cromo",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular_suma",
+        "min": 1180,
+        "max": 3600
+      },
+      "a_medida": true
+    },
+    {
+      "id": "elma-el220",
+      "nombre": "Elma EL-220",
+      "serie": "Elma",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "angular 4 hojas: 2 correderas + 2 fijas",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "plata",
+        "blanco",
+        "cromo",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular_suma",
+        "min": 1400,
+        "max": 2600
+      },
+      "a_medida": true
+    },
+    {
+      "id": "hada-plus-hp310",
+      "nombre": "Hada Plus HP-310",
+      "serie": "Salma Abatibles",
+      "apertura": "abatible",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "1 puerta abatible (abre hacia dentro y hacia fuera); admite fijo lateral o a continuación",
+      "perfileria": "minima",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro",
+        "oro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 450,
+        "max": 1030
+      },
+      "a_medida": true
+    },
+    {
+      "id": "hada-plus-hp310-lateral",
+      "nombre": "Hada Plus HP-310 con fijo lateral",
+      "serie": "Salma Abatibles",
+      "apertura": "abatible",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "puerta abatible + fijo lateral",
+      "perfileria": "minima",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro",
+        "oro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 300,
+        "lado_max": 1030
+      },
+      "a_medida": true
+    },
+    {
+      "id": "hada-plus-hp307",
+      "nombre": "Hada Plus HP-307",
+      "serie": "Salma Abatibles",
+      "apertura": "abatible",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "2 puertas abatibles (abren por el centro)",
+      "perfileria": "minima",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro",
+        "oro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 670,
+        "max": 2000
+      },
+      "a_medida": true
+    },
+    {
+      "id": "hada-plus-hp307-lateral",
+      "nombre": "Hada Plus HP-307 con fijo lateral",
+      "serie": "Salma Abatibles",
+      "apertura": "abatible",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "2 puertas abatibles + fijo lateral",
+      "perfileria": "minima",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro",
+        "oro"
+      ],
+      "vidrios": [
+        "transparente"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 300,
+        "lado_max": 2000
+      },
+      "a_medida": true
+    },
+    {
+      "id": "hada-plus-hp110",
+      "nombre": "Hada Plus HP-110",
+      "serie": "Salma Abatibles",
+      "apertura": "abatible",
+      "configuracion": "frontal",
+      "ubicacion": "banera",
+      "hojas": "1 hoja abatible sobre la bañera",
+      "perfileria": "minima",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro",
+        "oro"
+      ],
+      "vidrios": [
+        "transparente"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1500,
+      "alto_max_mm": 1500,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 400,
+        "max": 1000
+      },
+      "a_medida": true
+    },
+    {
+      "id": "hada-plus-hp106",
+      "nombre": "Hada Plus HP-106",
+      "serie": "Salma Abatibles",
+      "apertura": "abatible",
+      "configuracion": "frontal",
+      "ubicacion": "banera",
+      "hojas": "1 hoja abatible sobre un fijo, para bañera",
+      "perfileria": "minima",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro",
+        "oro"
+      ],
+      "vidrios": [
+        "transparente"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1500,
+      "alto_max_mm": 1500,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 650,
+        "max": 2000
+      },
+      "a_medida": true
+    },
+    {
+      "id": "hada-plus-hp240",
+      "nombre": "Hada Plus HP-240",
+      "serie": "Salma Abatibles",
+      "apertura": "abatible",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "1 hoja fija + 1 puerta abatible (se queda a 90º o 180º)",
+      "perfileria": "minima",
+      "guia_inferior": false,
+      "acabados": [
+        "plata",
+        "negro",
+        "oro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 800,
+        "max": 1550
+      },
+      "a_medida": true
+    },
+    {
+      "id": "deflector",
+      "nombre": "Deflector",
+      "serie": "Salma Abatibles",
+      "apertura": "abatible",
+      "configuracion": "fijo",
+      "ubicacion": "ducha",
+      "hojas": "fijo con hoja abatible pequeña (deflector) y bisagras a presión, sin taladros",
+      "perfileria": "minima",
+      "guia_inferior": false,
+      "acabados": [
+        "cromo",
+        "negro",
+        "oro"
+      ],
+      "vidrios": [
+        "transparente"
+      ],
+      "grosor_mm": "6 u 8",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": null,
+      "a_medida": false
+    },
+    {
+      "id": "serena-se310",
+      "nombre": "Serena SE-310",
+      "serie": "Serena",
+      "apertura": "pivotante",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "1 hoja pivo-corredera (se desliza y gira)",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "plata",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 650,
+        "max": 1030
+      },
+      "a_medida": false
+    },
+    {
+      "id": "serena-se310-lateral",
+      "nombre": "Serena SE-310 con fijo",
+      "serie": "Serena",
+      "apertura": "pivotante",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "hoja pivo-corredera + fijo a continuación o lateral",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "plata",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 850,
+        "max": 2030
+      },
+      "a_medida": true
+    },
+    {
+      "id": "royal-ro310",
+      "nombre": "Royal RO-310",
+      "serie": "Royal",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "1 hoja corredera + 1 fija, vidrio de 8 mm, cierre progresivo al abrir y cerrar",
+      "perfileria": "minima",
+      "guia_inferior": false,
+      "acabados": [
+        "cromo",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente"
+      ],
+      "grosor_mm": "8",
+      "alto_mm": 2000,
+      "alto_max_mm": 2000,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 966,
+        "max": 1796
+      },
+      "a_medida": false
+    },
+    {
+      "id": "royal-ro306",
+      "nombre": "Royal RO-306",
+      "serie": "Royal",
+      "apertura": "abatible",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "1 puerta abatible sobre un fijo, bisagras enrasadas",
+      "perfileria": "minima",
+      "guia_inferior": false,
+      "acabados": [
+        "cromo",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente"
+      ],
+      "grosor_mm": "8",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 1040,
+        "max": 1400
+      },
+      "a_medida": false
+    },
+    {
+      "id": "spring-spg310",
+      "nombre": "Spring SPG-310",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "1 hoja corredera + 1 fija",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 1140,
+        "max": 1800
+      },
+      "a_medida": false
+    },
+    {
+      "id": "spring-spg310-lateral",
+      "nombre": "Spring SPG-310 con fijo lateral",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "frontal corredera + fijo lateral",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 670,
+        "lado_max": 1800
+      },
+      "a_medida": false
+    },
+    {
+      "id": "spring-spg320",
+      "nombre": "Spring SPG-320",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "angular: 2 hojas correderas + 2 fijas",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 670,
+        "lado_max": 1400
+      },
+      "a_medida": false
+    },
+    {
+      "id": "summer-sum310",
+      "nombre": "Summer SUM-310",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "1 hoja corredera + 1 fija",
+      "perfileria": "completa",
+      "guia_inferior": false,
+      "acabados": [
+        "blanco",
+        "plata",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 1140,
+        "max": 1800
+      },
+      "a_medida": false
+    },
+    {
+      "id": "summer-sum310-lateral",
+      "nombre": "Summer SUM-310 con fijo lateral",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "frontal corredera + fijo lateral",
+      "perfileria": "completa",
+      "guia_inferior": false,
+      "acabados": [
+        "blanco",
+        "plata",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 770,
+        "lado_max": 1800
+      },
+      "a_medida": false
+    },
+    {
+      "id": "summer-sum325",
+      "nombre": "Summer SUM-325",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "2 hojas correderas + 2 fijas",
+      "perfileria": "completa",
+      "guia_inferior": false,
+      "acabados": [
+        "blanco",
+        "plata",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 1320,
+        "max": 1800
+      },
+      "a_medida": false
+    },
+    {
+      "id": "summer-sum320",
+      "nombre": "Summer SUM-320",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "angular: 2 hojas correderas + 2 fijas",
+      "perfileria": "completa",
+      "guia_inferior": false,
+      "acabados": [
+        "blanco",
+        "plata",
+        "negro"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 770,
+        "lado_max": 1400
+      },
+      "a_medida": false
+    },
+    {
+      "id": "nell-ne210",
+      "nombre": "Nell NE-210",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "1 hoja corredera + 1 fija",
+      "perfileria": "reducida",
+      "guia_inferior": false,
+      "acabados": [
+        "plata"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik"
+      ],
+      "grosor_mm": "6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 850,
+        "max": 2060
+      },
+      "a_medida": true
+    },
+    {
+      "id": "nell-ne216",
+      "nombre": "Nell NE-216",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "frontal 2 correderas + 1 fija + 1 fijo lateral",
+      "perfileria": "reducida",
+      "guia_inferior": false,
+      "acabados": [
+        "plata"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik"
+      ],
+      "grosor_mm": "6 y 8",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular_suma",
+        "min": 920,
+        "max": 3600
+      },
+      "a_medida": true
+    },
+    {
+      "id": "eddy-ed210",
+      "nombre": "Eddy ED-210",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "2 hojas correderas + 1 fija",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 1000,
+        "max": 1440
+      },
+      "a_medida": false
+    },
+    {
+      "id": "eddy-ed210-lateral",
+      "nombre": "Eddy ED-210 con fijo lateral",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "2 correderas + 1 fija + fijo lateral",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 670,
+        "lado_max": 1440
+      },
+      "a_medida": false
+    },
+    {
+      "id": "ecodux-ec210",
+      "nombre": "Ecodux EC-210",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "3 hojas: 2 correderas + 1 fija",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata",
+        "cromo"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 700,
+        "max": 2000
+      },
+      "a_medida": true
+    },
+    {
+      "id": "ecodux-ec216",
+      "nombre": "Ecodux EC-216",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "frontal 2 correderas + 1 fija + fijo lateral",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata",
+        "cromo"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik",
+        "acrilico"
+      ],
+      "grosor_mm": "3 y 6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular_suma",
+        "min": 780,
+        "max": 3600
+      },
+      "a_medida": true
+    },
+    {
+      "id": "ecodux-ec211",
+      "nombre": "Ecodux EC-211",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "2 hojas: 1 corredera + 1 fija",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata",
+        "cromo"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 850,
+        "max": 1740
+      },
+      "a_medida": true
+    },
+    {
+      "id": "ecodux-ec217",
+      "nombre": "Ecodux EC-217",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "frontal 1 corredera + 1 fija + fijo lateral",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata",
+        "cromo"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik",
+        "acrilico"
+      ],
+      "grosor_mm": "3 y 6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular_suma",
+        "min": 1000,
+        "max": 3600
+      },
+      "a_medida": true
+    },
+    {
+      "id": "ecodux-ec225",
+      "nombre": "Ecodux EC-225",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "4 hojas: 2 correderas + 2 fijas",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata",
+        "cromo"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 1100,
+        "max": 2200
+      },
+      "a_medida": true
+    },
+    {
+      "id": "ecodux-ec220",
+      "nombre": "Ecodux EC-220",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "angular 4 hojas: 2 correderas + 2 fijas",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata",
+        "cromo"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular_suma",
+        "min": 1300,
+        "max": 2600
+      },
+      "a_medida": true
+    },
+    {
+      "id": "ecodux-ec226",
+      "nombre": "Ecodux EC-226",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "angular 5 hojas: 3 correderas + 2 fijas",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata",
+        "cromo"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular_suma",
+        "min": 1150,
+        "max": 2600
+      },
+      "a_medida": true
+    },
+    {
+      "id": "ecodux-ec227",
+      "nombre": "Ecodux EC-227",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "angular 6 hojas: 4 correderas + 2 fijas",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata",
+        "cromo"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular_suma",
+        "min": 1150,
+        "max": 2600
+      },
+      "a_medida": true
+    },
+    {
+      "id": "ecodux-ec260",
+      "nombre": "Ecodux EC-260",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "curva",
+      "ubicacion": "ducha",
+      "hojas": "curva (semicircular) 4 hojas: 2 correderas + 2 fijas",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "cromo"
+      ],
+      "vidrios": [
+        "transparente",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 720,
+        "lado_max": 1170
+      },
+      "a_medida": true
+    },
+    {
+      "id": "aurum",
+      "nombre": "Aurum",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "angular: 2 hojas correderas + 2 fijas",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata"
+      ],
+      "vidrios": [
+        "transparente",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 670,
+        "lado_max": 1170
+      },
+      "a_medida": false
+    },
+    {
+      "id": "cumus",
+      "nombre": "Cumus",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "curva",
+      "ubicacion": "ducha",
+      "hojas": "curva: 2 hojas correderas + 2 fijas",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata"
+      ],
+      "vidrios": [
+        "transparente",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 750,
+        "lado_max": 900
+      },
+      "a_medida": false
+    },
+    {
+      "id": "duna-du211",
+      "nombre": "Duna DU-211",
+      "serie": "Classics",
+      "apertura": "plegable",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "2 hojas plegables",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 600,
+        "max": 1000
+      },
+      "a_medida": true
+    },
+    {
+      "id": "duna-du219",
+      "nombre": "Duna DU-219",
+      "serie": "Classics",
+      "apertura": "plegable",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "puerta plegable + fijo lateral",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik",
+        "acrilico"
+      ],
+      "grosor_mm": "3 y 6",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular_suma",
+        "min": 650,
+        "max": 2200
+      },
+      "a_medida": true
+    },
+    {
+      "id": "duna-du221",
+      "nombre": "Duna DU-221",
+      "serie": "Classics",
+      "apertura": "plegable",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "angular: 1 fija + 1 corredera + 2 plegables",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "angular_suma",
+        "min": 1000,
+        "max": 2000
+      },
+      "a_medida": true
+    },
+    {
+      "id": "duna-du212",
+      "nombre": "Duna DU-212",
+      "serie": "Classics",
+      "apertura": "plegable",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "4 hojas plegables",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco",
+        "plata"
+      ],
+      "vidrios": [
+        "transparente",
+        "satinado",
+        "imagik",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 2200,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 1000,
+        "max": 1700
+      },
+      "a_medida": true
+    },
+    {
+      "id": "demi-de210",
+      "nombre": "Demi DE-210",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "ducha",
+      "hojas": "frontal de 2 hojas correderas",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco"
+      ],
+      "vidrios": [
+        "transparente",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 1000,
+        "max": 1840
+      },
+      "a_medida": false
+    },
+    {
+      "id": "demi-de210-lateral",
+      "nombre": "Demi DE-210 con fijo lateral",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "ducha",
+      "hojas": "2 correderas + fijo lateral",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco"
+      ],
+      "vidrios": [
+        "transparente",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1950,
+      "alto_max_mm": 1950,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 670,
+        "lado_max": 1840
+      },
+      "a_medida": false
+    },
+    {
+      "id": "baco-ba110",
+      "nombre": "Baco BA-110",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "frontal",
+      "ubicacion": "banera",
+      "hojas": "frontal de bañera, 3 hojas correderas",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco"
+      ],
+      "vidrios": [
+        "transparente",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1500,
+      "alto_max_mm": 1500,
+      "medidas": {
+        "tipo": "frontal",
+        "min": 1360,
+        "max": 1760
+      },
+      "a_medida": false
+    },
+    {
+      "id": "baco-ba110-lateral",
+      "nombre": "Baco BA-110 con fijo lateral",
+      "serie": "Classics",
+      "apertura": "corredera",
+      "configuracion": "angular",
+      "ubicacion": "banera",
+      "hojas": "frontal de bañera corredera + fijo lateral",
+      "perfileria": "completa",
+      "guia_inferior": true,
+      "acabados": [
+        "blanco"
+      ],
+      "vidrios": [
+        "transparente",
+        "acrilico"
+      ],
+      "grosor_mm": "3",
+      "alto_mm": 1500,
+      "alto_max_mm": 1500,
+      "medidas": {
+        "tipo": "angular",
+        "lado_min": 670,
+        "lado_max": 1760
+      },
+      "a_medida": false
+    }
+  ],
+  "fotos": [
+    {
+      "id": "profiltek-fado-oro",
+      "modelo": "fado",
+      "pagina": 9,
+      "origen": "i-009-049.jpg",
+      "color": "oro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 394
+    },
+    {
+      "id": "profiltek-fado-negro-wavy",
+      "modelo": "fado",
+      "pagina": 10,
+      "origen": "i-010-056.jpg",
+      "color": "negro",
+      "vidrio": "wavy",
+      "ancho": 302,
+      "alto": 394
+    },
+    {
+      "id": "profiltek-salma-corredera-oro",
+      "modelo": "salma-sa310",
+      "pagina": 11,
+      "origen": "i-011-060.jpg",
+      "color": "oro",
+      "vidrio": "transparente",
+      "ancho": 598,
+      "alto": 641
+    },
+    {
+      "id": "profiltek-sa310-negro",
+      "modelo": "salma-sa310",
+      "pagina": 13,
+      "origen": "i-013-064.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 394
+    },
+    {
+      "id": "profiltek-sa310-lateral-plata",
+      "modelo": "salma-sa310-lateral",
+      "pagina": 13,
+      "origen": "i-013-068.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 300,
+      "alto": 252
+    },
+    {
+      "id": "profiltek-sa325-plata",
+      "modelo": "salma-sa325",
+      "pagina": 15,
+      "origen": "i-015-069.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-sa320-negro",
+      "modelo": "salma-sa320",
+      "pagina": 16,
+      "origen": "i-016-073.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 394
+    },
+    {
+      "id": "profiltek-sa810-negro",
+      "modelo": "salma-plus-sa810",
+      "pagina": 17,
+      "origen": "i-017-077.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-sa810-lateral-plata",
+      "modelo": "salma-plus-sa810-lateral",
+      "pagina": 17,
+      "origen": "i-017-080.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 301,
+      "alto": 252
+    },
+    {
+      "id": "profiltek-sa825-negro",
+      "modelo": "salma-plus-sa825",
+      "pagina": 19,
+      "origen": "i-019-083.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-sa820-plata",
+      "modelo": "salma-plus-sa820",
+      "pagina": 20,
+      "origen": "i-020-086.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-el210-negro",
+      "modelo": "elma-el210",
+      "pagina": 21,
+      "origen": "i-021-089.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-el225-plata-satinado",
+      "modelo": "elma-el225",
+      "pagina": 22,
+      "origen": "i-022-094.jpg",
+      "color": "plata",
+      "vidrio": "satinado",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-el216-negro",
+      "modelo": "elma-el216",
+      "pagina": 23,
+      "origen": "i-023-099.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-el220-plata",
+      "modelo": "elma-el220",
+      "pagina": 24,
+      "origen": "i-024-104.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 301,
+      "alto": 393
+    },
+    {
+      "id": "profiltek-hada-plata",
+      "modelo": "hada-plus-hp310",
+      "pagina": 25,
+      "origen": "i-025-109.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 598,
+      "alto": 642
+    },
+    {
+      "id": "profiltek-hp310-oro",
+      "modelo": "hada-plus-hp310",
+      "pagina": 27,
+      "origen": "i-027-113.jpg",
+      "color": "oro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-hp310-lateral-negro",
+      "modelo": "hada-plus-hp310-lateral",
+      "pagina": 28,
+      "origen": "i-028-117.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 394
+    },
+    {
+      "id": "profiltek-hp307-negro",
+      "modelo": "hada-plus-hp307",
+      "pagina": 29,
+      "origen": "i-029-121.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 301,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-hp307-lateral-negro",
+      "modelo": "hada-plus-hp307-lateral",
+      "pagina": 30,
+      "origen": "i-030-125.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-hp110-negro",
+      "modelo": "hada-plus-hp110",
+      "pagina": 31,
+      "origen": "i-031-129.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 394
+    },
+    {
+      "id": "profiltek-hp106-plata",
+      "modelo": "hada-plus-hp106",
+      "pagina": 32,
+      "origen": "i-032-133.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 394
+    },
+    {
+      "id": "profiltek-hp240-plata-satinado",
+      "modelo": "hada-plus-hp240",
+      "pagina": 33,
+      "origen": "i-033-137.jpg",
+      "color": "plata",
+      "vidrio": "satinado",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-deflector-oro",
+      "modelo": "deflector",
+      "pagina": 34,
+      "origen": "i-034-144.jpg",
+      "color": "oro",
+      "vidrio": "transparente",
+      "ancho": 301,
+      "alto": 394
+    },
+    {
+      "id": "profiltek-serena-plata",
+      "modelo": "serena-se310",
+      "pagina": 35,
+      "origen": "i-035-145.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 598,
+      "alto": 641
+    },
+    {
+      "id": "profiltek-se310-plata",
+      "modelo": "serena-se310",
+      "pagina": 37,
+      "origen": "i-037-150.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 394
+    },
+    {
+      "id": "profiltek-se310-lateral-plata",
+      "modelo": "serena-se310-lateral",
+      "pagina": 38,
+      "origen": "i-038-153.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-royal-negro",
+      "modelo": "royal-ro310",
+      "pagina": 39,
+      "origen": "i-039-156.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 598,
+      "alto": 641
+    },
+    {
+      "id": "profiltek-ro310-negro",
+      "modelo": "royal-ro310",
+      "pagina": 41,
+      "origen": "i-041-160.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-ro306-negro",
+      "modelo": "royal-ro306",
+      "pagina": 43,
+      "origen": "i-043-164.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-spg310-negro",
+      "modelo": "spring-spg310",
+      "pagina": 47,
+      "origen": "i-047-173.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-spg310-lateral-plata",
+      "modelo": "spring-spg310-lateral",
+      "pagina": 48,
+      "origen": "i-048-177.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-spg320-plata-satinado",
+      "modelo": "spring-spg320",
+      "pagina": 49,
+      "origen": "i-049-181.jpg",
+      "color": "plata",
+      "vidrio": "satinado",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-sum310-negro",
+      "modelo": "summer-sum310",
+      "pagina": 51,
+      "origen": "i-051-186.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-sum310-lateral-plata-satinado",
+      "modelo": "summer-sum310-lateral",
+      "pagina": 51,
+      "origen": "i-051-190.jpg",
+      "color": "plata",
+      "vidrio": "satinado",
+      "ancho": 302,
+      "alto": 269
+    },
+    {
+      "id": "profiltek-sum325-blanco",
+      "modelo": "summer-sum325",
+      "pagina": 53,
+      "origen": "i-053-191.jpg",
+      "color": "blanco",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-sum320-negro",
+      "modelo": "summer-sum320",
+      "pagina": 54,
+      "origen": "i-054-195.jpg",
+      "color": "negro",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-ne210-plata",
+      "modelo": "nell-ne210",
+      "pagina": 55,
+      "origen": "i-055-199.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 394
+    },
+    {
+      "id": "profiltek-ne216-plata",
+      "modelo": "nell-ne216",
+      "pagina": 56,
+      "origen": "i-056-201.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-ed210-plata-satinado",
+      "modelo": "eddy-ed210",
+      "pagina": 57,
+      "origen": "i-057-203.jpg",
+      "color": "plata",
+      "vidrio": "satinado",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-ed210-lateral-plata",
+      "modelo": "eddy-ed210-lateral",
+      "pagina": 58,
+      "origen": "i-058-206.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-ec210-plata",
+      "modelo": "ecodux-ec210",
+      "pagina": 59,
+      "origen": "i-059-209.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-ec216-plata",
+      "modelo": "ecodux-ec216",
+      "pagina": 60,
+      "origen": "i-060-213.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-ec211-blanco",
+      "modelo": "ecodux-ec211",
+      "pagina": 61,
+      "origen": "i-061-217.jpg",
+      "color": "blanco",
+      "vidrio": "transparente",
+      "ancho": 301,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-ec217-blanco",
+      "modelo": "ecodux-ec217",
+      "pagina": 62,
+      "origen": "i-062-221.jpg",
+      "color": "blanco",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-ec225-plata",
+      "modelo": "ecodux-ec225",
+      "pagina": 63,
+      "origen": "i-063-225.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-ec220-plata",
+      "modelo": "ecodux-ec220",
+      "pagina": 64,
+      "origen": "i-064-228.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-ec226-plata",
+      "modelo": "ecodux-ec226",
+      "pagina": 65,
+      "origen": "i-065-232.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 394
+    },
+    {
+      "id": "profiltek-ec227-plata",
+      "modelo": "ecodux-ec227",
+      "pagina": 66,
+      "origen": "i-066-236.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-ec260-cromo",
+      "modelo": "ecodux-ec260",
+      "pagina": 67,
+      "origen": "i-067-240.jpg",
+      "color": "cromo",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 394
+    },
+    {
+      "id": "profiltek-ec211-cromo",
+      "modelo": "ecodux-ec211",
+      "pagina": 68,
+      "origen": "i-068-243.jpg",
+      "color": "cromo",
+      "vidrio": "transparente",
+      "ancho": 539,
+      "alto": 371
+    },
+    {
+      "id": "profiltek-ec226-plata-2",
+      "modelo": "ecodux-ec226",
+      "pagina": 68,
+      "origen": "i-068-244.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 265,
+      "alto": 371
+    },
+    {
+      "id": "profiltek-ec227-plata-2",
+      "modelo": "ecodux-ec227",
+      "pagina": 68,
+      "origen": "i-068-245.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 265,
+      "alto": 371
+    },
+    {
+      "id": "profiltek-aurum-plata-acrilico",
+      "modelo": "aurum",
+      "pagina": 69,
+      "origen": "i-069-246.jpg",
+      "color": "plata",
+      "vidrio": "acrilico",
+      "ancho": 302,
+      "alto": 380
+    },
+    {
+      "id": "profiltek-cumus-plata",
+      "modelo": "cumus",
+      "pagina": 70,
+      "origen": "i-070-249.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 382
+    },
+    {
+      "id": "profiltek-du211-plata",
+      "modelo": "duna-du211",
+      "pagina": 71,
+      "origen": "i-071-254.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 301,
+      "alto": 376
+    },
+    {
+      "id": "profiltek-du219-plata",
+      "modelo": "duna-du219",
+      "pagina": 72,
+      "origen": "i-072-255.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 374
+    },
+    {
+      "id": "profiltek-du221-plata",
+      "modelo": "duna-du221",
+      "pagina": 73,
+      "origen": "i-073-258.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 394
+    },
+    {
+      "id": "profiltek-du212-plata",
+      "modelo": "duna-du212",
+      "pagina": 74,
+      "origen": "i-074-261.jpg",
+      "color": "plata",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 394
+    },
+    {
+      "id": "profiltek-de210-blanco-acrilico",
+      "modelo": "demi-de210",
+      "pagina": 75,
+      "origen": "i-075-264.jpg",
+      "color": "blanco",
+      "vidrio": "acrilico",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-de210-lateral-blanco",
+      "modelo": "demi-de210-lateral",
+      "pagina": 75,
+      "origen": "i-075-266.jpg",
+      "color": "blanco",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 251
+    },
+    {
+      "id": "profiltek-ba110-blanco",
+      "modelo": "baco-ba110",
+      "pagina": 77,
+      "origen": "i-077-267.jpg",
+      "color": "blanco",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    },
+    {
+      "id": "profiltek-ba110-lateral-blanco",
+      "modelo": "baco-ba110-lateral",
+      "pagina": 78,
+      "origen": "i-078-269.jpg",
+      "color": "blanco",
+      "vidrio": "transparente",
+      "ancho": 302,
+      "alto": 392
+    }
+  ]
+}

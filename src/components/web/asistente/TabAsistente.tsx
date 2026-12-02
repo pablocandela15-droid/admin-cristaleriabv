@@ -1,20 +1,22 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Bot, Loader2, Send } from "lucide-react";
+import { Bot, Images, Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { EstadoErrorCarga } from "@/components/EstadoErrorCarga";
 import { BarraGuardar } from "@/components/web/contenido/BarraGuardar";
-import { useAjustesAsistente, useGuardarAsistente, useProbarAsistente, useResumenAsistente } from "@/hooks/useWebAsistente";
+import { useAjustesAsistente, useCatalogosFotos, useGuardarAsistente, useProbarAsistente, useResumenAsistente } from "@/hooks/useWebAsistente";
 import { useContenidoWeb } from "@/hooks/useWebContenido";
 import {
-  LIMITES, MAX_INSTRUCCIONES, MAX_MENSAJE_LIMITE, MODELOS_ASISTENTE, costePorMil, errorAjustes, formatoDolares, mismosAjustes,
-  modeloAsistente, vistaMensajeLimite,
-  type AjustesAsistente,
+  FUENTES_FOTOS, LIMITES, MAX_INSTRUCCIONES, MAX_MENSAJE_LIMITE, MODELOS_ASISTENTE, costePorMil, errorAjustes, formatoDolares, mismosAjustes,
+  modeloAsistente, urlFotoChat, vistaMensajeLimite,
+  type AjustesAsistente, type CatalogoFotos, type FotoChat,
 } from "@/lib/web/asistente";
 
 function Campo({ id, etiqueta, ayuda, children }: { id: string; etiqueta: string; ayuda?: ReactNode; children: ReactNode }) {
@@ -37,6 +39,58 @@ function Cifra({ titulo, valor, detalle }: { titulo: string; valor: string; deta
   );
 }
 
+/** Fotos que vería el cliente: de un catálogo, solo la foto; de un book, con su título. */
+function FotosPrueba({ fotos }: { fotos: FotoChat[] }) {
+  return (
+    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Fotos que vería el cliente" data-testid="fotos-prueba">
+      {fotos.map((f) => (
+        <li key={f.id} className="overflow-hidden rounded-md border bg-background">
+          <a href={urlFotoChat(f.url)} target="_blank" rel="noreferrer">
+            <img src={urlFotoChat(f.url)} alt={f.alt} loading="lazy" className="aspect-[3/4] w-full object-cover" />
+          </a>
+          {f.titulo && <p className="px-2 py-1 text-xs">{f.titulo}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Lista de catálogos para las fotos: se marcan los que tienen fotos cargadas. */
+function ListaCatalogos({ catalogos, elegidos, disabled, onCambiar }: {
+  catalogos: CatalogoFotos[]; elegidos: string[]; disabled: boolean; onCambiar: (ids: string[]) => void;
+}) {
+  // Uno elegido que ya no está en la lista (se borró) se sigue enseñando para poder quitarlo.
+  const lista: CatalogoFotos[] = [
+    ...catalogos,
+    ...elegidos.filter((id) => !catalogos.some((c) => c.catalogo_id === id)).map((id) => ({ catalogo_id: id, proveedor: id, titulo: "(ya no está)", fotos: 0 })),
+  ];
+  if (!lista.length) return <p className="text-sm text-muted-foreground">Aún no hay catálogos en la base de conocimiento.</p>;
+  return (
+    <ul className="space-y-2">
+      {lista.map((c) => {
+        const id = `asis-cat-${c.catalogo_id}`;
+        const marcado = elegidos.includes(c.catalogo_id);
+        return (
+          <li key={c.catalogo_id} className="flex items-start gap-2">
+            <Checkbox
+              id={id}
+              checked={marcado}
+              disabled={disabled || (!c.fotos && !marcado)}
+              onCheckedChange={(v) => onCambiar(v ? [...elegidos, c.catalogo_id] : elegidos.filter((x) => x !== c.catalogo_id))}
+            />
+            <Label htmlFor={id} className="font-normal leading-snug">
+              {c.proveedor} · {c.titulo}{" "}
+              <span className="text-xs text-muted-foreground">
+                {c.fotos ? `${c.fotos} fotos` : "aún sin fotos (pídele a Claude que las prepare)"}
+              </span>
+            </Label>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /**
  * Web › Asistente: el chat de la web con IA. Encender o apagar, modelo, tono e instrucciones, límites (mensajes y
  * gasto) y un «Probar» con lo que hay en el formulario (sin guardar). Apagado, al pasarse de un límite o si la IA
@@ -48,6 +102,7 @@ export function TabAsistente({ puedeEditar }: { puedeEditar: boolean }) {
   const guardar = useGuardarAsistente();
   const probar = useProbarAsistente();
   const contenido = useContenidoWeb();
+  const catalogos = useCatalogosFotos();
   const [a, setA] = useState<AjustesAsistente | null>(null);
   const [pregunta, setPregunta] = useState("¿Cuánto cuesta una mampara a medida?");
   useEffect(() => setA(data ?? null), [data]);
@@ -76,7 +131,10 @@ export function TabAsistente({ puedeEditar }: { puedeEditar: boolean }) {
   const enviarPrueba = (e: FormEvent) => {
     e.preventDefault();
     if (!pregunta.trim() || probar.isPending) return;
-    probar.mutate({ pregunta: pregunta.trim(), modelo: a.modelo, instrucciones: a.instrucciones, mensaje_limite: a.mensaje_limite });
+    probar.mutate({
+      pregunta: pregunta.trim(), modelo: a.modelo, instrucciones: a.instrucciones, mensaje_limite: a.mensaje_limite,
+      fotos_fuente: a.fotos_fuente, fotos_catalogos: a.fotos_catalogos,
+    });
   };
 
   return (
@@ -183,6 +241,53 @@ export function TabAsistente({ puedeEditar }: { puedeEditar: boolean }) {
 
       <Card>
         <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Images className="h-4 w-4" aria-hidden="true" />
+            Fotos en el chat
+          </CardTitle>
+          <CardDescription>
+            Cuando un cliente pide o describe una mampara («quiero una mampara negra con la perfilería mínima», «corredera de
+            1,60 sin guía abajo»), el chat le enseña hasta 4 fotos que encajan con lo que pide (color, perfilería, apertura,
+            forma, medidas…). Las fotos salen también con el asistente apagado: no gastan IA.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <p className="text-sm font-medium" id="asis-fotos-fuente">De dónde salen las fotos</p>
+            <RadioGroup
+              aria-labelledby="asis-fotos-fuente"
+              value={a.fotos_fuente}
+              disabled={dis}
+              onValueChange={(v) => set("fotos_fuente", v as AjustesAsistente["fotos_fuente"])}
+            >
+              {FUENTES_FOTOS.map((f) => (
+                <div key={f.id} className="flex items-start gap-2">
+                  <RadioGroupItem value={f.id} id={`asis-fuente-${f.id}`} className="mt-0.5" />
+                  <Label htmlFor={`asis-fuente-${f.id}`} className="font-normal leading-snug">
+                    <span className="font-medium">{f.nombre}</span>
+                    <span className="block text-xs text-muted-foreground">{f.nota}</span>
+                  </Label>
+                </div>
+              ))}
+            </RadioGroup>
+          </div>
+          {a.fotos_fuente === "catalogos" && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Catálogos</p>
+              {catalogos.error ? (
+                <p className="text-sm text-destructive">No se han podido cargar los catálogos.</p>
+              ) : catalogos.isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Cargando catálogos" />
+              ) : (
+                <ListaCatalogos catalogos={catalogos.data ?? []} elegidos={a.fotos_catalogos} disabled={dis} onCambiar={(ids) => set("fotos_catalogos", ids)} />
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-3">
           <CardTitle className="text-base">Límites</CardTitle>
           <CardDescription>Al llegar a un límite, la web sigue contestando con las preguntas frecuentes (sin IA ni gasto).</CardDescription>
         </CardHeader>
@@ -206,7 +311,7 @@ export function TabAsistente({ puedeEditar }: { puedeEditar: boolean }) {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Probar</CardTitle>
-            <CardDescription>Pregunta como si fueras un cliente. Usa el modelo y las instrucciones de arriba aunque no estén guardados ni encendidos.</CardDescription>
+            <CardDescription>Pregunta como si fueras un cliente. Usa el modelo, las instrucciones y las fotos de arriba aunque no estén guardados ni encendidos.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <form onSubmit={enviarPrueba} className="flex flex-col gap-2 sm:flex-row">
@@ -221,6 +326,7 @@ export function TabAsistente({ puedeEditar }: { puedeEditar: boolean }) {
             {probar.data && !probar.isPending && (
               <div className="space-y-1 rounded-lg border bg-muted/40 p-3" data-testid="respuesta-prueba">
                 <p className="whitespace-pre-line text-sm">{probar.data.reply}</p>
+                {!!probar.data.fotos?.length && <FotosPrueba fotos={probar.data.fotos} />}
                 <p className="text-xs text-muted-foreground">
                   {probar.data.modelo} · {probar.data.tokens.toLocaleString("es-ES")} tokens
                   {probar.data.latencia_ms ? ` · ${(probar.data.latencia_ms / 1000).toLocaleString("es-ES", { maximumFractionDigits: 1 })} s` : ""}
