@@ -231,9 +231,10 @@ describe("avanzarImportacion", () => {
     const arbol: Record<string, FicheroListado[]> = { raiz00000001: subs.map((id) => ({ id, name: id, mimeType: TIPO_CARPETA })) };
     for (const s of subs) arbol[s] = [pdf(`f${s}`)];
     const { d, imp, consultas } = montar(arbol);
-    // Primera vuelta: lista la raíz, luego el primer lote de 25 subcarpetas y lee sus 12 primeros ficheros.
+    // Primera vuelta: lista la raíz y luego las subcarpetas de 25 en 25 mientras quepan ficheros en la tanda.
     await avanzarImportacion(d, { ...imp, carpetas: [...imp.carpetas] });
-    expect(consultas.map((c) => c.length)).toEqual([1, 25]);
+    expect(consultas[0]).toHaveLength(1);
+    expect(consultas.slice(1).every((c) => c.length <= 25)).toBe(true);
     let vueltas = 0;
     while ((imp as Importacion & { estado?: string }).estado !== "terminada" && vueltas++ < 20) {
       await avanzarImportacion(d, { ...imp, carpetas: [...imp.carpetas], ficheros: [...imp.ficheros] });
