@@ -2165,6 +2165,8 @@ export type Database = {
           max_mensajes_dia: number
           max_mensajes_ip_hora: number
           gasto_max_mes_usd: number
+          fotos_fuente: string
+          fotos_catalogos: string[]
           actualizado_en: string
           actualizado_por: string | null
         }
@@ -2177,6 +2179,8 @@ export type Database = {
           max_mensajes_dia?: number
           max_mensajes_ip_hora?: number
           gasto_max_mes_usd?: number
+          fotos_fuente?: string
+          fotos_catalogos?: string[]
           actualizado_en?: string
           actualizado_por?: string | null
         }
@@ -2189,6 +2193,8 @@ export type Database = {
           max_mensajes_dia?: number
           max_mensajes_ip_hora?: number
           gasto_max_mes_usd?: number
+          fotos_fuente?: string
+          fotos_catalogos?: string[]
           actualizado_en?: string
           actualizado_por?: string | null
         }
@@ -2423,6 +2429,15 @@ export type Database = {
       web_asistente_resumen: {
         Args: never
         Returns: Json
+      }
+      web_fotos_catalogos: {
+        Args: never
+        Returns: {
+          catalogo_id: string
+          proveedor: string
+          titulo: string
+          fotos: number
+        }[]
       }
       audit_tabla_util: {
         Args: {
