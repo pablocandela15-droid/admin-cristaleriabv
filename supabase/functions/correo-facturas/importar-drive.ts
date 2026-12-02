@@ -5,7 +5,8 @@
 //  cola en drive_importaciones: `carpetas` (por mirar) y `ficheros` (por
 //  leer). En cada vuelta (cada 5 minutos o al pulsar «Importar»):
 //
-//   · Si hay ficheros en cola, se leen hasta MAX_FICHEROS_VUELTA: se descarga
+//   · Si hay ficheros en cola, se leen hasta MAX_FICHEROS_VUELTA (de
+//     FICHEROS_EN_PARALELO en FICHEROS_EN_PARALELO a la vez): se descarga
 //     cada PDF (solo PDF; las fotos y las promociones se saltan), se guarda una copia en el cubo y se crea su trabajo de
 //     OCR a nombre de quien pidió la importación. Al terminar el OCR, el paso
 //     de Drive del motor (pasarADrive) deja una COPIA en
@@ -26,6 +27,8 @@ import { esPromocion, evaluarAdjunto, nombreArchivo, type TipoAdjunto } from "./
 import type { NuevoAdjunto, Repositorio } from "./motor.ts";
 
 export const MAX_FICHEROS_VUELTA = 60;
+/** Ficheros que se leen a la vez dentro de una vuelta. */
+export const FICHEROS_EN_PARALELO = 5;
 export const MAX_CARPETAS = 30000;
 export const MAX_FICHEROS = 100000;
 /** Carpetas que se miran a la vez (una sola consulta a Drive: 'a' in parents or 'b' in parents…). */
@@ -179,7 +182,12 @@ export function repartirHijos(
 }
 
 /** Lee un fichero de la cola: copia en el cubo + trabajo de OCR. */
-async function leerFichero(d: DependenciasImportar, imp: Importacion, f: FicheroCola): Promise<"leido" | "repetido" | "saltado"> {
+async function leerFichero(
+  d: DependenciasImportar,
+  imp: Importacion,
+  f: FicheroCola,
+  enFila: <T>(paso: () => Promise<T>) => Promise<T> = (paso) => paso(),
+): Promise<"leido" | "repetido" | "saltado"> {
   if (await d.imp.yaImportado(f.id)) return "saltado";
   const bytes = await d.lector!.descargar(f.id);
   const tipo = f.mime as TipoAdjunto;
@@ -207,11 +215,15 @@ async function leerFichero(d: DependenciasImportar, imp: Importacion, f: Fichero
     sha256: sha,
     estado: "leyendo",
   };
-  if (await d.repo.shaYaLeido(sha)) {
-    await d.repo.insertarAdjunto({ ...base, estado: "repetido" });
-    return "repetido";
-  }
-  const id = await d.repo.insertarAdjunto(base);
+  // De uno en uno (aunque se lean varios a la vez): dos copias iguales en la misma tanda no se leen dos veces.
+  const id = await enFila(async () => {
+    if (await d.repo.shaYaLeido(sha)) {
+      await d.repo.insertarAdjunto({ ...base, estado: "repetido" });
+      return "repetido" as const;
+    }
+    return await d.repo.insertarAdjunto(base);
+  });
+  if (id === "repetido") return "repetido";
   if (id === null) return "saltado"; // ya estaba (vuelta anterior cortada)
   try {
     const copia = await d.repo.guardarCopia(id, nombre, ev.tipo, bytes);
@@ -248,29 +260,39 @@ export async function avanzarImportacion(d: DependenciasImportar, imp: Importaci
     let leidosVuelta = 0;
     while (leidosVuelta < MAX_FICHEROS_VUELTA) {
       if (d.limite && Date.now() > d.limite) break;
-      const f = estado.ficheros[0];
-      if (f) {
-        try {
-          const r = await leerFichero(d, estado, f);
-          if (r === "leido") {
-            estado.leidos++;
-            res.leidos++;
-          } else if (r === "repetido") {
-            estado.repetidos++;
-            res.repetidos++;
+      const tanda = estado.ficheros.slice(0, Math.min(FICHEROS_EN_PARALELO, MAX_FICHEROS_VUELTA - leidosVuelta));
+      if (tanda.length) {
+        // Varios a la vez: casi todo el tiempo es esperar a Drive y al cubo.
+        let cola: Promise<unknown> = Promise.resolve();
+        const enFila = <T>(paso: () => Promise<T>): Promise<T> => {
+          const p = cola.then(paso);
+          cola = p.catch(() => {});
+          return p;
+        };
+        const resultados = await Promise.allSettled(tanda.map((f) => leerFichero(d, estado, f, enFila)));
+        for (const [i, r] of resultados.entries()) {
+          if (r.status === "fulfilled") {
+            if (r.value === "leido") {
+              estado.leidos++;
+              res.leidos++;
+            } else if (r.value === "repetido") {
+              estado.repetidos++;
+              res.repetidos++;
+            } else {
+              estado.saltados++;
+              res.saltados++;
+            }
           } else {
-            estado.saltados++;
-            res.saltados++;
+            const f = tanda[i];
+            estado.errores++;
+            res.errores++;
+            d.log?.(`[drive-importar] ${imp.nombre} · ${f.nombre}: ${mensaje(r.reason)}`);
+            await d.imp.guardar(imp.id, { ultimo_error: `${f.nombre}: ${mensaje(r.reason)}`.slice(0, 500) }).catch(() => {});
           }
-        } catch (e) {
-          estado.errores++;
-          res.errores++;
-          d.log?.(`[drive-importar] ${imp.nombre} · ${f.nombre}: ${mensaje(e)}`);
-          await d.imp.guardar(imp.id, { ultimo_error: `${f.nombre}: ${mensaje(e)}`.slice(0, 500) }).catch(() => {});
         }
-        estado.ficheros.shift();
-        leidosVuelta++;
-        // Se apunta fichero a fichero: si la función se corta, no se repite lo hecho.
+        estado.ficheros.splice(0, tanda.length);
+        leidosVuelta += tanda.length;
+        // Se apunta tanda a tanda: si la función se corta, no se repite lo hecho.
         await guardar({ lease_hasta: new Date(Date.now() + 240_000).toISOString() });
         continue;
       }
