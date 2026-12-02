@@ -129,6 +129,20 @@ describe("vuelta", () => {
   });
 });
 
+describe("remitentes excluidos", () => {
+  it("no lee los correos de Google, ChatGPT… aunque digan factura", async () => {
+    const pdf = (n: number) => ({ nombre: `f${n}.pdf`, mime: "application/pdf", disposicion: "attachment", contenido: PDF(n) });
+    const { d, ocr } = montar({
+      "uid-10": { ...correo("Tu factura de Google Workspace", [pdf(2)]), remitente: "Google Payments <payments-noreply@google.com>" },
+      "uid-11": { ...correo("Factura ChatGPT Plus", [pdf(3)]), remitente: "OpenAI <billing@tm.openai.com>" },
+      "uid-12": correo("Factura", [pdf(4)]),
+    });
+    d.repo.remitentesExcluidos = async () => ["google.com", "openai.com"];
+    await vuelta(d);
+    expect(ocr).toEqual(["f4.pdf"]);
+  });
+});
+
 describe("criterioBusqueda", () => {
   it("desde el último UID o, la primera vez, los últimos 7 días", () => {
     const ahora = new Date("2026-12-01T12:00:00Z");

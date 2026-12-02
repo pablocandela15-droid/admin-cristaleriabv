@@ -19,7 +19,7 @@
 //  Sin Deno ni Supabase: todo llega por `Dependencias` (las pruebas lo simulan).
 // ============================================================================
 
-import { esPromocion, evaluarAdjunto, fechaImap, nombreArchivo, palabraClave, rutaDrive, CARPETA_RAIZ, type TipoAdjunto, textoDeHtml } from "./filtro.ts";
+import { esPromocion, evaluarAdjunto, remitenteExcluido, fechaImap, nombreArchivo, palabraClave, rutaDrive, CARPETA_RAIZ, type TipoAdjunto, textoDeHtml } from "./filtro.ts";
 import type { ClienteImap } from "./imap.ts";
 
 export const DIAS_PRIMERA_VEZ = 7;
@@ -121,6 +121,8 @@ export interface Repositorio {
   borrarCopia(ruta: string): Promise<void>;
   /** Sube el adjunto al cubo y crea su trabajo de OCR. Devuelve el id del trabajo. */
   iniciarOcr(o: { usuario: string; nombre: string; tipo: TipoAdjunto; bytes: Uint8Array }): Promise<string>;
+  /** Remitentes que no se leen (tabla correo_remitentes_excluidos). */
+  remitentesExcluidos?(): Promise<string[]>;
 }
 
 export interface DriveMin {
@@ -143,6 +145,8 @@ export interface Dependencias {
   /** Hora límite (ms epoch): no se empieza nada nuevo después. */
   limite?: number;
   log?: (m: string) => void;
+  /** Remitentes que no se leen (Google, ChatGPT…): ver remitenteExcluido. Se cargan al empezar la vuelta. */
+  excluidos?: readonly string[];
 }
 
 export interface ResumenCuenta {
@@ -302,6 +306,8 @@ async function tratarCorreo(
   res: ResumenCuenta,
 ): Promise<void> {
   const m = await d.parsear(bruto);
+  // Avisos de Google, ChatGPT… (lista editable en el panel): no son proveedores.
+  if (remitenteExcluido(m.remitente, d.excluidos ?? [])) return;
   const palabra = palabraClave(m.asunto, m.texto, textoDeHtml(m.html));
   if (!palabra) return;
   // Una promoción («Ofertas de diciembre», «Newsletter»…) no es una factura aunque diga «adjunto».
@@ -351,6 +357,7 @@ async function tratarCorreo(
 export async function vuelta(d: Dependencias, soloCuenta?: string): Promise<ResumenVuelta> {
   const drive = await pasarADrive(d);
   const cuentas: ResumenCuenta[] = [];
+  if (!d.excluidos) d = { ...d, excluidos: (await d.repo.remitentesExcluidos?.().catch(() => null)) ?? [] };
   for (const c0 of await d.repo.cuentasActivas()) {
     if (soloCuenta && c0.id !== soloCuenta) continue;
     if (d.limite && Date.now() > d.limite) break;

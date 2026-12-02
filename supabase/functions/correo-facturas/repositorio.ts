@@ -26,6 +26,12 @@ function falla(contexto: string, error: { message?: string } | null | undefined)
 
 export function crearRepositorio(supabase: Supa, modeloOcr: () => Promise<string>): Repositorio {
   return {
+    async remitentesExcluidos(): Promise<string[]> {
+      const { data, error } = await supabase.from("correo_remitentes_excluidos").select("patron");
+      if (error) falla("remitentes excluidos", error);
+      return (data ?? []).map((r: { patron: string }) => r.patron);
+    },
+
     async cuentasActivas(): Promise<Cuenta[]> {
       const { data, error } = await supabase.from("correo_cuentas").select(COLUMNAS_CUENTA).eq("activa", true).order("created_at");
       if (error) falla("cuentas", error);
