@@ -94,6 +94,25 @@ describe("menú del equipo", () => {
     expect(menu()).toEqual(["/dashboard", "/usuarios", "/ayuda"]);
   });
 
+  it("Facturas no sale aparte si ve Proyectos (es su pestaña); con solo Facturas, sí", () => {
+    h.permisos = ver("dashboard", "proyectos", "facturas");
+    expect(menu()).toContain("/proyectos");
+    expect(menu()).not.toContain("/facturas");
+  });
+
+  it("con solo Facturas, o con Proyectos apagado, Facturas sigue en el menú", () => {
+    h.permisos = ver("dashboard", "facturas");
+    expect(menu()).toContain("/facturas");
+  });
+
+  it("con Proyectos apagado para el equipo, Facturas vuelve al menú", () => {
+    h.permisos = ver("dashboard", "proyectos", "facturas");
+    h.apagados = ["proyectos"];
+    const enlaces = menu();
+    expect(enlaces).toContain("/facturas");
+    expect(enlaces).not.toContain("/proyectos");
+  });
+
   it("los permisos siguen mandando: sin el de Usuarios no sale aunque esté activado", () => {
     h.permisos = ver("dashboard");
     expect(menu()).toEqual(["/dashboard", "/peticiones", "/ayuda"]);
@@ -120,7 +139,7 @@ describe("menú del super admin", () => {
 
   it("ve los módulos apagados, marcados «Desactivado para el equipo»; los demás, sin marca", () => {
     h.apagados = ["usuarios", "peticiones"];
-    expect(menu()).toEqual(["/dashboard", "/proyectos", "/facturas", "/web", "/visitas", "/newsletter", "/usuarios", "/peticiones", "/ayuda"]);
+    expect(menu()).toEqual(["/dashboard", "/proyectos", "/web", "/visitas", "/newsletter", "/usuarios", "/peticiones", "/ayuda"]);
     const usuarios = screen.getByRole("link", { name: "Usuarios (desactivado para el equipo)" });
     expect(usuarios).toHaveAttribute("data-desactivado", "true");
     expect(within(usuarios).getByText("Desactivado")).toHaveAttribute("title", "Desactivado para el equipo");
