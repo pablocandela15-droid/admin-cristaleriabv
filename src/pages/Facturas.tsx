@@ -35,7 +35,8 @@ const pestanaDeUrl = (v: string | null): PestanaFacturas | null => {
 // (con solo Subida, es la única y los enlaces a Compras llevan a ella); «Editar», todo. Lo que no se puede
 // usar se OCULTA y arriba sale «Solo lectura».
 
-const Facturas = () => {
+/** Contenido de Facturas sin el marco del panel: se usa en /facturas y en la pestaña Facturas de Proyectos. */
+export function ContenidoFacturas() {
   const permisos = usePermisosFacturas();
   const visibles = pestanasFacturas(permisos);
   // `?tab=cargar`: el indicador de subidas, los toasts y la campana llevan directos a «Cargar».
@@ -126,7 +127,6 @@ const Facturas = () => {
   }, [activeTab]);
 
   return (
-    <DashboardLayout>
       <div
         ref={setRaiz}
         className={`flex flex-col space-y-2 sm:space-y-4 ${alto ? "" : "h-[calc(100vh-6rem)] supports-[height:100dvh]:h-[calc(100dvh-6rem)]"}`}
@@ -193,8 +193,13 @@ const Facturas = () => {
           </div>
         </Tabs>
       </div>
-    </DashboardLayout>
   );
-};
+}
+
+const Facturas = () => (
+  <DashboardLayout>
+    <ContenidoFacturas />
+  </DashboardLayout>
+);
 
 export default Facturas;
