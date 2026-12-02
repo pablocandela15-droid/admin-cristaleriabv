@@ -2,6 +2,16 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.28.0] - 2026-12-02
+
+Objetivo: Proyectos: Conocimiento en el chat, importar catálogos desde el panel y Facturas como pestaña
+
+### Añadido
+- Proyectos: Conocimiento en el chat, importar catálogos desde el panel y Facturas como pestaña ([418c2b4](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/418c2b4825749bd15b0de22b9df0e891801f26e2))
+
+### Cambiado
+- Proyectos: migración de Conocimiento con versión posterior a las de hoy ([a0398cb](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/a0398cb351f4687d473b24a6b45cd8a6e69ff50f))
+
 ## [1.26.2] - 2026-12-02
 
 Objetivo: Apartar en Drive lo que no es factura, remitentes excluidos, leer el correo cada hora y guardar en Drive las facturas del correo

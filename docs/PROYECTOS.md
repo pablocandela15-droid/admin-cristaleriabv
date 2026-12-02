@@ -65,3 +65,12 @@ Historial: cada conversación se guarda en `chat_conversaciones` (una fila por c
 recibir cada respuesta. El botón «Historial» lista las del usuario para abrirlas o borrarlas; «Nueva conversación» no
 borra nada. La RLS deja a cada uno ver y tocar solo las suyas (y solo con Proyectos o Facturas); la tabla no se audita.
 Migración `20261201610000_chat_conversaciones.sql`.
+
+Conocimiento (Chat › Conocimiento): lista los proveedores y, al pulsar uno, sus catálogos y tarifas (enlace, páginas,
+uso interno), con `chat_catalogos_resumen()`. Quien edita Proyectos importa textos `.md` (mismo formato que
+`scripts/catalogos-a-sql.mjs`; el parser del navegador está en `src/lib/proyectos/catalogosTexto.ts`) con
+`chat_catalogos_importar` y los quita con `chat_catalogos_quitar`. **Las tarifas con precios propios se importan así, nunca
+como migración en el repositorio.** `catalogos_paginas` sale de la auditoría. Migración `20261202210000_catalogos_conocimiento.sql`.
+
+Facturas también es una pestaña de Proyectos (para quien tiene permiso de Facturas): muestra `ContenidoFacturas`, lo
+mismo que `/facturas`, que sigue existiendo para los enlaces y para quien solo tiene Facturas.

@@ -216,7 +216,7 @@ export function ChatProyectos() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-14rem)] min-h-[24rem] flex-col rounded-lg border">
+    <div className="flex h-[calc(100dvh-16.5rem)] min-h-[24rem] flex-col rounded-lg border">
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
         <p className="flex items-center gap-1 text-sm font-medium"><Sparkles className="h-4 w-4" />Pregunta por catálogos, facturas y proyectos</p>
         <div className="flex items-center gap-1">
