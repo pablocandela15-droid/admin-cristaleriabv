@@ -26,7 +26,7 @@
 import { esPromocion, evaluarAdjunto, nombreArchivo, type TipoAdjunto } from "./filtro.ts";
 import type { NuevoAdjunto, Repositorio } from "./motor.ts";
 
-export const MAX_FICHEROS_VUELTA = 60;
+export const MAX_FICHEROS_VUELTA = 80;
 /** Ficheros que se leen a la vez dentro de una vuelta. */
 export const FICHEROS_EN_PARALELO = 5;
 export const MAX_CARPETAS = 30000;
