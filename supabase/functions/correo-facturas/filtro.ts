@@ -165,3 +165,22 @@ export function fechaImap(d: Date): string {
   const m = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()];
   return `${d.getUTCDate()}-${m}-${d.getUTCFullYear()}`;
 }
+
+/**
+ * ¿El remitente está en la lista de excluidos? Cada patrón es una dirección («avisos@x.com»), un dominio
+ * («google.com», que también cubre «accounts.google.com») o «@dominio». El remitente puede venir como
+ * «Nombre <dir@dominio>». Sin remitente, no se excluye.
+ */
+export function remitenteExcluido(remitente: string | null | undefined, patrones: readonly string[]): boolean {
+  if (!remitente || !patrones.length) return false;
+  const m = /<([^<>\s]+@[^<>\s]+)>/.exec(remitente) ?? /([^\s<>"']+@[^\s<>"']+)/.exec(remitente);
+  if (!m) return false;
+  const dir = m[1].toLowerCase();
+  const dominio = dir.slice(dir.lastIndexOf("@") + 1);
+  return patrones.some((p0) => {
+    const p = p0.trim().toLowerCase().replace(/^@/, "");
+    if (!p) return false;
+    if (p.includes("@")) return dir === p;
+    return dominio === p || dominio.endsWith(`.${p}`);
+  });
+}

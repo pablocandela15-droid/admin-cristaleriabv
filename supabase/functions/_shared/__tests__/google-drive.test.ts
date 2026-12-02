@@ -206,6 +206,9 @@ describe("carpetas, ficheros y miniaturas", () => {
     await c.buscarCarpeta("L'Arxiu", RAIZ_DRIVE);
     expect(new URL(llamadas.at(-1)!.url).searchParams.get("q")).toContain("name='L\\'Arxiu'");
     await expect(c.buscarCarpeta("x", "abc' or '1'='1")).rejects.toBeInstanceOf(ErrorDrive);
+    // «root» (Mi unidad) sí vale: ahí se crea FACTURAS si no hay carpeta configurada.
+    await c.buscarCarpeta("FACTURAS", "root");
+    expect(new URL(llamadas.at(-1)!.url).searchParams.get("q")).toContain("'root' in parents");
   });
 
   it("listarHijos: subcarpetas o imágenes de varias carpetas en una consulta (de 25 en 25) y mover cambia de padre sin cambiar el id", async () => {

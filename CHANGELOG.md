@@ -2,6 +2,28 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.26.2] - 2026-12-02
+
+Objetivo: Apartar en Drive lo que no es factura, remitentes excluidos, leer el correo cada hora y guardar en Drive las facturas del correo
+
+### Añadido
+- Facturas: apartar en Drive lo que no es factura, sin borrar y sin IA ([c5c3ac4](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/c5c3ac4f5af6bbcb806d157ad4953feaa1c521f8))
+- Facturas: remitentes que el lector del correo no lee (Google, ChatGPT…) ([e8fa077](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/e8fa0775c6194f6e66be1abddbf7c6f5d3dd8877))
+- Facturas: leer el correo cada hora ([f15ff0a](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/f15ff0acb98b0319344f17e3c39cb8e15c69f3c2))
+
+### Cambiado
+- Facturas: crear la carpeta FACTURAS en Mi unidad cuando no hay una configurada ([459acfb](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/459acfb6b527391d46906752eee321786fe48e5c))
+
+### Otros
+- Facturas: el correo se lee cada hora ([8160f1d](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/8160f1d1711d18b0d91831444f18d0f4f719e148))
+
+## [1.26.1] - 2026-12-02
+
+Objetivo: Usuarios: los superadmins solo los ven otros superadmins
+
+### Cambiado
+- Usuarios: los super admins solo los ven otros super admins ([b0a9b62](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/b0a9b62c00f8dc18e770294e4946ffddb3259ff4))
+
 ## [1.26.0] - 2026-12-02
 
 Objetivo: Facturas: solo PDF, sin promociones, descartar lo que no es factura e inventario de Drive sin IA

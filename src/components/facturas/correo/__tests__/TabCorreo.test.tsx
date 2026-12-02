@@ -38,6 +38,9 @@ vi.mock("@/hooks/useCorreoFacturas", async (orig) => {
     useRevisarCorreo: mutacion,
     useBorrarCuentaCorreo: mutacion,
     useGuardarCuentaCorreo: mutacion,
+    useRemitentesExcluidos: () => ({ isLoading: false, data: [{ id: "r1", patron: "google.com" }, { id: "r2", patron: "openai.com" }] }),
+    useAnadirRemitenteExcluido: mutacion,
+    useQuitarRemitenteExcluido: () => ({ mutate: mutar, isPending: false }),
   };
 });
 
@@ -78,5 +81,16 @@ describe("TabCorreo", () => {
     await vi.waitFor(() => expect(mutar).toHaveBeenCalledWith(url));
     fireEvent.click(screen.getByRole("button", { name: "Parar Facturas 2025" }));
     await vi.waitFor(() => expect(mutar).toHaveBeenCalledWith("i1"));
+  });
+
+  it("enseña los remitentes que no se leen y añade uno normalizado", async () => {
+    render(<TabCorreo />);
+    expect(screen.getByText("google.com")).toBeInTheDocument();
+    expect(screen.getByText("openai.com")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Remitente que no se lee"), { target: { value: "Avisos <AVISOS@Banco.es>" } });
+    fireEvent.click(screen.getByRole("button", { name: /Añadir$/ }));
+    await vi.waitFor(() => expect(mutar).toHaveBeenCalledWith("avisos@banco.es"));
+    fireEvent.click(screen.getByRole("button", { name: "Quitar google.com" }));
+    expect(mutar).toHaveBeenCalledWith("r1", expect.anything());
   });
 });
