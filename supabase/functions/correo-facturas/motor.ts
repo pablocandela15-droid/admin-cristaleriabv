@@ -9,7 +9,7 @@
 //      repetida, va a «Sin proveedor» / mes del correo (o al proveedor de la
 //      factura que ya existía).
 //   2. CORREO: por cada cuenta activa, los correos nuevos desde el último UID
-//      visto (la primera vez, los de los últimos DIAS_PRIMERA_VEZ días). Si el
+//      visto (la primera vez, los de los últimos DIAS_PRIMERA_VEZ días), como mucho una vez por hora. Si el
 //      asunto o el texto dicen «adjunto», «adjuntado» o «factura», cada
 //      adjunto PDF o imagen se sube al cubo de Facturas y se crea su trabajo
 //      de OCR a nombre de quien dio de alta la cuenta (lo verá en Cargar).
@@ -24,6 +24,8 @@ import type { ClienteImap } from "./imap.ts";
 
 export const DIAS_PRIMERA_VEZ = 7;
 export const MAX_CORREOS_VUELTA = 40;
+/** El correo se lee cada hora (el cron pasa cada 5 minutos por Drive y las importaciones). */
+export const MINUTOS_ENTRE_LECTURAS = 60;
 export const MAX_BYTES_CORREO = 30 * 1024 * 1024;
 export const MAX_INTENTOS_DRIVE = 5;
 /** Un trabajo de OCR que lleva más de esto sin terminar se da por perdido y el original va igual a Drive. */
@@ -42,6 +44,8 @@ export interface Cuenta {
   ultimo_uid: number | null;
   correos_revisados: number;
   adjuntos_leidos: number;
+  /** Última vez que se miró (para leer el correo cada hora aunque el cron pase cada 5 minutos). */
+  revisado_at?: string | null;
 }
 
 export interface AdjuntoParseado {
@@ -354,13 +358,16 @@ async function tratarCorreo(
 }
 
 /** Una vuelta completa: primero Drive (rápido), luego cada cuenta activa que nadie esté revisando. */
-export async function vuelta(d: Dependencias, soloCuenta?: string): Promise<ResumenVuelta> {
+export async function vuelta(d: Dependencias, soloCuenta?: string, forzar = false): Promise<ResumenVuelta> {
   const drive = await pasarADrive(d);
   const cuentas: ResumenCuenta[] = [];
   if (!d.excluidos) d = { ...d, excluidos: (await d.repo.remitentesExcluidos?.().catch(() => null)) ?? [] };
   for (const c0 of await d.repo.cuentasActivas()) {
     if (soloCuenta && c0.id !== soloCuenta) continue;
     if (d.limite && Date.now() > d.limite) break;
+    // Cada hora, salvo «Revisar ahora» (forzar). Margen de 2 minutos para no saltarse la vuelta en punto.
+    const ahora = (d.ahora ?? (() => new Date()))().getTime();
+    if (!forzar && c0.revisado_at && ahora - new Date(c0.revisado_at).getTime() < (MINUTOS_ENTRE_LECTURAS - 2) * 60_000) continue;
     const c = await d.repo.reclamar(c0.id);
     if (!c) continue;
     cuentas.push(await revisarCuenta(d, c));

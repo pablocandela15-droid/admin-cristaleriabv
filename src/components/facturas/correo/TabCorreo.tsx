@@ -47,7 +47,7 @@ const ESTADOS: Record<EstadoAdjuntoCorreo, { texto: string; clase: string }> = {
 const fecha = (iso: string) => new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /**
- * Facturas › Correo y Drive: las cuentas de correo de las que se leen las facturas. Cada 5 minutos se miran los correos
+ * Facturas › Correo y Drive: las cuentas de correo de las que se leen las facturas. Cada hora se miran los correos
  * nuevos; si dicen «adjunto», «adjuntado» o «factura», sus PDF e imágenes pasan por el OCR y el original se guarda
  * en Drive, en FACTURAS / Proveedor / AAAA-MM Mes. Debajo, «Importar desde Drive» (ImportarDrive.tsx). Solo con
  * «Editar» en Facturas.
@@ -84,9 +84,9 @@ export function TabCorreo() {
           </Button>
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
-          Cada 5 minutos se miran los correos nuevos. Si el asunto o el texto dicen <b>adjunto</b>, <b>adjuntado</b> o{" "}
+          Cada hora se miran los correos nuevos. Si el asunto o el texto dicen <b>adjunto</b>, <b>adjuntado</b> o{" "}
           <b>factura</b>, sus PDF se leen con el OCR y se guardan en Drive en{" "}
-          <span className="font-medium">FACTURAS / Proveedor / Mes</span>. No se marca nada como leído.
+          <span className="font-medium">FACTURAS / Proveedor / Mes</span>. No se marca nada como leído. «Revisar ahora» no espera a la hora.
         </p>
 
         {cuentas.isLoading ? (

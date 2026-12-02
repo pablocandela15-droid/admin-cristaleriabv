@@ -172,9 +172,9 @@ function dependenciasImportar(supabase: any, d: Dependencias): DependenciasImpor
 
 /** Correo + Drive (motor.ts) y luego las importaciones de carpetas de Drive, con el mismo tiempo máximo. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function vueltaCompleta(supabase: any, soloCuenta?: string) {
+async function vueltaCompleta(supabase: any, soloCuenta?: string, forzar = false) {
   const d = dependencias(supabase);
-  const r = await vuelta(d, soloCuenta);
+  const r = await vuelta(d, soloCuenta, forzar);
   const importaciones = await vueltaImportaciones(dependenciasImportar(supabase, d)).catch((e) => {
     console.error("[correo-facturas] importaciones · error:", mensaje(e));
     return [];
@@ -263,7 +263,8 @@ serve(conAuditoriaDePeticion("correo-facturas", createClientBase, async (req) =>
 
     if (modo === "revisar") {
       const id = typeof body?.id === "string" ? body.id : undefined;
-      const r = await vueltaCompleta(supabase, id);
+      // «Revisar ahora» desde el panel: sin esperar a que pase la hora.
+      const r = await vueltaCompleta(supabase, id, true);
       return jsonResponse({ ok: true, ...r });
     }
 
