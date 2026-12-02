@@ -68,7 +68,7 @@ function montar(correos: Record<string, CorreoParseado>, opciones: { estados?: R
       },
     },
     drive: opciones.drive === false ? null : {
-      asegurarCarpeta: async (nombre) => `id-${nombre}`,
+      asegurarCarpeta: async (nombre, padre) => (padre === "root" ? `id-${nombre}` : `${padre}/${nombre}`),
       asegurarRuta: async (raiz, tramos) => [raiz, ...tramos].join("/"),
       subir: async (carpeta, nombre) => {
         subidosDrive.push(`${carpeta}/${nombre}`);
