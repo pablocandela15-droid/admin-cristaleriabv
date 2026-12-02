@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.29.4] - 2026-12-02
+
+Objetivo: Que la copia a Drive no deje sin tiempo a la importación de facturas
+
+### Cambiado
+- Correo-facturas: la copia a Drive no se come la vuelta de la importación ([27d9c30](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/27d9c30a9362b745c316dad2f8463b66b32958ad))
+
 ## [1.29.3] - 2026-12-02
 
 Objetivo: Copiar a Drive en paralelo para que la importación de facturas no se quede sin tiempo
