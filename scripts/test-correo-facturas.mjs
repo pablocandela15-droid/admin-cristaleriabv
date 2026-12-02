@@ -21,6 +21,8 @@ const DRIVE = await leer("supabase/migrations/20261201500000_importar_drive.sql"
 const DRIVE_ROLLBACK = await leer("supabase/rollbacks/20261201500000_importar_drive_ROLLBACK.sql");
 const DESCARTADO = await leer("supabase/migrations/20261202100000_correo_descartado.sql");
 const DESCARTADO_ROLLBACK = await leer("supabase/rollbacks/20261202100000_correo_descartado_ROLLBACK.sql");
+const LIMPIEZA = await leer("supabase/migrations/20261202200000_drive_limpieza.sql");
+const LIMPIEZA_ROLLBACK = await leer("supabase/rollbacks/20261202200000_drive_limpieza_ROLLBACK.sql");
 
 let comprobaciones = 0;
 const ok = (v, msg) => { assert.ok(v, msg); comprobaciones++; };
@@ -68,6 +70,7 @@ async function aplicar() {
   await db.exec(MIGRACION.match(/^drop trigger if exists trg_auditoria on public\.correo_\w+;$/gm).join("\n"));
   await db.exec("drop trigger if exists trg_auditoria on public.drive_importaciones;");
   await db.exec(adaptar(DESCARTADO));
+  await db.exec(adaptar(LIMPIEZA));
 }
 
 // ─── 1. Se aplica (y dos veces) ─────────────────────────────────────────────
@@ -146,8 +149,37 @@ igual(await cuenta("select count(*)::int n from public.drive_importaciones"), 0,
 igual(await cuenta("select count(*)::int n from public.correo_cuentas"), 0, "con solo «Ver» no ve las cuentas");
 igual(await cuenta("select count(*)::int n from public.correo_adjuntos"), 0, "ni los adjuntos");
 
+// ─── 4b. Apartar lo que no es factura ───────────────────────────────────────
+await comoServidor();
+const cuentasActivas = (await q("select id from public.correo_cuentas where activa")).rows.map((r) => r.id);
+await q("update public.correo_cuentas set activa = false");
+const leyendo = (await q("select id from public.correo_adjuntos where estado = 'leyendo'")).rows.map((r) => r.id);
+await q("update public.correo_adjuntos set estado = 'guardado' where estado = 'leyendo'");
+await q("update public.drive_importaciones set estado = 'terminada'");
+igual((await uno("select public.correo_disparar() r")).r, "sin_cuentas", "sin nada que hacer, el cron no llama");
+await q(`insert into public.drive_inventario (id, importacion_id, padre, nombre, mime, destino)
+  values ('apartado000001', $1, 'carpeta000001', 'oferta.html', 'text/html', '_NO_FACTURAS')`, [imp]);
+igual((await uno("select public.correo_disparar() r")).r, "sin_vault", "con algo por apartar, llama");
+await q("update public.drive_inventario set movido_at = now(), movido_a = 'destino000001' where id = 'apartado000001'");
+igual((await uno("select public.correo_disparar() r")).r, "sin_cuentas", "ya movido, no");
+await q("update public.drive_inventario set clase = 'devolver' where id = 'apartado000001'");
+igual((await uno("select public.correo_disparar() r")).r, "sin_vault", "por devolver, sí");
+await falla(q("update public.drive_inventario set destino = 'no facturas' where id = 'apartado000001'"), /check/i, "destino con nombre de carpeta válido");
+await q("insert into public.drive_limpieza_carpetas (clave, carpeta_id) values ('carpeta000001:_NO_FACTURAS', 'destino000001')");
+await comoUsuario(EDITA);
+await falla(q("select * from public.drive_limpieza_carpetas"), /permission denied/i, "las carpetas destino, solo la función");
+await comoServidor();
+await q("delete from public.drive_inventario where id = 'apartado000001'");
+await q("update public.correo_cuentas set activa = true where id = any($1)", [cuentasActivas]);
+await q("update public.correo_adjuntos set estado = 'leyendo' where id = any($1)", [leyendo]);
+
 // ─── 5. Vuelta atrás y reaplicación ─────────────────────────────────────────
 await comoServidor();
+await db.exec(adaptar(LIMPIEZA_ROLLBACK));
+igual(await cuenta("select count(*)::int n from pg_class where relname = 'drive_limpieza_carpetas'"), 0, "la vuelta atrás de la limpieza quita su tabla");
+igual(await cuenta("select count(*)::int n from information_schema.columns where table_name = 'drive_inventario' and column_name = 'destino'"), 0, "y sus columnas");
+igual((await uno("select public.correo_disparar() r")).r, "sin_vault", "y el cron sigue");
+await db.exec(adaptar(LIMPIEZA_ROLLBACK));
 // La de «descartado»: vuelven a «error».
 await q("update public.correo_adjuntos set estado = 'descartado' where uid = 10");
 await db.exec(adaptar(DESCARTADO_ROLLBACK));
