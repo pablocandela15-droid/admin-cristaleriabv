@@ -431,3 +431,38 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
   text-align: left;
   min-height: 1.25em;
 }
+
+/* Visitas técnicas › Mapa: números de cada visita (color del día en --c) y el taller. */
+.mapa-visitas-num {
+  display: flex;
+  height: 32px;
+  width: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 3px solid #fff;
+  background: var(--c);
+  color: #fff;
+  font: 700 14px/1 "Inter Variable", system-ui, sans-serif;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+}
+.mapa-visitas-num--hecha {
+  opacity: 0.55;
+}
+.mapa-visitas-taller {
+  display: flex;
+  height: 30px;
+  width: 30px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 2px solid #fff;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font: 700 18px/1 system-ui, sans-serif;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.leaflet-container {
+  font-family: "Inter Variable", system-ui, sans-serif;
+}

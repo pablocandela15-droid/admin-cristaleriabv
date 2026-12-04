@@ -9,7 +9,7 @@ vi.mock("https://esm.sh/@supabase/supabase-js@2.57.4", () => ({ createClient: vi
 
 import { cifrar, codigoPropuesta, descifrar, leerCodigo } from "../claves.ts";
 import { canjearCodigo, cuerpoEvento, emailDeIdToken, ocupadosPorFecha, urlAutorizacion } from "../google-calendar.ts";
-import { crearViaje, matrizMinutos, minutosEstimados } from "../rutas.ts";
+import { crearViaje, kmEstimados, matrizMinutos, matrizRutas, minutosEstimados, trazadoRuta } from "../rutas.ts";
 import { enlaceWaMe, enviarPlantilla, puedeTenerWhatsApp, telefonoInternacional } from "../whatsapp.ts";
 import { fechaLarga, mensajePlantilla } from "../servicio.ts";
 import { crearRedactor } from "../ia.ts";
@@ -97,6 +97,26 @@ describe("rutas", () => {
     expect(await matrizMinutos([A, B], { orsKey: "k", fetch: osrm as never })).toEqual({ minutos: [[0, 15], [16, 0]], fuente: "osrm" });
     const nada = vi.fn(async () => resp(503, {}));
     expect((await matrizMinutos([A, B], { fetch: nada as never })).fuente).toBe("estimacion");
+  });
+
+  it("km por carretera: de OSRM si los da; si no, la estimación", async () => {
+    const osrm = vi.fn(async () => resp(200, { code: "Ok", durations: [[0, 900], [960, 0]], distances: [[0, 12345], [12890, 0]] }));
+    expect(await matrizRutas([A, B], { fetch: osrm as never })).toEqual({ minutos: [[0, 15], [16, 0]], km: [[0, 12.3], [12.9, 0]], fuente: "osrm" });
+    expect(String(osrm.mock.calls[0][0])).toContain("annotations=duration,distance");
+    const sinDist = vi.fn(async () => resp(200, { code: "Ok", durations: [[0, 900], [960, 0]] }));
+    expect((await matrizRutas([A, B], { fetch: sinDist as never })).km[0][1]).toBe(kmEstimados(A, B));
+    const nada = vi.fn(async () => resp(503, {}));
+    const { km } = await crearViaje({ a: A, b: B, c: null }, { fetch: nada as never });
+    expect(km("a", "b")).toBe(kmEstimados(A, B));
+    expect(km("a", "c")).toBeNull();
+  });
+
+  it("trazado de la ruta para el mapa ([lat, lng]); sin respuesta, null", async () => {
+    const ok = vi.fn(async () => resp(200, { code: "Ok", routes: [{ geometry: { coordinates: [[-0.7, 38.26], [-0.56, 38.19]] } }] }));
+    expect(await trazadoRuta([A, B], { fetch: ok as never })).toEqual([[38.26, -0.7], [38.19, -0.56]]);
+    const nada = vi.fn(async () => resp(503, {}));
+    expect(await trazadoRuta([A, B], { fetch: nada as never })).toBeNull();
+    expect(await trazadoRuta([A], { fetch: ok as never })).toBeNull();
   });
 
   it("viaje(): un punto sin coordenadas cuenta 20 min", async () => {

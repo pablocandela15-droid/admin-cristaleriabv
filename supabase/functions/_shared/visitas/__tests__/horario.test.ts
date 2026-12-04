@@ -52,6 +52,23 @@ describe("horasLibres", () => {
     expect(horasLibres({ ...base, visitas: despues }).map(aHora)).toEqual(["08:00", "08:15", "08:30"]);
   });
 
+  it("tope de km: no ofrece horas junto a una visita de la franja que queda lejos", () => {
+    const visitas = [{ id: "v1", inicio: 8 * 60, duracion: 30 }];
+    const lejos = (a: string, b: string) => (a === b ? 0 : 25);
+    const cerca = (a: string, b: string) => (a === b ? 0 : 8);
+    const con = { ...base, visitas, viaje: fijo(5), kmMax: 15 };
+    expect(horasLibres({ ...con, km: lejos })).toEqual([]);
+    expect(horasLibres({ ...con, km: cerca }).map(aHora)).toEqual(["08:45", "09:00", "09:15", "09:30"]);
+    // Sin tope (0) o sin km de alguno de los dos, no se limita.
+    expect(horasLibres({ ...con, km: lejos, kmMax: 0 }).length).toBe(4);
+    expect(horasLibres({ ...con, km: () => null }).length).toBe(4);
+  });
+
+  it("tope de km: una visita de otra franja del día no cuenta", () => {
+    const visitas = [{ id: "tarde", inicio: 17 * 60, duracion: 30 }];
+    expect(horasLibres({ ...base, visitas, km: () => 50, kmMax: 15 }).length).toBe(7);
+  });
+
   it("con visitas cerca entre sí, el viaje es menor y caben más", () => {
     const visitas = [{ id: "a", inicio: aMinutos("08:00"), duracion: 30 }];
     expect(horasLibres({ ...base, visitas, viaje: fijo(5) }).map(aHora)).toEqual(["08:45", "09:00", "09:15", "09:30"]);

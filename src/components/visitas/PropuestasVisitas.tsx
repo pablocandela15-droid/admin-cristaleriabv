@@ -66,8 +66,8 @@ export function PropuestasVisitas({ puedeEditar }: { puedeEditar: boolean }) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="font-medium">{p.visita?.cliente_nombre ?? "Visita borrada"} <span className="text-muted-foreground">· {p.visita?.poblacion}</span></p>
-                <p className="flex items-center gap-1 capitalize text-muted-foreground">
-                  {p.visita ? fechaLarga(p.visita.fecha) : ""}: <span className="font-mono">{hm(p.hora_actual)}</span>
+                <p className="flex items-center gap-1 text-muted-foreground">
+                  {p.visita ? fechaLarga(p.visita.fecha).replace(/^./, (c) => c.toUpperCase()) : ""}: <span className="font-mono">{hm(p.hora_actual)}</span>
                   <ArrowRight className="h-3 w-3" /> <span className="font-mono font-semibold text-foreground">{hm(p.hora_propuesta)}</span>
                 </p>
               </div>

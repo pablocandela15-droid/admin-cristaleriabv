@@ -13,6 +13,7 @@
 //      notas?, estado?, motivo? }, forzar? }
 //    { accion: "sincronizar", id? }                        → reintenta Google (una o las pendientes)
 //    { accion: "optimizar", fecha, simular? }              → orden más corto (simular = solo calcular)
+//    { accion: "ruta", desde, hasta, trazado? }            → km y minutos entre visitas de cada día (y su trazado)
 //    { accion: "envio_manual", propuesta_id }              → { enlace, mensaje, whatsapp }
 //    { accion: "marcar_enviada", propuesta_id }
 //    { accion: "anular_propuesta", propuesta_id }
@@ -26,7 +27,7 @@ import { appGoogle, urlAutorizacion } from "../_shared/visitas/google-calendar.t
 import { configWhatsApp } from "../_shared/visitas/whatsapp.ts";
 import { panelPermitido } from "../_shared/rrss/config.ts";
 import {
-  envioManual, ErrorVisitas, huecos, leerConfig, leerVisita, optimizarFecha, reservar, sincronizar, sincronizarPendientes,
+  envioManual, ErrorVisitas, huecos, leerConfig, leerVisita, optimizarFecha, reservar, rutasDias, sincronizar, sincronizarPendientes,
   tipoDe, ubicar, type Contexto,
 } from "../_shared/visitas/servicio.ts";
 import { validarReserva } from "../visitas-web/logica.ts";
@@ -40,7 +41,7 @@ export const CORS = {
 const responder = (status: number, datos: unknown) =>
   new Response(JSON.stringify(datos), { status, headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 
-const SOLO_VER = new Set(["estado", "huecos", "envio_manual"]);
+const SOLO_VER = new Set(["estado", "huecos", "envio_manual", "ruta"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const esObjeto = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 const uuidO = (v: unknown) => (typeof v === "string" && UUID.test(v) ? v : null);
@@ -116,6 +117,14 @@ export async function manejarVisitasPanel(req: Request, deps: DependenciasPanel)
       case "optimizar": {
         if (!esFecha(c.fecha)) return responder(400, { error: "Elige el día." });
         return responder(200, { franjas: await optimizarFecha(ctx, cfg, c.fecha, { simular: c.simular === true, manual: true }) });
+      }
+
+      case "ruta": {
+        if (!esFecha(c.desde) || !esFecha(c.hasta) || c.hasta < c.desde) return responder(400, { error: "Elige las fechas." });
+        const dias = (Date.parse(`${c.hasta}T12:00:00Z`) - Date.parse(`${c.desde}T12:00:00Z`)) / 86_400_000;
+        if (dias > 42) return responder(400, { error: "Como mucho seis semanas." });
+        // El trazado por carretera (una llamada a OSRM por día) solo para una semana como mucho.
+        return responder(200, await rutasDias(ctx, cfg, c.desde, c.hasta, c.trazado === true && dias <= 7));
       }
 
       case "envio_manual": {

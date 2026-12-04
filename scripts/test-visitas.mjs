@@ -28,6 +28,8 @@ const PREVIAS = await Promise.all([
 ].map(leer));
 const MIGRACION = await leer("supabase/migrations/20261130140000_visitas_tecnicas.sql");
 const ROLLBACK = await leer("supabase/rollbacks/20261130140000_visitas_tecnicas_ROLLBACK.sql");
+const KM_MAX = await leer("supabase/migrations/20261204210000_visitas_km_max.sql");
+const KM_MAX_ROLLBACK = await leer("supabase/rollbacks/20261204210000_visitas_km_max_ROLLBACK.sql");
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;
@@ -84,6 +86,9 @@ await db.exec(adaptar(NUCLEO));
 for (const m of PREVIAS) await aplicar(m);
 await aplicar(MIGRACION);
 await aplicar(MIGRACION);
+// Solo añade una columna: sin pasar por instalar_auditoria_panel (que es para tablas nuevas).
+await db.exec(adaptar(KM_MAX));
+await db.exec(adaptar(KM_MAX));
 
 const TABLAS = ["visitas_config", "visitas_tecnicas", "visitas_propuestas", "visitas_optimizaciones", "visitas_google",
   "visitas_google_tokens", "visitas_oauth_estados", "visitas_geocache", "visitas_limite"];
@@ -114,6 +119,9 @@ await falla(q(`update public.visitas_config set tipos = '[]'`), /check/, "al men
 await falla(q(`update public.visitas_config set tipos = '[{"clave":"a","nombre":"A","minutos":30},{"clave":"a","nombre":"B","minutos":30}]'`), /check/, "claves repetidas");
 await falla(q(`update public.visitas_config set tipos = '[{"clave":"a","nombre":"A","minutos":5}]'`), /check/, "duración mínima 10 min");
 await falla(q("update public.visitas_config set antelacion_min_dias = 10, antelacion_max_dias = 5"), /check/, "antelación al revés");
+igual((await uno("select km_max_entre_visitas k from public.visitas_config")).k, 15, "tope de 15 km entre visitas seguidas de partida");
+await falla(q("update public.visitas_config set km_max_entre_visitas = -1"), /check/, "el tope de km no puede ser negativo");
+await falla(q("update public.visitas_config set km_max_entre_visitas = 500"), /check/, "ni pasar de 200 km");
 
 // ─── 2. Usuarios y lectura ──────────────────────────────────────────────────
 const usuarios = [[SA, "sa@example.com"], [VER, "ver@example.com"], [EDITA, "edita@example.com"], [STAFF, "staff@example.com"]];
@@ -183,13 +191,13 @@ igual((await uno("select activo from public.visitas_config")).activo, false, "ni
 
 // Edición desde el panel.
 await comoUsuario(EDITA);
-await q("update public.visitas_config set activo = true, horas_respuesta = 48");
+await q("update public.visitas_config set activo = true, horas_respuesta = 48, km_max_entre_visitas = 20");
 await q("update public.visitas_tecnicas set notas_internas = 'Llamar antes', proyecto_id = gen_random_uuid() where id = $1", [v1.id]);
 await falla(q("update public.visitas_tecnicas set hora_inicio = '11:00' where id = $1", [v1.id]), /permission denied/, "la hora solo la cambian las funciones");
 await falla(q("update public.visitas_config set actualizado_por = gen_random_uuid()"), /permission denied/, "ni el autor de los ajustes");
 await falla(q("select * from public.visitas_google_tokens"), /permission denied/, "ni lee los tokens");
 await comoServidor();
-igual((await uno("select activo, horas_respuesta h, actualizado_por p from public.visitas_config")), { activo: true, h: 48, p: EDITA }, "con «Editar», sí");
+igual((await uno("select activo, horas_respuesta h, km_max_entre_visitas k, actualizado_por p from public.visitas_config")), { activo: true, h: 48, k: 20, p: EDITA }, "con «Editar», sí (también el tope de km)");
 igual((await uno("select notas_internas n, proyecto_id is not null p, google_estado g from public.visitas_tecnicas where id = $1", [v1.id])),
   { n: "Llamar antes", p: true, g: "sin_conexion" }, "notas y proyecto, sin tocar el calendario");
 
@@ -253,6 +261,11 @@ igual((await uno("select public.visitas_responder_propuesta(gen_random_uuid(), t
 
 // ─── 6. Vuelta atrás y reaplicación ─────────────────────────────────────────
 await comoServidor();
+await db.exec(adaptar(KM_MAX_ROLLBACK));
+igual(await cuenta("select count(*)::int n from information_schema.columns where table_name = 'visitas_config' and column_name = 'km_max_entre_visitas'"), 0,
+  "la vuelta atrás del tope de km quita la columna");
+await db.exec(adaptar(KM_MAX));
+await db.exec(adaptar(KM_MAX_ROLLBACK));
 await db.exec(adaptar(ROLLBACK));
 igual(await cuenta("select count(*)::int n from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relname like 'visitas%'"), 0,
   "la vuelta atrás quita todas las tablas");

@@ -1,4 +1,4 @@
-import { sumarDias, type EstadoVisita, type Franja, type Visita } from "@/hooks/useVisitas";
+import { sumarDias, type EstadoVisita, type Franja, type RutaDia, type TramoRuta, type Visita } from "@/hooks/useVisitas";
 
 // Cálculos de las vistas de calendario de Visitas técnicas (sin React, para poder probarlos).
 
@@ -89,6 +89,19 @@ export function semanasDelMes(fecha: string): string[][] {
   return semanas;
 }
 
+/** «Diciembre de 2026» (solo la primera en mayúscula). */
 export function nombreMes(fecha: string): string {
-  return new Date(`${inicioMes(fecha)}T12:00:00Z`).toLocaleDateString("es-ES", { month: "long", year: "numeric", timeZone: "UTC" });
+  const t = new Date(`${inicioMes(fecha)}T12:00:00Z`).toLocaleDateString("es-ES", { month: "long", year: "numeric", timeZone: "UTC" });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** Color de cada día de la semana en el mapa y la ruta (lunes … domingo), distinguibles entre sí y sobre el mapa. */
+export const COLORES_DIA = ["#2563eb", "#0d9488", "#7c3aed", "#db2777", "#ea580c", "#16a34a", "#64748b"];
+export const colorDia = (fecha: string) => COLORES_DIA[diaIso(fecha) - 1];
+
+/** Tramo de llegada a cada visita (desde el taller o desde la anterior). */
+export function tramoDeLlegada(ruta: RutaDia | undefined): Map<string, TramoRuta> {
+  const m = new Map<string, TramoRuta>();
+  for (const t of ruta?.tramos ?? []) if (t.hasta !== "origen") m.set(t.hasta, t);
+  return m;
 }
