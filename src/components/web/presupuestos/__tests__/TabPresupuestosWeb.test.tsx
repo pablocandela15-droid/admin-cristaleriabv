@@ -27,6 +27,7 @@ vi.mock("@/hooks/usePasarAProyecto", () => ({
 }));
 vi.mock("@/hooks/useProyectos", () => ({ useClientes: () => ({ data: h.clientes, isLoading: false }) }));
 vi.mock("@/components/ayuda/BotonAyuda", () => ({ BotonAyuda: () => null }));
+vi.mock("@/components/web/InterruptorSeccionWeb", () => ({ InterruptorSeccionWeb: () => null }));
 
 import { TabPresupuestosWeb } from "@/components/web/presupuestos/TabPresupuestosWeb";
 
