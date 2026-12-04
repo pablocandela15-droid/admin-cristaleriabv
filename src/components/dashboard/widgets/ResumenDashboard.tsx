@@ -38,20 +38,23 @@ function Tarjeta({ id, ruta, titulo, icono: Icono, cifra, aviso, children }: Pro
         onMouseEnter={() => precargarSeccion(ruta)}
         onTouchStart={() => precargarSeccion(ruta)}
         onFocus={() => precargarSeccion(ruta)}
-        className={cn("flex h-full flex-col gap-1 rounded-lg border bg-card p-3 transition-colors hover:bg-muted/50", FOCO)}
+        className={cn(
+          "flex h-full min-h-11 flex-col gap-0.5 rounded-lg border bg-card px-3 py-2.5 shadow-sm transition-colors hover:bg-muted/50",
+          FOCO,
+        )}
       >
-        <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Icono className="h-4 w-4" aria-hidden="true" />
+        <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <Icono className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {titulo}
         </span>
-        <span className={cn("text-lg font-semibold leading-tight tabular-nums", aviso && "text-destructive")}>{cifra}</span>
-        {children ? <span className="block space-y-0.5 text-xs leading-snug text-muted-foreground">{children}</span> : null}
+        <span className={cn("text-xl font-semibold leading-tight tabular-nums", aviso && "text-destructive")}>{cifra}</span>
+        {children ? <span className="block space-y-0.5 text-sm leading-snug text-muted-foreground">{children}</span> : null}
       </Link>
     </li>
   );
 }
 
-const Linea = ({ children }: { children: ReactNode }) => <span className="block truncate">{children}</span>;
+const Linea = ({ children }: { children: ReactNode }) => <span className="block break-words">{children}</span>;
 
 /** Mientras carga, la tarjeta con «…»; con error (p. ej. falta la migración en ese entorno), no sale. */
 function estado<T>(q: UseQueryResult<T>, visible: boolean): "oculta" | "cargando" | T {
@@ -73,7 +76,7 @@ export function ResumenDashboard() {
   return (
     <section aria-labelledby="titulo-resumen" data-testid="widget-resumen">
       <h2 id="titulo-resumen" className="sr-only">Hoy en la cristalería</h2>
-      <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+      <ul className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 xl:grid-cols-4">
         {v !== "oculta" && (
           <Tarjeta id="visitas" ruta={rutaDe("visitas")} titulo="Visitas técnicas" icono={CalendarClock}
             cifra={v === "cargando" ? "…" : v.hoy ? plural(v.hoy, "visita hoy", "visitas hoy") : "Ninguna hoy"}>
