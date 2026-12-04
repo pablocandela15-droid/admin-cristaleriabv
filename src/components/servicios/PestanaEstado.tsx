@@ -152,7 +152,7 @@ function Anillos({ ficha, compacto = false }: { ficha: FichaEstado; compacto?: b
           data-anillo={a.clave}
         >
           <Anillo anillo={a} grande={solo} compacto={compacto} />
-          {!solo && <span className="line-clamp-2 w-full break-words text-center text-xs leading-tight text-muted-foreground">{a.corta}</span>}
+          {!solo && <span className="line-clamp-2 w-full break-words text-center text-[11px] leading-tight text-muted-foreground sm:text-xs">{a.corta}</span>}
         </span>
       ))}
     </span>
