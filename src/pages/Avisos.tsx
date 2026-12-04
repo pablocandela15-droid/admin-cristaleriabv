@@ -67,7 +67,7 @@ export default function Avisos() {
           ))}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-xl border bg-card">
+        <div className="min-h-0 overflow-y-auto overscroll-contain rounded-xl border bg-card">
           {loading ? (
             <p className="p-6 text-center text-sm text-muted-foreground" role="status">
               Cargando avisos…
@@ -116,7 +116,7 @@ export default function Avisos() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="my-auto mr-2 h-9 shrink-0 text-xs"
+                              className="my-auto mr-2 h-9 shrink-0 text-xs pointer-coarse:h-11"
                               onClick={() => void marcarLeida(n.id)}
                               aria-label={`Marcar como leído: ${n.titulo}`}
                             >
