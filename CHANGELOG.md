@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.33.0] - 2026-12-04
+
+Objetivo: Chat de facturas que entiende preguntas imprecisas y calcula totales
+
+### Añadido
+- Chat-facturas: el chat entiende preguntas imprecisas y calcula totales ([05bbcfc](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/05bbcfcc12cf4a7f28a042b822cdc3fd439d3a46))
+
 ## [1.32.0] - 2026-12-04
 
 Objetivo: Dashboard compacto: sin accesos rápidos y sin huecos
