@@ -21,7 +21,7 @@
 --  función, con el service role (web_simulador_reservar / _marcar).
 --  El gasto sale de ia_uso (función «web-simulador»).
 --
---  Vuelta atrás: supabase/rollbacks/20261204200000_web_simulador_ROLLBACK.sql.
+--  Vuelta atrás: supabase/rollbacks/20261204210000_web_simulador_ROLLBACK.sql.
 -- ============================================================================
 
 -- ─── 1. Ajustes (una fila) ──────────────────────────────────────────────────

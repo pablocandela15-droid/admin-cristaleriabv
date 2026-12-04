@@ -81,6 +81,8 @@ function RespuestaAsistente({ m }: { m: MensajeChat }) {
 const SUGERENCIAS = [
   "¿Qué manillas oscilobatientes con llave tiene VBH?",
   "¿A cuánto hemos pagado el laminado 4+4 este año?",
+  "¿Cuánto llevamos gastado en Hierros Játiva este año, mes a mes?",
+  "Facturas de más de 3.000 € sin verificar",
   "Resume el proyecto de Sant Antoni del Plà",
 ];
 

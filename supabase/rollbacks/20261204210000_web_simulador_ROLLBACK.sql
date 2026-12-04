@@ -1,5 +1,5 @@
 -- ============================================================================
---  Vuelta atrás de 20261204200000_web_simulador.sql
+--  Vuelta atrás de 20261204210000_web_simulador.sql
 -- ----------------------------------------------------------------------------
 --  Quita el simulador «Así quedará tu baño»: ajustes, peticiones y funciones.
 --  La web deja de ofrecerlo en cuanto la función web-simulador no responde o
