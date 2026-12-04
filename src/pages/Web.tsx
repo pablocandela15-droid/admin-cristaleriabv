@@ -92,7 +92,7 @@ const Web = () => {
         )}
         {visibles.includes("presupuestos") && (
           <TabsContent value="presupuestos" className="m-0 outline-none">
-            <TabPresupuestosWeb />
+            <TabPresupuestosWeb puedeEditarSeccion={permisos.contenido.editar} />
           </TabsContent>
         )}
       </Tabs>
