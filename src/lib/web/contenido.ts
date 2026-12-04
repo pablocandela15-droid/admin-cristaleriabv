@@ -6,11 +6,12 @@
 //    · servicios: { [slug]: parcial de Service sin slug };
 //    · faq:       lista completa [{q, a, tags}] (vacía = la del código);
 //    · imagenes:  { hero?, heroHouse?, about?, aboutHands?, contact? } con
-//                 {ruta, alt} en el bucket web-fotos (también acepta la ruta sola).
+//                 {ruta, alt} en el bucket web-fotos (también acepta la ruta sola);
+//    · secciones: { chat?, presupuestos? }: false = no se enseña en la web.
 // ============================================================================
 import { urlFotoWeb } from "./fotos";
 
-export type ClaveContenido = "negocio" | "servicios" | "faq" | "imagenes";
+export type ClaveContenido = "negocio" | "servicios" | "faq" | "imagenes" | "secciones";
 
 export interface TelefonoWeb {
   label: string;

@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.31.0] - 2026-12-04
+
+Objetivo: Apagar desde el panel el botón del chat y la sección de presupuestos de la web
+
+### Añadido
+- Web: apagar el botón del chat y la sección de presupuestos de la web ([cc7c2e2](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/cc7c2e2ba2a445d4569f506ea079690fce1c1082))
+
 ## [1.30.0] - 2026-12-02
 
 Objetivo: Fotos de mamparas en el chat de la web: base de conocimiento de fotos (PoC catálogo Profiltek) y ajuste «Fotos en el chat» (catálogos o books)

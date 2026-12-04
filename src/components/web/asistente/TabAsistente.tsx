@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { EstadoErrorCarga } from "@/components/EstadoErrorCarga";
 import { BarraGuardar } from "@/components/web/contenido/BarraGuardar";
+import { InterruptorSeccionWeb } from "@/components/web/InterruptorSeccionWeb";
 import { useAjustesAsistente, useCatalogosFotos, useGuardarAsistente, useProbarAsistente, useResumenAsistente } from "@/hooks/useWebAsistente";
 import { useContenidoWeb } from "@/hooks/useWebContenido";
 import {
@@ -139,6 +140,7 @@ export function TabAsistente({ puedeEditar }: { puedeEditar: boolean }) {
 
   return (
     <div className="space-y-4">
+      <InterruptorSeccionWeb seccion="chat" puedeEditar={puedeEditar} />
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
