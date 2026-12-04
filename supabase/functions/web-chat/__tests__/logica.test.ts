@@ -9,8 +9,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("https://esm.sh/@supabase/supabase-js@2.57.4", () => ({ createClient: vi.fn() }));
 
 import {
-  avisoContacto, construirSistema, contactoOficina, cuerpoOpenAI, datosNegocio, limpiarRespuesta, manejarWebChat, validarEntrada,
-  MODELO_POR_DEFECTO, REGLAS, type AjustesFotos, type DependenciasWebChat, type Reserva,
+  avisoContacto, bloqueConocimiento, construirSistema, contactoOficina, cuerpoOpenAI, datosNegocio, limpiarRespuesta, manejarWebChat,
+  textoParaBuscar, validarEntrada, MODELO_POR_DEFECTO, REGLAS, type AjustesFotos, type DependenciasWebChat, type Fragmento, type Reserva,
 } from "../logica.ts";
 import type { FotoConocimiento } from "../fotos.ts";
 
@@ -49,6 +49,7 @@ function montar(e: {
   permiso?: boolean;
   openai?: (cuerpo: Record<string, unknown>, n: number) => Response;
   fotos?: FotoConocimiento[] | "falla";
+  conocimiento?: Fragmento[] | "falla";
 } = {}) {
   const llamadas: Array<Record<string, unknown>> = [];
   let n = 0;
@@ -86,7 +87,15 @@ function montar(e: {
       return e.fotos as FotoConocimiento[];
     };
   }
-  return { deps, llamadas, reservas, marcados, registrar, pedidasFotos };
+  const buscados: string[] = [];
+  if (e.conocimiento) {
+    deps.conocimiento = async (t) => {
+      buscados.push(t);
+      if (e.conocimiento === "falla") throw new Error("sin función");
+      return e.conocimiento as Fragmento[];
+    };
+  }
+  return { deps, llamadas, reservas, marcados, registrar, pedidasFotos, buscados };
 }
 
 const pedir = (cuerpo: unknown) => new Request("https://x.supabase.co/functions/v1/web-chat", { method: "POST", body: JSON.stringify(cuerpo) });
@@ -131,8 +140,10 @@ describe("conocimiento", () => {
     expect(construirSistema({}, "")).toContain("DATOS DEL NEGOCIO");
   });
 
-  it("los gpt-5 razonan poco; los gpt-4 llevan temperature", () => {
-    expect(cuerpoOpenAI("gpt-5.4-mini", "s", [])).toMatchObject({ reasoning_effort: "low", max_completion_tokens: 2500 });
+  it("los gpt-5 no razonan (responden antes); los gpt-4 llevan temperature", () => {
+    expect(cuerpoOpenAI("gpt-5.4-mini", "s", [])).toMatchObject({ reasoning_effort: "none", max_completion_tokens: 2500 });
+    expect(cuerpoOpenAI("gpt-5.4-mini", "s", [], "low")).toMatchObject({ reasoning_effort: "low" });
+    expect(cuerpoOpenAI("gpt-5.4-mini", "s", [], null)).not.toHaveProperty("reasoning_effort");
     expect(cuerpoOpenAI("gpt-4o-mini", "s", [])).toMatchObject({ temperature: 0.3, max_tokens: 450 });
     expect(cuerpoOpenAI("gpt-4o-mini", "s", [])).not.toHaveProperty("reasoning_effort");
   });
@@ -141,7 +152,7 @@ describe("conocimiento", () => {
     expect(contactoOficina(CONTENIDO)).toEqual({ telefono: "650 06 63 23", whatsapp: "650 06 63 23 (https://wa.me/34650066323)" });
     expect(avisoContacto(null, CONTENIDO)).toBe("Si tienes más dudas, pregúntanos por WhatsApp a la oficina: 650 06 63 23 (https://wa.me/34650066323)");
     expect(avisoContacto("Escríbenos: {whatsapp}", {})).toBe("Escríbenos: el botón de WhatsApp de la web");
-    expect(construirSistema(CONTENIDO, "", "Pregunta al {telefono}")).toContain("termina con este texto, tal cual: «Pregunta al 650 06 63 23»");
+    expect(construirSistema(CONTENIDO, "", "Pregunta al {telefono}")).toContain("sin comillas:\nPregunta al 650 06 63 23");
   });
 
   it("limpia el markdown de la respuesta", () => {
@@ -208,12 +219,57 @@ describe("visitante de la web", () => {
     expect(m.llamadas.map((c) => c.model)).toEqual(["gpt-que-no-existe", MODELO_POR_DEFECTO]);
   });
 
-  it("si el modelo no admite reasoning_effort, repite sin él", async () => {
+  it("si el modelo no admite reasoning_effort, prueba con «low» y luego sin él", async () => {
     const m = montar({
       openai: (c) => ("reasoning_effort" in c ? resp(400, { error: { message: "Unsupported parameter: 'reasoning_effort'" } }) : okOpenAI("Bien")),
     });
     expect(await (await manejarWebChat(pedir(pregunta()), m.deps)).json()).toEqual({ modo: "ia", reply: "Bien" });
-    expect(m.llamadas).toHaveLength(2);
+    expect(m.llamadas.map((c) => c.reasoning_effort ?? null)).toEqual(["none", "low", null]);
+    const m2 = montar({
+      openai: (c) => (c.reasoning_effort === "none" ? resp(400, { error: { message: "Unsupported value: 'reasoning_effort' does not support 'none'" } }) : okOpenAI("Vale")),
+    });
+    expect(await (await manejarWebChat(pedir(pregunta()), m2.deps)).json()).toEqual({ modo: "ia", reply: "Vale" });
+    expect(m2.llamadas.map((c) => c.reasoning_effort)).toEqual(["none", "low"]);
+  });
+
+  it("mete los fragmentos de la base de conocimiento detrás de lo fijo, buscando con la pregunta y la anterior", async () => {
+    const m = montar({ conocimiento: [{ id: "web-garantia", titulo: "Garantía", texto: "Todos nuestros trabajos tienen garantía." }] });
+    const cuerpo = { messages: [{ role: "user", content: "Vivo en Elche" }, { role: "assistant", content: "¡Genial!" }, { role: "user", content: "¿Y la garantía?" }] };
+    expect(await (await manejarWebChat(pedir(cuerpo), m.deps)).json()).toMatchObject({ modo: "ia" });
+    expect(m.buscados).toEqual(["¿Y la garantía? \n Vivo en Elche"]);
+    const sistema = (m.llamadas[0].messages as Array<{ content: string }>)[0].content;
+    expect(sistema).toContain("- Garantía: Todos nuestros trabajos tienen garantía.");
+    expect(sistema.indexOf("MÁS DATOS RELEVANTES")).toBeGreaterThan(sistema.indexOf("DATOS DEL NEGOCIO"));
+    // Lo fijo es igual en dos preguntas distintas (caché de OpenAI): solo cambia lo de detrás.
+    const otro = construirSistema(CONTENIDO, "Habla de tú.", null, null, [{ id: "x", titulo: "Otro", texto: "Otra cosa." }]);
+    const fijo = sistema.slice(0, sistema.indexOf("## MÁS DATOS"));
+    expect(otro.startsWith(fijo)).toBe(true);
+  });
+
+  it("si la base de conocimiento falla, responde igual con Web › Contenido", async () => {
+    const m = montar({ conocimiento: "falla" });
+    expect(await (await manejarWebChat(pedir(pregunta()), m.deps)).json()).toEqual({ modo: "ia", reply: "Hola, sí hacemos mamparas." });
+    expect((m.llamadas[0].messages as Array<{ content: string }>)[0].content).not.toContain("MÁS DATOS RELEVANTES");
+  });
+
+  it("en un límite no busca en la base de conocimiento (no va a responder la IA)", async () => {
+    const m = montar({ reserva: { ok: false, motivo: "limite_ip" }, conocimiento: [] });
+    await manejarWebChat(pedir(pregunta()), m.deps);
+    expect(m.buscados).toEqual([]);
+  });
+
+  it("quita las comillas si el modelo copia el aviso entre ellas", async () => {
+    const aviso = "Si tienes más dudas, pregúntanos por WhatsApp a la oficina: 650 06 63 23 (https://wa.me/34650066323)";
+    const m = montar({ openai: () => okOpenAI(`No lo sé seguro. «${aviso}»`) });
+    expect(await (await manejarWebChat(pedir(pregunta()), m.deps)).json()).toEqual({ modo: "ia", reply: `No lo sé seguro. ${aviso}` });
+    expect((m.llamadas[0].messages as Array<{ content: string }>)[0].content).toContain(`sin comillas:\n${aviso}`);
+  });
+
+  it("bloque y texto de búsqueda", () => {
+    expect(bloqueConocimiento([])).toBe("");
+    expect(bloqueConocimiento([{ id: "a", titulo: " ", texto: "x" }])).toBe("");
+    expect(bloqueConocimiento(Array.from({ length: 9 }, (_, i) => ({ id: `f${i}`, titulo: `T${i}`, texto: "x" }))).match(/^- T/gm)).toHaveLength(6);
+    expect(textoParaBuscar([{ role: "user", content: "a" }, { role: "assistant", content: "b" }, { role: "user", content: "c" }, { role: "user", content: "d" }])).toBe("d \n c");
   });
 
   it("400 si no hay pregunta y 405 si no es POST", async () => {
@@ -233,7 +289,7 @@ describe("«Probar» del panel", () => {
     expect(datos).toMatchObject({ reply: "Hola, sí hacemos mamparas.", modelo: "gpt-4o-mini", tokens: 960 });
     expect(m.reservas[0][1]).toBe(true);
     expect((m.llamadas[0].messages as Array<{ content: string }>)[0].content).toContain("Habla de usted.");
-    expect((m.llamadas[0].messages as Array<{ content: string }>)[0].content).toContain("«Llama al 650 06 63 23»");
+    expect((m.llamadas[0].messages as Array<{ content: string }>)[0].content).toContain("sin comillas:\nLlama al 650 06 63 23");
   });
 
   it("sin permiso → 403; sin clave → 503 con el aviso", async () => {
