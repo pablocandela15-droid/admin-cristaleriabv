@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.34.0] - 2026-12-04
+
+Objetivo: Chat de la web: pedir presupuesto desde una foto con el producto cargado
+
+### Añadido
+- Web-chat: cada foto del chat lleva su producto para ir al presupuesto ([0ea96e5](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/0ea96e5fc3070b87d837ffc112297d8fb5adcb98))
+
 ## [1.33.0] - 2026-12-04
 
 Objetivo: Chat de facturas que entiende preguntas imprecisas y calcula totales

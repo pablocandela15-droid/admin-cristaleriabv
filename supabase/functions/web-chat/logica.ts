@@ -369,7 +369,7 @@ export async function fotosParaPregunta(
     const candidatas = await deps.fotos(a);
     const e = elegirFotos(mensajes, candidatas, { vistas });
     if (!e?.fotos.length) return { web: [], bloque: null };
-    return { web: e.fotos.map((f) => ({ id: f.id, ...fotoParaWeb(f) })), bloque: bloqueFotos(e, a.fuente) };
+    return { web: e.fotos.map((f) => ({ id: f.id, ...fotoParaWeb(f, e.filtros) })), bloque: bloqueFotos(e, a.fuente) };
   } catch (err) {
     console.error("[web-chat] fotos:", err instanceof Error ? err.message : err);
     return { web: [], bloque: null };
