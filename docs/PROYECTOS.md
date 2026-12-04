@@ -86,6 +86,11 @@ preguntas imprecisas sobre las facturas sin que haya que escribir los nombres ex
   dentro de una función, así que la parte de erratas compara sin índice (milisegundos con miles de líneas).
 - `chat_buscar_facturas` mantiene su firma y usa la búsqueda nueva. Pruebas: `scripts/test-chat-facturas.mjs` (en
   `npm run test:nucleo:db`). Análisis con las preguntas de prueba y el antes/después: `docs/CHAT-FACTURAS.md`.
+- **Base de conocimiento** (04/12/2026): sinónimos del oficio (`chat_sinonimos_oficio`) y apodos de proveedor
+  (`chat_apodos_proveedor`) en tablas, y vocabulario de productos (`chat_vocabulario`, al día por disparador). Palabras
+  enteras o comienzo de palabra, singular = plural, erratas solo si la palabra no existe y solo las líneas que coinciden
+  con más palabras. Precisión medida contra los datos: 148/148 en la batería y 94,6 % en preguntas nuevas
+  (`docs/CHAT-FACTURAS.md`, apartado 7; `scripts/bateria-chat-facturas.py`).
 
 Conocimiento (Chat › Conocimiento): lista los proveedores y, al pulsar uno, sus catálogos y tarifas (enlace, páginas,
 uso interno), con `chat_catalogos_resumen()`. Quien edita Proyectos importa textos `.md` (mismo formato que

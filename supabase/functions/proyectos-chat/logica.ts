@@ -204,7 +204,7 @@ export const HERRAMIENTAS = [
     type: "function",
     function: {
       name: "buscar_facturas",
-      description: "Líneas de facturas de proveedores: qué se compró, a quién, a qué precio y cuándo. Tolera erratas, plurales y sinónimos; basta con que encajen la mayoría de las palabras (cada fila dice cuántas en «coincidencia»). Para totales usa resumen_facturas.",
+      description: "Líneas de facturas de proveedores: qué se compró, a quién, a qué precio y cuándo. Tolera erratas, plurales, femeninos y sinónimos del oficio; devuelve las líneas que encajan con más palabras (cada fila dice cuántas en «coincidencia»). Para totales usa resumen_facturas.",
       parameters: {
         type: "object",
         properties: {
