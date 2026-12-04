@@ -127,4 +127,17 @@ export const rpcSinteticas = {
 export const funcionesSinteticas = {
   "servicios-uso": () => ({ lecturas: lecturasServicios(), sin_lector: ["correo"], generado_en: ahora }),
   "list-users": () => ({ users: [{ id: USER_ID, email: EMAIL, display_name: "SIM Usuario e2e", created_at: ahora, access_blocked: false }] }),
+  // Newsletter y RRSS (04/12/2026): «estado» sin configurar, para que las pantallas se pinten en el barrido visual.
+  "newsletter-sync-resend": () => ({
+    configurado: { api_key: false, webhook_secret: false, remitente: false, ia: false, cron_secret: false, segment_id: null },
+    faltan: ["Falta la clave de Resend"], limite_contactos: 1000, contactos_resend: null, nivel_cuota: "bien",
+    ultima_pasada: null, ultima_terminada: null, url_webhook: "https://e2e-falso.supabase.co/functions/v1/newsletter-webhook",
+  }),
+  "rrss-conexion": () => ({
+    ok: true, modo: null, estado: "sin_conectar", conectada: false,
+    configuracion: { appId: false, appSecret: false, configId: false, tokenSistema: false, igUserIdSistema: false, paginaSistema: false, ia: false, cron: false },
+    faltan: ["Falta la app de Meta"], puedeConectar: false, redirectUri: null, versionApi: "v23.0", permisosNecesarios: [], cuenta: null,
+    permisos: [], faltanPermisos: [], caducidad: { tokenCaducaEn: null, accesoDatosCaducaEn: null }, comprobadoEn: null, conectadoEn: null,
+    error: null, candidatas: [], facebook: false, comprobaciones: [], cuota: null,
+  }),
 };
