@@ -18,7 +18,7 @@ import {
   aHora, aMinutos, fechasConFranja, franjasDe, horasLibres, mereceLaPena, optimizarFranja, ORIGEN, partesMadrid, sumarDias,
   type Franja, type Ocupado, type VisitaDia,
 } from "./horario.ts";
-import { crearViaje, esPunto, geocodificar, type DepsRutas, type FuenteMatriz, type Punto } from "./rutas.ts";
+import { crearViaje, esPunto, geocodificar, trazadoRuta, type DepsRutas, type FuenteMatriz, type Punto } from "./rutas.ts";
 import { appGoogle, ClienteCalendar, ocupadosPorFecha, type DatosEvento } from "./google-calendar.ts";
 import { codigoPropuesta, descifrar } from "./claves.ts";
 import { configWhatsApp, enlaceWaMe, enviarPlantilla, puedeTenerWhatsApp } from "./whatsapp.ts";
@@ -42,6 +42,8 @@ export interface ConfigVisitas {
   antelacion_max_dias: number;
   paso_minutos: number;
   margen_minutos: number;
+  /** Km por carretera como mucho entre visitas seguidas de una franja (0 = sin tope). */
+  km_max_entre_visitas?: number;
   fechas_bloqueadas: string[];
   origen_direccion: string;
   origen_lat: number;
@@ -302,7 +304,9 @@ export async function huecos(ctx: Contexto, cfg: ConfigVisitas, p: PeticionHueco
   const propias = visitas.filter((v) => v.id !== p.excluir);
   const puntos: Record<string, Punto | null> = { nueva: lugar.punto };
   for (const v of propias) puntos[v.id] = puntoDe(v);
-  const { viaje, fuente } = await crearViaje(puntos, depsRutas(ctx));
+  const { viaje, km, fuente } = await crearViaje(puntos, depsRutas(ctx));
+  // Tope de km entre visitas seguidas de la franja (también en el panel; ahí se puede forzar a mano).
+  const kmMax = Number(cfg.km_max_entre_visitas ?? 0);
 
   const dias: DiaLibre[] = [];
   for (const fecha of fechas) {
@@ -314,13 +318,60 @@ export async function huecos(ctx: Contexto, cfg: ConfigVisitas, p: PeticionHueco
     for (const franja of franjas) {
       for (const h of horasLibres({
         franja, visitas: delDia, ocupados: ocupados.get(fecha) ?? [], duracion: tipo.minutos,
-        paso: cfg.paso_minutos, margen: cfg.margen_minutos, viaje,
+        paso: cfg.paso_minutos, margen: cfg.margen_minutos, viaje, km, kmMax,
         desde: fecha === ahora.fecha ? ahora.minutos + 30 : undefined,
       })) horas.add(h);
     }
     if (horas.size) dias.push({ fecha, horas: [...horas].sort((a, b) => a - b).map(aHora) });
   }
   return { dias, punto: lugar.punto, etiqueta: lugar.etiqueta, fuente };
+}
+
+// ─── Ruta de cada día (km y minutos entre visitas, para la agenda y el mapa del panel) ──
+export interface Tramo {
+  /** Id de la visita de llegada, o «origen» si es la vuelta al taller. */
+  hasta: string;
+  km: number | null;
+  minutos: number;
+}
+
+export interface RutaDia {
+  fecha: string;
+  /** Visitas no canceladas del día, por hora. */
+  visitas: string[];
+  /** Taller → 1.ª, 1.ª → 2.ª … y la última → taller. */
+  tramos: Tramo[];
+  km: number | null;
+  minutos: number;
+  /** Trazado por carretera ([lat, lng]) si se pidió y OSRM respondió; si no, null (líneas rectas). */
+  trazado: Array<[number, number]> | null;
+}
+
+export async function rutasDias(ctx: Contexto, cfg: ConfigVisitas, desde: string, hasta: string, conTrazado = false): Promise<{ dias: RutaDia[]; fuente: FuenteMatriz; origen: Punto }> {
+  const origen: Punto = { lat: Number(cfg.origen_lat), lng: Number(cfg.origen_lng) };
+  const visitas = (await visitasEntre(ctx, desde, hasta)).filter((v) => v.estado !== "cancelada");
+  const fechas = [...new Set(visitas.map((v) => v.fecha))].sort();
+  if (!fechas.length) return { dias: [], fuente: "estimacion", origen };
+  const puntos: Record<string, Punto | null> = { [ORIGEN]: origen };
+  for (const v of visitas) puntos[v.id] = puntoDe(v);
+  const { viaje, km, fuente } = await crearViaje(puntos, depsRutas(ctx));
+  const dias: RutaDia[] = [];
+  for (const fecha of fechas) {
+    const delDia = visitas.filter((v) => v.fecha === fecha).sort((a, b) => aMinutos(a.hora_inicio) - aMinutos(b.hora_inicio));
+    const ids = delDia.map((v) => v.id);
+    const parada = [ORIGEN, ...ids, ORIGEN];
+    const tramos: Tramo[] = [];
+    for (let i = 1; i < parada.length; i++) tramos.push({ hasta: parada[i], km: km(parada[i - 1], parada[i]), minutos: viaje(parada[i - 1], parada[i]) });
+    const kms = tramos.map((t) => t.km);
+    const totalKm = kms.every((x) => x !== null) ? Math.round(kms.reduce((a, b) => a! + b!, 0)! * 10) / 10 : null;
+    let trazado: Array<[number, number]> | null = null;
+    if (conTrazado) {
+      const pts = parada.map((id) => puntos[id]).filter((p): p is Punto => esPunto(p));
+      trazado = await trazadoRuta(pts, depsRutas(ctx));
+    }
+    dias.push({ fecha, visitas: ids, tramos, km: totalKm, minutos: tramos.reduce((a, t) => a + t.minutos, 0), trazado });
+  }
+  return { dias, fuente, origen };
 }
 
 // ─── Reservar ───────────────────────────────────────────────────────────────

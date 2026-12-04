@@ -9,7 +9,9 @@
 //     una franja (por ejemplo, martes de 8:00 a 10:00). Una hora vale si la
 //     visita entera cabe en la franja, no pisa nada ocupado del Google Calendar
 //     y hay tiempo de llegar desde la visita anterior y de ir a la siguiente
-//     (viaje + margen).
+//     (viaje + margen). Con `kmMax`, además, la visita nueva no puede quedar a
+//     más de esos km por carretera de la anterior ni de la siguiente de la
+//     misma franja (así cada franja queda en una zona).
 //   · optimizarFranja(): el orden de las visitas de una franja que hace la ruta
 //     más corta (salida y vuelta al taller) y las horas nuevas. Prueba todos los
 //     órdenes (hasta 8 visitas: 40.320). Entre dos rutas igual de cortas, la que
@@ -41,6 +43,8 @@ export interface Ocupado {
 
 /** Minutos de viaje entre dos ids de punto («origen», el de una visita o «nueva»). */
 export type Viaje = (desde: string, hasta: string) => number;
+/** Km por carretera entre dos ids de punto (null si falta alguno). */
+export type Km = (desde: string, hasta: string) => number | null;
 
 // ─── Utilidades de horas y fechas ───────────────────────────────────────────
 const HM = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -118,6 +122,9 @@ export interface EntradaHuecos {
   nueva?: string;
   /** No ofrecer horas anteriores a este minuto (hoy). */
   desde?: number;
+  /** Km por carretera entre puntos y tope entre visitas seguidas de la franja (0 o sin `km`: sin tope). */
+  km?: Km;
+  kmMax?: number;
 }
 
 export function horasLibres(e: EntradaHuecos): number[] {
@@ -135,6 +142,13 @@ export function horasLibres(e: EntradaHuecos): number[] {
     const siguiente = visitas.find((v) => v.inicio > s);
     if (previa && previa.inicio + previa.duracion + e.viaje(previa.id, nueva) + e.margen > s) continue;
     if (siguiente && t + e.viaje(nueva, siguiente.id) + e.margen > siguiente.inicio) continue;
+    if (e.km && e.kmMax && e.kmMax > 0) {
+      // Solo cuentan las vecinas de la misma franja: las de otra franja son otra ruta.
+      const enFranja = (v: VisitaDia) => v.inicio >= ini && v.inicio + v.duracion <= fin;
+      const lejos = (d: number | null) => d !== null && d > e.kmMax!;
+      if (previa && enFranja(previa) && lejos(e.km(previa.id, nueva))) continue;
+      if (siguiente && enFranja(siguiente) && lejos(e.km(nueva, siguiente.id))) continue;
+    }
     libres.push(s);
   }
   return libres;

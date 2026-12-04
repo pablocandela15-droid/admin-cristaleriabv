@@ -10,9 +10,11 @@ const PX_HORA = 64;
  * visita como un bloque del alto de su duración. Sábado y domingo solo salen si tienen franja o visitas.
  */
 export function CalendarioSemana({
-  dias, porDia, config, hoy, puedeEditar, onAbrir, onOptimizar,
+  dias, todos, porDia, config, hoy, puedeEditar, onAbrir, onOptimizar,
 }: {
   dias: string[];
+  /** Enseñar todos los días pasados (también sábado y domingo sin franja ni visitas): la vista de un día del móvil. */
+  todos?: boolean;
   porDia: Map<string, Visita[]>;
   config: ConfigVisitas | null | undefined;
   hoy: string;
@@ -21,7 +23,7 @@ export function CalendarioSemana({
   onOptimizar: (fecha: string) => void;
 }) {
   const franjas = config?.franjas ?? [];
-  const visibles = dias.filter((f) => diaIso(f) <= 5 || franjas.some((x) => x.dia === diaIso(f)) || (porDia.get(f) ?? []).length > 0);
+  const visibles = todos ? dias : dias.filter((f) => diaIso(f) <= 5 || franjas.some((x) => x.dia === diaIso(f)) || (porDia.get(f) ?? []).length > 0);
   const { desde, hasta } = rangoHoras(franjas, visibles.flatMap((f) => porDia.get(f) ?? []));
   const alto = ((hasta - desde) / 60) * PX_HORA;
   const y = (min: number) => ((min - desde) / 60) * PX_HORA;
@@ -30,21 +32,21 @@ export function CalendarioSemana({
   const minAhora = ahora.getHours() * 60 + ahora.getMinutes();
 
   return (
-    <div className="overflow-x-auto rounded-lg border">
-      <div className="min-w-[680px]" style={{ display: "grid", gridTemplateColumns: `3rem repeat(${visibles.length}, minmax(0, 1fr))` }}>
+    <div className="overflow-x-auto rounded-xl border bg-card">
+      <div className={visibles.length > 1 ? "min-w-[680px]" : ""} style={{ display: "grid", gridTemplateColumns: `3rem repeat(${visibles.length}, minmax(0, 1fr))` }}>
         {/* Cabecera */}
-        <div className="sticky left-0 z-20 border-b bg-background" />
+        <div className="sticky left-0 z-20 border-b bg-card" />
         {visibles.map((f) => {
           const activas = (porDia.get(f) ?? []).filter((v) => v.estado === "reservada").length;
           const bloqueado = config?.fechas_bloqueadas?.includes(f);
           return (
-            <div key={f} className={`flex min-h-12 items-center justify-between gap-1 border-b border-l px-2 py-1 ${f === hoy ? "bg-primary/10" : ""}`}>
+            <div key={f} className={`flex min-h-12 items-center justify-between gap-1 border-b border-l px-2 py-1 ${f === hoy ? "border-b-2 border-b-primary" : ""}`}>
               <div className="min-w-0">
                 <p className={`truncate text-sm font-semibold capitalize ${f === hoy ? "text-primary" : ""}`}>{fechaCorta(f)}</p>
                 {bloqueado && <p className="text-[11px] text-muted-foreground">Bloqueado</p>}
               </div>
               {puedeEditar && activas >= 2 && f > hoy && (
-                <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" aria-label={`Optimizar la ruta del ${fechaCorta(f)}`} title="Optimizar ruta" onClick={() => onOptimizar(f)}>
+                <Button size="icon" variant="ghost" className="h-9 w-9 shrink-0" aria-label={`Optimizar la ruta del ${fechaCorta(f)}`} title="Optimizar ruta" onClick={() => onOptimizar(f)}>
                   <Route className="h-4 w-4" />
                 </Button>
               )}
@@ -53,7 +55,7 @@ export function CalendarioSemana({
         })}
 
         {/* Horas */}
-        <div className="sticky left-0 z-10 bg-background" style={{ height: alto }}>
+        <div className="sticky left-0 z-10 bg-card" style={{ height: alto }}>
           <div className="relative h-full">
             {horas.slice(0, -1).map((h) => (
               <span key={h} className="absolute right-1 -translate-y-1/2 text-[11px] tabular-nums text-muted-foreground" style={{ top: y(h) }}>
@@ -68,7 +70,7 @@ export function CalendarioSemana({
           const dia = diaIso(f);
           const bloqueado = config?.fechas_bloqueadas?.includes(f);
           return (
-            <div key={f} className={`relative border-l ${f === hoy ? "bg-primary/[0.03]" : ""}`} style={{ height: alto }} aria-label={fechaCorta(f)} role="group">
+            <div key={f} className={`relative border-l ${f === hoy ? "bg-primary/[0.025]" : ""}`} style={{ height: alto }} aria-label={fechaCorta(f)} role="group">
               {horas.slice(1, -1).map((h) => (
                 <div key={h} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-border/70" style={{ top: y(h) }} />
               ))}
@@ -94,7 +96,7 @@ export function CalendarioSemana({
                     type="button"
                     onClick={() => onAbrir(v.id)}
                     title={`${hm(v.hora_inicio)}–${hm(v.hora_fin)} · ${v.cliente_nombre} · ${v.poblacion} · ${v.tipo_nombre}`}
-                    className={`absolute z-[5] overflow-hidden rounded-md border-l-4 px-1.5 py-0.5 text-left text-xs shadow-sm transition hover:z-20 hover:shadow-md focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${COLOR_ESTADO[v.estado]}`}
+                    className={`absolute z-[5] overflow-hidden rounded-md border-l-4 px-2 py-1 text-left text-xs shadow-sm transition hover:z-20 hover:shadow-md focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${COLOR_ESTADO[v.estado]}`}
                     style={{ top: y(ini) + 1, height: h, left: `calc(${(columna / columnas) * 100}% + 2px)`, width: `calc(${100 / columnas}% - 4px)` }}
                   >
                     <span className="block truncate font-semibold tabular-nums">{hm(v.hora_inicio)} {v.poblacion}</span>
