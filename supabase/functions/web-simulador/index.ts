@@ -1,0 +1,73 @@
+// web-simulador: «Así quedará tu baño» de la web (pública, verify_jwt = false). La lógica está en ./logica.ts y los
+// textos para la IA en ./prompt.ts; aquí solo los clientes de Supabase. Los ajustes (encendido, modelo, calidad,
+// catálogos y límites) se editan en Web › Simulador. Secreto: OPENAI_API_KEY_CHATWEB o, si no está, OPENAI_API_KEY.
+// SIMULADOR_URL_WEB (opcional): la web de la que se descargan las fotos del catálogo (por defecto, la de producción).
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
+import { exigirPermiso } from "../_shared/autorizacion.ts";
+import { claveOpenAI } from "../_shared/clave-openai.ts";
+import { ipCliente } from "../_shared/ip-cliente.ts";
+import { registrarUso } from "../_shared/registrar-uso-ia.ts";
+import { CORS, FUNCION, fotoDeFila, manejarSimulador, type FotoCatalogo, type Reserva } from "./logica.ts";
+
+const URL_SB = Deno.env.get("SUPABASE_URL") ?? "";
+const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const URL_WEB = (Deno.env.get("SIMULADOR_URL_WEB") ?? "").trim() || "https://cristaleriabv.vercel.app";
+const admin = createClient(URL_SB, SERVICIO, {
+  auth: { persistSession: false, autoRefreshToken: false },
+  global: { headers: { "x-audit-source": FUNCION } },
+});
+
+// Las fotos del catálogo cambian poco: 5 minutos por instancia. El estado (encendido y catálogos), 30 s.
+let fotosCache: { hasta: number; datos: FotoCatalogo[] } | null = null;
+async function leerFotos(): Promise<FotoCatalogo[]> {
+  if (fotosCache && fotosCache.hasta > Date.now()) return fotosCache.datos;
+  const { data, error } = await admin.from("chat_fotos_conocimiento")
+    .select("id, catalogo_id, proveedor, categoria, modelo, atributos, imagen, ancho, alto, orden")
+    .eq("activa", true).eq("categoria", "mamparas").order("catalogo_id").order("orden").limit(3000);
+  if (error) throw new Error(error.message);
+  const datos = (data ?? []).map((f) => fotoDeFila(f as Record<string, unknown>)).filter((f): f is FotoCatalogo => f !== null);
+  fotosCache = { hasta: Date.now() + 300_000, datos };
+  return datos;
+}
+
+let estadoCache: { hasta: number; datos: { activo: boolean; catalogos: string[] } } | null = null;
+async function leerEstado(): Promise<{ activo: boolean; catalogos: string[] }> {
+  if (estadoCache && estadoCache.hasta > Date.now()) return estadoCache.datos;
+  const { data, error } = await admin.rpc("web_simulador_estado");
+  if (error) throw new Error(error.message);
+  const d = (data ?? {}) as { activo?: unknown; catalogos?: unknown };
+  const datos = {
+    activo: d.activo === true,
+    catalogos: Array.isArray(d.catalogos) ? d.catalogos.filter((c): c is string => typeof c === "string") : [],
+  };
+  estadoCache = { hasta: Date.now() + 30_000, datos };
+  return datos;
+}
+
+Deno.serve((req: Request) =>
+  manejarSimulador(req, {
+    clave: claveOpenAI("chatweb"),
+    ip: ipCliente,
+    sal: SERVICIO,
+    urlWeb: URL_WEB,
+    autorizarPrueba: (r) => exigirPermiso(r, "web_contenido", "edit", { crearCliente: createClient, corsHeaders: CORS }),
+    estado: leerEstado,
+    fotos: leerFotos,
+    async reservar(ipHash, prueba): Promise<Reserva> {
+      const { data, error } = await admin.rpc("web_simulador_reservar", { p_ip_hash: ipHash, p_prueba: prueba });
+      if (error) throw new Error(error.message);
+      const r = data as { ok?: boolean; id?: number; modelo?: string; calidad?: string; motivo?: string } | null;
+      if (r?.ok === true && typeof r.modelo === "string") {
+        return { ok: true, id: typeof r.id === "number" ? r.id : null, modelo: r.modelo, calidad: typeof r.calidad === "string" ? r.calidad : "high" };
+      }
+      if (r?.ok === false && (r.motivo === "apagado" || r.motivo === "limite_ip" || r.motivo === "limite_dia" || r.motivo === "limite_gasto")) {
+        return { ok: false, motivo: r.motivo };
+      }
+      throw new Error("Respuesta inesperada de web_simulador_reservar");
+    },
+    async marcar(id, resultado) {
+      await admin.rpc("web_simulador_marcar", { p_id: id, p_resultado: resultado });
+    },
+    registrar: (uso, opciones) => registrarUso(uso, { ...opciones, cliente: admin }),
+  }),
+);

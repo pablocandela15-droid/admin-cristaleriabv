@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.37.0] - 2026-12-04
+
+Objetivo: Simulador «Así quedará tu baño»: el cliente ve la mampara montada en la foto de su baño
+
+### Añadido
+- Web: simulador «Así quedará tu baño» ([0c034f4](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/0c034f4228e82ff2a7abf3a415db6fe3c89e69da))
+
 ## [1.36.0] - 2026-12-04
 
 Objetivo: Chat de la web: base de conocimiento indexada, más acierto y respuestas más rápidas
