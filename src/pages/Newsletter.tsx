@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { BarChart3, Send, Settings2, Users } from "lucide-react";
+import { BarChart3, Mail, Send, Settings2, Users } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { EtiquetaSoloLectura } from "@/components/panel/EtiquetaSoloLectura";
 import { BotonAyuda } from "@/components/ayuda/BotonAyuda";
 import { CreadorNewsletter } from "@/components/newsletter/CreadorNewsletter";
@@ -44,10 +45,13 @@ export default function Newsletter() {
   return (
     <DashboardLayout>
       <div ref={setRaiz} className="flex flex-col gap-2" style={alto ? { height: alto } : undefined}>
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold">Newsletter</h1>
-          <BotonAyuda seccion="newsletter" className="-my-2" />
-        </div>
+        <CabeceraPagina
+          icono={<Mail />}
+          titulo="Newsletter"
+          descripcion="Correos a los clientes suscritos: crear, enviar y ver cómo funcionan."
+          acciones={<BotonAyuda seccion="newsletter" />}
+          className="mb-2"
+        />
         <Tabs value={visible} onValueChange={(v) => setPestana(v as Pestana)} className="flex min-h-0 flex-1 flex-col gap-2 sm:gap-3">
           <PestanasPagina
             pestanas={[

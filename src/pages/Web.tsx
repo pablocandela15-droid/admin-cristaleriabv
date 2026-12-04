@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Bot, Calculator, Clock, FileText, Images, Inbox } from "lucide-react";
+import { Bot, Calculator, Clock, FileText, Globe, Images, Inbox } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { EtiquetaSoloLectura } from "@/components/panel/EtiquetaSoloLectura";
 import { TabFotos } from "@/components/web/fotos/TabFotos";
 import { TabTarifas } from "@/components/web/tarifas/TabTarifas";
@@ -48,6 +49,7 @@ const Web = () => {
 
   return (
     <DashboardLayout>
+      <CabeceraPagina icono={<Globe />} titulo="Web" descripcion="Fotos, tarifas, textos, asistente y presupuestos de la web de la cristalería." className="mb-3" />
       <Tabs value={activa} onValueChange={cambiar} className="flex flex-col">
         <PestanasPagina
           accionesDebajoEnMovil

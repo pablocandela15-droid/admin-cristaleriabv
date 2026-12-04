@@ -4,6 +4,7 @@ import { BookOpen, Briefcase, Loader2, MessageSquare, Receipt, Settings2, Users 
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { EtiquetaSoloLectura } from "@/components/panel/EtiquetaSoloLectura";
 import { TableroProyectos } from "@/components/proyectos/TableroProyectos";
 import { ClientesProyectos } from "@/components/proyectos/ClientesProyectos";
@@ -58,7 +59,7 @@ export default function Proyectos() {
   return (
     <DashboardLayout>
       <div className="flex flex-col gap-2">
-        <h1 className="text-xl font-semibold">Proyectos</h1>
+        <CabeceraPagina icono={<Briefcase />} titulo="Proyectos" descripcion="Obras con su cliente, presupuesto, facturas y beneficio." className="mb-2" />
         {!cargandoConfig && config === null ? (
           <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
             Falta aplicar la migración de Proyectos en la base de datos (20261201100000_proyectos).
