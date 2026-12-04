@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.36.0] - 2026-12-04
+
+Objetivo: Chat de la web: base de conocimiento indexada, más acierto y respuestas más rápidas
+
+### Añadido
+- Web-chat: base de conocimiento indexada y respuestas más rápidas en el chat de la web ([3ce033b](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/3ce033bd6cec0125e68605c27a1ef407ff6f307e))
+
 ## [1.35.0] - 2026-12-04
 
 Objetivo: Visitas técnicas: tope de km entre visitas, mapa con la ruta y diseño de la agenda

@@ -7,7 +7,7 @@ import { claveOpenAI } from "../_shared/clave-openai.ts";
 import { ipCliente } from "../_shared/ip-cliente.ts";
 import { registrarUso } from "../_shared/registrar-uso-ia.ts";
 import { fotoDeBook, fotoDeCatalogo, FUENTES_FOTOS, type FotoConocimiento, type FuenteFotos } from "./fotos.ts";
-import { CORS, FUNCION, manejarWebChat, SIN_FOTOS, type AjustesFotos, type Contenido, type Reserva } from "./logica.ts";
+import { CORS, FUNCION, manejarWebChat, MAX_FRAGMENTOS, SIN_FOTOS, type AjustesFotos, type Contenido, type Fragmento, type Reserva } from "./logica.ts";
 
 const URL_SB = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -59,6 +59,26 @@ async function leerFotos(a: AjustesFotos): Promise<FotoConocimiento[]> {
   return datos;
 }
 
+/**
+ * Fragmentos de la base de conocimiento para una pregunta (web_chat_buscar, con índices de texto completo y
+ * trigramas). Como mucho 1,5 s: si tarda más, se responde sin ellos.
+ */
+async function buscarConocimiento(texto: string): Promise<Fragmento[]> {
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  const limite = new Promise<never>((_, rechazar) => {
+    temporizador = setTimeout(() => rechazar(new Error("timeout en web_chat_buscar")), 1500);
+  });
+  try {
+    const { data, error } = await Promise.race([admin.rpc("web_chat_buscar", { p_texto: texto, p_limite: MAX_FRAGMENTOS }), limite]);
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as Array<{ id?: unknown; titulo?: unknown; texto?: unknown }>)
+      .filter((f) => typeof f.id === "string" && typeof f.titulo === "string" && typeof f.texto === "string")
+      .map((f) => ({ id: f.id as string, titulo: f.titulo as string, texto: f.texto as string }));
+  } finally {
+    if (temporizador) clearTimeout(temporizador);
+  }
+}
+
 /** Ajustes de fotos que devuelve web_asistente_reservar (si faltan o no son válidos, sin fotos). */
 function ajustesFotos(r: { fotos_fuente?: unknown; fotos_catalogos?: unknown } | null): AjustesFotos {
   if (!r || !FUENTES_FOTOS.includes(r.fotos_fuente as FuenteFotos)) return SIN_FOTOS;
@@ -95,5 +115,6 @@ Deno.serve((req: Request) =>
     contenido: leerContenido,
     registrar: (uso, opciones) => registrarUso(uso, { ...opciones, cliente: admin }),
     fotos: leerFotos,
+    conocimiento: buscarConocimiento,
   }),
 );
