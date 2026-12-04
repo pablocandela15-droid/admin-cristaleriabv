@@ -16,6 +16,7 @@ const NOMBRE: Record<ClaveContenido, string> = {
   servicios: "Servicio guardado",
   faq: "Preguntas frecuentes guardadas",
   imagenes: "Imagen guardada",
+  secciones: "Secciones de la web guardadas",
 };
 
 export const useContenidoWeb = ({ enabled = true }: { enabled?: boolean } = {}) =>

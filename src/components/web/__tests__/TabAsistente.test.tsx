@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({ guardar: vi.fn(), probar: vi.fn(), prueba: null as
 const DATOS = { data: AJUSTES, isLoading: false, error: null, refetch: vi.fn() };
 const DATOS_RESUMEN = { data: RESUMEN };
 const CONTENIDO = { data: { negocio: { whatsapp: "34650066323", phones: [{ label: "Oficina", display: "650 06 63 23" }] } } };
-vi.mock("@/hooks/useWebContenido", () => ({ useContenidoWeb: () => CONTENIDO }));
+vi.mock("@/hooks/useWebContenido", () => ({ useContenidoWeb: () => CONTENIDO, useGuardarContenido: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("@/hooks/useWebAsistente", () => ({
   useAjustesAsistente: () => DATOS,
   useResumenAsistente: () => DATOS_RESUMEN,
@@ -44,7 +44,7 @@ describe("TabAsistente", () => {
 
   it("encender y cambiar el límite diario se guarda", () => {
     render(<TabAsistente puedeEditar />);
-    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByRole("switch", { name: "Apagado" }));
     fireEvent.change(screen.getByLabelText("Preguntas con IA al día"), { target: { value: "300" } });
     fireEvent.click(screen.getByRole("button", { name: /Guardar/ }));
     expect(h.guardar).toHaveBeenCalledWith({ ...AJUSTES, activo: true, max_mensajes_dia: 300 });
@@ -107,7 +107,8 @@ describe("TabAsistente", () => {
 
   it("con solo «Ver»: todo deshabilitado, sin probar ni guardar", () => {
     render(<TabAsistente puedeEditar={false} />);
-    expect(screen.getByRole("switch")).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "Apagado" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "Botón del chat en la web" })).toBeDisabled();
     expect(screen.getByLabelText("Tono e instrucciones")).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Probar/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Guardar/ })).toBeNull();

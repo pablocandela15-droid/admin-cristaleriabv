@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EstadoErrorCarga } from "@/components/EstadoErrorCarga";
 import { BotonAyuda } from "@/components/ayuda/BotonAyuda";
+import { InterruptorSeccionWeb } from "@/components/web/InterruptorSeccionWeb";
 import { usePresupuestos, type PresupuestoLista } from "@/hooks/usePresupuestos";
 import { usePasarAProyecto, useProyectosDeSolicitudes, type ProyectoDeSolicitud } from "@/hooks/usePasarAProyecto";
 import { useClientes } from "@/hooks/useProyectos";
@@ -21,9 +22,10 @@ import { clienteDeLaSolicitud, nombreProyectoDeLaSolicitud } from "@/lib/web/sol
  * Web › Presupuestos (01/12/2026, antes era su propia página en el menú): solo las solicitudes que mandan los clientes
  * desde la calculadora de la web, sin estados ni filtros, con sus datos de contacto, lo que pidieron, lo que
  * escribieron y el precio que vieron. Cada una se puede «Pasar a proyecto» (con «Editar» en Proyectos): crea el
- * cliente, si no estaba, y el proyecto, y lo abre. Las ya pasadas enlazan a su proyecto.
+ * cliente, si no estaba, y el proyecto, y lo abre. Las ya pasadas enlazan a su proyecto. Arriba, el interruptor que
+ * enseña u oculta la sección de presupuestos en la web (con «Editar» en Web · Contenido).
  */
-export function TabPresupuestosWeb() {
+export function TabPresupuestosWeb({ puedeEditarSeccion = false }: { puedeEditarSeccion?: boolean }) {
   const { data: todos = [], isLoading, error, refetch } = usePresupuestos();
   const verProyectos = useCanAccessSection("proyectos", "view");
   const editarProyectos = useCanAccessSection("proyectos", "edit");
@@ -46,6 +48,8 @@ export function TabPresupuestosWeb() {
         </div>
         <BotonAyuda seccion="presupuestos" />
       </header>
+
+      <InterruptorSeccionWeb seccion="presupuestos" puedeEditar={puedeEditarSeccion} />
 
       <div className="relative w-full sm:max-w-xs" data-tour="presupuestos-buscar">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
