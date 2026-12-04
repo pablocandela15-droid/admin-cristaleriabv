@@ -119,39 +119,84 @@ export function minutosEstimados(a: Punto, b: Punto): number {
   return Math.round(5 + ((km * 1.3) / 50) * 60);
 }
 
-/** Matriz de minutos de coche entre todos los puntos (fila = desde, columna = hasta). */
-export async function matrizMinutos(puntos: Punto[], deps: DepsRutas = {}): Promise<{ minutos: number[][]; fuente: FuenteMatriz }> {
+/** Km por carretera estimados sin mapas (línea recta ×1,3). */
+export const kmEstimados = (a: Punto, b: Punto) => Math.round(kmEntre(a, b) * 1.3 * 10) / 10;
+
+export interface MatrizRutas {
+  /** Minutos de coche (fila = desde, columna = hasta). */
+  minutos: number[][];
+  /** Km por carretera (con un decimal). Si el servicio no da distancias, la estimación. */
+  km: number[][];
+  fuente: FuenteMatriz;
+}
+
+/** Matriz de minutos y km de coche entre todos los puntos (fila = desde, columna = hasta). */
+export async function matrizRutas(puntos: Punto[], deps: DepsRutas = {}): Promise<MatrizRutas> {
+  const kmEst = () => puntos.map((a) => puntos.map((b) => kmEstimados(a, b)));
   const estimada = () => puntos.map((a) => puntos.map((b) => minutosEstimados(a, b)));
-  if (puntos.length < 2) return { minutos: estimada(), fuente: "estimacion" };
-  const valida = (m: unknown): m is number[][] =>
+  if (puntos.length < 2) return { minutos: estimada(), km: kmEst(), fuente: "estimacion" };
+  const valida = (m: unknown): m is (number | null)[][] =>
     Array.isArray(m) && m.length === puntos.length &&
     m.every((f) => Array.isArray(f) && f.length === puntos.length && f.every((x) => x === null || (typeof x === "number" && x >= 0)));
   // Un hueco sin ruta (null) se rellena con la estimación.
   const aMinutos = (seg: (number | null)[][]) =>
     seg.map((f, i) => f.map((x, j) => (x === null ? minutosEstimados(puntos[i], puntos[j]) : Math.round(x / 60))));
+  const aKm = (m: unknown) =>
+    valida(m) ? m.map((f, i) => f.map((x, j) => (x === null ? kmEstimados(puntos[i], puntos[j]) : Math.round(x / 100) / 10))) : kmEst();
 
   if (deps.orsKey) {
     try {
       const j = (await pedir("https://api.openrouteservice.org/v2/matrix/driving-car", deps, {
         method: "POST",
         headers: { Authorization: deps.orsKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ locations: puntos.map((p) => [p.lng, p.lat]), metrics: ["duration"] }),
-      })) as { durations?: unknown };
-      if (valida(j.durations)) return { minutos: aMinutos(j.durations), fuente: "ors" };
+        body: JSON.stringify({ locations: puntos.map((p) => [p.lng, p.lat]), metrics: ["duration", "distance"] }),
+      })) as { durations?: unknown; distances?: unknown };
+      if (valida(j.durations)) return { minutos: aMinutos(j.durations), km: aKm(j.distances), fuente: "ors" };
     } catch (e) {
       console.warn("[visitas] matriz ORS:", (e as Error).message);
     }
   }
   try {
     const coords = puntos.map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(";");
-    const j = (await pedir(`https://router.project-osrm.org/table/v1/driving/${coords}?annotations=duration`, deps, {
+    const j = (await pedir(`https://router.project-osrm.org/table/v1/driving/${coords}?annotations=duration,distance`, deps, {
       headers: { "User-Agent": deps.agente ?? "cristaleriabv-visitas/1.0" },
-    })) as { code?: string; durations?: unknown };
-    if (j.code === "Ok" && valida(j.durations)) return { minutos: aMinutos(j.durations), fuente: "osrm" };
+    })) as { code?: string; durations?: unknown; distances?: unknown };
+    if (j.code === "Ok" && valida(j.durations)) return { minutos: aMinutos(j.durations), km: aKm(j.distances), fuente: "osrm" };
   } catch (e) {
     console.warn("[visitas] matriz OSRM:", (e as Error).message);
   }
-  return { minutos: estimada(), fuente: "estimacion" };
+  return { minutos: estimada(), km: kmEst(), fuente: "estimacion" };
+}
+
+/** Matriz de minutos de coche entre todos los puntos (fila = desde, columna = hasta). */
+export async function matrizMinutos(puntos: Punto[], deps: DepsRutas = {}): Promise<{ minutos: number[][]; fuente: FuenteMatriz }> {
+  const { minutos, fuente } = await matrizRutas(puntos, deps);
+  return { minutos, fuente };
+}
+
+/**
+ * Trazado por carretera de una ruta (para dibujarla en el mapa del panel), con el servidor público de OSRM.
+ * Devuelve [lat, lng] o null si no responde (el panel dibuja entonces líneas rectas).
+ */
+export async function trazadoRuta(puntos: Punto[], deps: DepsRutas = {}): Promise<Array<[number, number]> | null> {
+  if (puntos.length < 2) return null;
+  try {
+    const coords = puntos.map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(";");
+    const j = (await pedir(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=simplified&geometries=geojson`, deps, {
+      headers: { "User-Agent": deps.agente ?? "cristaleriabv-visitas/1.0" },
+    })) as { code?: string; routes?: Array<{ geometry?: { coordinates?: unknown } }> };
+    const c = j.code === "Ok" ? j.routes?.[0]?.geometry?.coordinates : null;
+    if (!Array.isArray(c) || c.length < 2) return null;
+    const out: Array<[number, number]> = [];
+    for (const x of c) {
+      if (!Array.isArray(x) || typeof x[0] !== "number" || typeof x[1] !== "number") return null;
+      out.push([Math.round(x[1] * 1e5) / 1e5, Math.round(x[0] * 1e5) / 1e5]);
+    }
+    return out;
+  } catch (e) {
+    console.warn("[visitas] trazado OSRM:", (e as Error).message);
+    return null;
+  }
 }
 
 /**
@@ -162,9 +207,9 @@ export async function crearViaje(
   puntos: Record<string, Punto | null | undefined>,
   deps: DepsRutas = {},
   sinPunto = 20,
-): Promise<{ viaje: (a: string, b: string) => number; fuente: FuenteMatriz }> {
+): Promise<{ viaje: (a: string, b: string) => number; km: (a: string, b: string) => number | null; fuente: FuenteMatriz }> {
   const ids = Object.keys(puntos).filter((k) => esPunto(puntos[k]));
-  const { minutos, fuente } = await matrizMinutos(ids.map((k) => puntos[k] as Punto), deps);
+  const { minutos, km, fuente } = await matrizRutas(ids.map((k) => puntos[k] as Punto), deps);
   const indice = new Map(ids.map((k, i) => [k, i]));
   return {
     fuente,
@@ -173,6 +218,13 @@ export async function crearViaje(
       const i = indice.get(a);
       const j = indice.get(b);
       return i === undefined || j === undefined ? sinPunto : minutos[i][j];
+    },
+    /** Km por carretera; null si alguno de los dos no tiene coordenadas. */
+    km(a, b) {
+      if (a === b) return 0;
+      const i = indice.get(a);
+      const j = indice.get(b);
+      return i === undefined || j === undefined ? null : km[i][j];
     },
   };
 }

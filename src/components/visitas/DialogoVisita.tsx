@@ -51,7 +51,7 @@ export function DialogoVisita({ visita: v, puedeEditar, onCerrar }: { visita: Vi
           <DialogTitle className="flex items-center gap-2">
             {v.cliente_nombre} <EtiquetaEstado estado={v.estado} />
           </DialogTitle>
-          <DialogDescription className="capitalize">
+          <DialogDescription className="first-letter:uppercase">
             {fechaLarga(v.fecha)}, {hm(v.hora_inicio)}–{hm(v.hora_fin)} · {v.tipo_nombre} · {v.referencia}
           </DialogDescription>
         </DialogHeader>
