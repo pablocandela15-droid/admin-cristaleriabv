@@ -122,4 +122,123 @@ ha comprado así» y lo que más se parece).
   arregla fusionándolos en Facturas › Proveedores.
 - El precio medio de un producto mezcla unidades si el OCR las leyó distintas (m², ml, ud); la respuesta da la unidad
   más común.
-- Los sinónimos son una lista corta en `chat_sinonimos`; se amplía con una migración.
+- Los sinónimos y los apodos de proveedor están en tablas (`chat_sinonimos_oficio`, `chat_apodos_proveedor`); de
+  momento se amplían por SQL (ver apartado 7).
+
+## 7. Precisión medida y base de conocimiento (04/12/2026, segunda vuelta)
+
+Objetivo: más del 90 % de respuestas **correctas**, comprobadas contra los datos (no «útiles»). Cada pregunta se
+compara con un SQL independiente sobre las 9.259 líneas y 1.235 facturas reales:
+
+| Tipo | Qué cuenta como acierto | Antes | Ahora |
+|---|---|---|---|
+| A. Proveedor aproximado (46) | el conjunto de proveedores devuelto es exactamente el correcto | 42 | 46 |
+| B. Producto (62) | precisión **y** exhaustividad ≥ 90 % frente a una regex independiente | 51 | 62 |
+| C. Totales y resúmenes (18) | igual al céntimo | 15 | 18 |
+| D. Facturas concretas y «no hay» (14) | la factura, el nº de facturas o la respuesta vacía correctos | 13 | 14 |
+| E. Última compra (8) | la fecha coincide | 8 | 8 |
+| **Total (148)** | | **129 (87,2 %)** | **148 (100 %)** |
+| Preguntas nuevas, no usadas para ajustar (37) | igual que A y B | 32 (86,5 %) | **35 (94,6 %)** |
+
+La batería de 148 se usó para encontrar y corregir fallos, así que su 100 % está «entrenado»; la cifra honesta de lo
+que pasará con preguntas nuevas es la de las 37 que no se tocaron: **94,6 %**. Las dos que fallan: «faleba» (errata de
+«falleba» que trae también «fallebas» de otro tipo, 9 de 14) y «satin deco» separado (el producto se llama
+«satindeco» junto). Se puede repetir todo con `python3 scripts/bateria-chat-facturas.py A|B1|B2|B3|CDE|NUEVAS` y pegar
+el SQL en el editor de Supabase (solo lee).
+
+### Qué fallaba y qué se ha cambiado (migración `20261205000000_chat_base_conocimiento.sql`)
+
+- **Líneas de más por trozos de palabra**: «portes» traía «soporte» y «portero»; «gasoil» traía «JGO ACC» (por «goa»);
+  «tornillos», «destornillador». Ahora una palabra corta (hasta 5 letras) vale entera o en plural y una larga, como
+  comienzo de palabra. Singular y plural cuentan igual; también «templada» = «templado» y los colores (negra = negro).
+- **Erratas que no lo eran**: «cerradero» se trataba como errata de «cerradura». Ahora solo se buscan erratas si la
+  palabra no existe tal cual en el vocabulario.
+- **Coincidencias a medias**: «goma negra 16» devolvía 194 líneas (las que tenían 2 de 3 palabras). Ahora, solo las que
+  coinciden con el máximo de palabras posible (24).
+- **Unidades y palabras genéricas**: «mm», «kg», «litros»… no cuentan («float 5 mm» = «float 5mm»); «vidrio» y
+  «cristal» solo cuentan si son la única palabra (casi todas las líneas las llevan). Las letras sueltas sí («t
+  cuadrado 40» = «T.CUADRADO 40»).
+- **Último precio**: con dos compras el mismo día, desempata por factura y línea.
+
+### Base de conocimiento
+
+- `chat_sinonimos_oficio` (grupo, término): sinónimos del oficio, antes fijos en el código. Mismo grupo = equivalentes;
+  un término acabado en `*` vale como raíz (`lamin*`). Para añadir uno:
+  `insert into chat_sinonimos_oficio (grupo, termino) values ('mampara', 'cabina');` (vale al momento).
+- `chat_apodos_proveedor` (apodo, proveedor): formas de llamar a un proveedor que no salen en su nombre: «la gestoría»
+  (Imperi12), «la gasolinera» (B2Mobility), «el hosting» (Axarnet), «prevención» (Aspy), «oxígeno» (Air Liquide),
+  «ruedas» (los dos de neumáticos)… Para añadir uno:
+  `insert into chat_apodos_proveedor (apodo, proveedor_id) select 'cristalero', id from proveedores where nombre ilike 'f.sola%';`
+- `chat_vocabulario`: cada nombre distinto de línea (≈3.600) con su nº de líneas, al día con un disparador en
+  `productos_factura` (alta, cambio de nombre y baja). La búsqueda compara contra él y luego recupera las líneas por
+  índice (`productos_factura (nombre_busqueda)`), en vez de recorrer las 9.259 líneas.
+- Índices nuevos: trigramas en `chat_vocabulario` (nombre y forma compacta) y B-tree en `productos_factura
+  (nombre_busqueda)`.
+
+Las tres tablas solo las lee y escribe la Edge Function (service_role). Pruebas: `scripts/test-chat-conocimiento.mjs`
+(en `npm run test:nucleo:db`). Vuelta atrás: `supabase/rollbacks/20261205000000_chat_base_conocimiento_ROLLBACK.sql`.
+
+### Las preguntas
+
+### Batería de desarrollo (148 preguntas)
+
+**A. Proveedor aproximado (46).** Acierto = el conjunto de proveedores devuelto es exactamente el correcto.
+
+«hierros jativa», «HIERROS JATIBA», «jativa», «hierros granja», «granja», «hierros», «aramar», «aramr», «arammar», «Aramar SL», «f sola», «fsola», «F.Sola», «cristaleria sola», «herrajes elche», «herrajes elx», «herajes elche», «viatek», «biatek», «sedatec», «sedatek», «avatel», «asesoria», «imperi», «aspy», «maside», «sumiglas», «sumiglass», «quimired», «air liquide», «gonzauto», «aceros y perfiles», «aceros elche», «persianas levante», «berner», «b2mobility», «amador», «gonzalvez construccion», «axarnet», «hercan», «la gestoria», «la gasolinera», «el hosting», «prevencion», «neumaticos», «oxigeno».
+
+**B. Producto (62).** Acierto = precisión y exhaustividad de al menos el 90 % frente a una regex independiente sobre todas las líneas.
+
+«tornillos», «tornilos», «tornillos de broca», «gasoil», «diésel», «gasoleo», «gasolina», «laminado 4+4», «LAMINAR 3+3», «sikicona negra», «silicoma transparente», «silicona», «cinta doble cara», «cintas doble cara», «goma negra 16», «junta epdm», «guantes», «guantes de proteccion», «canto pulido», «templado 8», «espejo», «espejos», «portes», «transporte», «tubo cuadrado 80x3», «angulo 20x20», «pletina 30x3», «broca hierro», «brocas de hierro», «flexometro», «flexometo», «cuchilla», «liquido mampara», «mampara liquido», «fsconfort 4/16/5», «camara 6/14», «mamparas», «cerradero», «felpudo», «taco quimico», «poliuretano», «guia mosquitera», «marco blanco», «float 5 mm», «vidrio float 5», «arista abatida», «canulas», «soudaflex», «guardian sun», «bajo emisivo», «junquillo», «rectangular 40x20», «t cuadrado 40», «asesoria fiscal», «medicina del trabajo», «fibra 1000», «recargo energetico», «descuento», «acanalado», «servicio plataforma», «pintado», «chapa».
+
+**C. Totales y resúmenes (18).** Acierto = igual al céntimo que el SQL independiente.
+
+- Gasto en Hierros Játiva en 2026
+- Gasto en Aramar en 2025
+- Gasto en la asesoría (todo)
+- Gasto en F. Sola en 2026 (los dos registros)
+- Base de Herrajes Elche en 2024
+- IVA de Viatek
+- Gasto en Sedatec 2025
+- Gasto en Hierros (los dos) en 2026
+- Total de todas las facturas de 2026
+- IVA del 3er trimestre de 2026
+- Nº de facturas de noviembre de 2026
+- Proveedor con más gasto en 2025
+- Gasto de octubre de 2026 en el desglose mensual
+- Litros de gasoil en 2025
+- Gasto en gasolina 2025 (base de líneas)
+- Último precio del laminar 4+4
+- Precio máximo de la silicona negra
+- Nº de facturas con portes de Aramar
+
+**D. Facturas concretas y respuestas vacías (14).** Acierto = la factura, el número de facturas o el «no hay» correctos.
+
+- Factura 2025/I-001237 de hierros (por «1237»)
+- Factura FV25005669 (por «fv 25005669»)
+- Factura F25/4248 de Herrajes (por «f25-4248»)
+- Factura CURF26/231806 (por «231806»)
+- Factura 25/000354 de Viatek (por «354» y biatek)
+- Factura más cara de 2026
+- Factura más cara de F Sola
+- Nº de facturas de más de 10.000 €
+- Nº de facturas sin verificar de noviembre 2026
+- Última factura de Avatel
+- Facturas de teléfono (proveedores de telefonía)
+- Facturas con gasoil (las 100 más recientes, conjunto exacto)
+- Tornillos de Hierros Játiva: no hay (respuesta vacía)
+- Templado de 8 en 2019 (antes de que haya datos): vacío
+
+**E. Última compra (8).** Acierto = la fecha de la última compra coincide.
+
+- Última vez que compramos laminar 4+4 a F Sola
+- Última compra de silicona negra
+- Última compra de tornillos a Herrajes Elche (con errata)
+- Último gasoil
+- Último tubo cuadrado 80x3
+- Última cinta doble cara de Aramar
+- Último flexómetro
+- Último templado de 8
+
+### Preguntas nuevas, no usadas para ajustar (37)
+
+«jj bastidas», «gruas cases», «sisco», «javier sierra», «construcciones gonzalvez», «herrajes», «pestillos», «cobalto», «falleba», «faleba», «policarbonato», «persianas», «reflectasol», «llaves», «bisel», «porcelanico», «porcelanicos», «antivaho», «espejo antivaho», «pantalones», «sudaderas», «parsol», «planitherm», «limpiador», «aceite», «travesaño», «satindeco», «satin deco», «orbafoam», «aluclean», «cartuchos», «casaca», «portarrepisas», «adaptador», «imantada», «cerraduras», «bisagras».
