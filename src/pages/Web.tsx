@@ -60,7 +60,7 @@ const Web = () => {
             <>
               <span className="ml-auto" aria-hidden="true" />
               {!enPresupuestos && (
-                <span className="hidden items-center gap-1.5 text-xs text-muted-foreground md:inline-flex" data-testid="aviso-publicacion">
+                <span className="hidden items-center gap-1.5 text-xs text-muted-foreground xl:inline-flex" data-testid="aviso-publicacion">
                   <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                   {AVISO_PUBLICACION_WEB}
                 </span>
@@ -69,7 +69,7 @@ const Web = () => {
             </>
           }
         />
-        {!enPresupuestos && <p className="mb-3 text-xs text-muted-foreground md:hidden">{AVISO_PUBLICACION_WEB}</p>}
+        {!enPresupuestos && <p className="mb-3 text-xs text-muted-foreground xl:hidden">{AVISO_PUBLICACION_WEB}</p>}
         {visibles.includes("fotos") && (
           <TabsContent value="fotos" className="m-0 outline-none">
             <TabFotos puedeEditar={permisos.fotos.editar} />

@@ -92,12 +92,12 @@ export function PestanaActividad({ desde, hasta, entorno, autoRefresco, onAbrirS
           className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-56"
         />
         <FiltroSelect etiqueta="Acción" valor={tipo} onCambio={setTipo} opciones={opcionesTipo} />
-        <FiltroSelect etiqueta="Dispositivo" valor={dispositivo} onCambio={setDispositivo} opciones={OPCIONES_DISPOSITIVO} ancho="sm:w-[160px]" />
+        <FiltroSelect etiqueta="Dispositivo" valor={dispositivo} onCambio={setDispositivo} opciones={OPCIONES_DISPOSITIVO} ancho="sm:w-[190px]" />
         {vista === "sesiones" ? (
           <>
             <FiltroSelect etiqueta="Origen" valor={origen} onCambio={setOrigen} opciones={OPCIONES_ORIGEN} ancho="sm:w-[160px]" />
-            <FiltroSelect etiqueta="Con error" valor={deTriestado(conError)} onCambio={(v) => setConError(triestado(v))} opciones={OPCIONES_SI_NO} ancho="sm:w-[150px]" />
-            <FiltroSelect etiqueta="Con conversión" valor={deTriestado(conConversion)} onCambio={(v) => setConConversion(triestado(v))} opciones={OPCIONES_SI_NO} ancho="sm:w-[170px]" />
+            <FiltroSelect etiqueta="Con error" valor={deTriestado(conError)} onCambio={(v) => setConError(triestado(v))} opciones={OPCIONES_SI_NO} ancho="sm:w-[180px]" />
+            <FiltroSelect etiqueta="Con conversión" valor={deTriestado(conConversion)} onCambio={(v) => setConConversion(triestado(v))} opciones={OPCIONES_SI_NO} ancho="sm:w-[210px]" />
           </>
         ) : (
           <>
