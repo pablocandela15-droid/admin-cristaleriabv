@@ -260,6 +260,13 @@ verify_jwt = true
 [functions.web-chat]
 verify_jwt = false
 
+# Web › Simulador «Así quedará tu baño» (20261204230000_web_simulador.sql): la llama la web (cristaleriabv) desde el
+# navegador de cualquier visitante, sin sesión y con la clave publicable (no es un JWT). Límites en la base por huella
+# de IP, por día y por gasto al mes; el «Probar» del panel exige JWT + «Editar» en Contenido (lo comprueba ella).
+# Ver supabase/functions/web-simulador/logica.ts.
+[functions.web-simulador]
+verify_jwt = false
+
 # Visitas técnicas (docs/VISITAS.md). visitas-web es PÚBLICA (la web reserva y el cliente responde a un cambio de
 # hora): campo trampa, validación y límites por huella de IP (visitas_pasar_limite); el enlace del cliente va firmado
 # con HMAC. visitas-google-oauth es la vuelta del permiso de Google (state de un solo uso). visitas-programador la
