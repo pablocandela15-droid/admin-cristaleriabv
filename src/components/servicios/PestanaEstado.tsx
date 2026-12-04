@@ -152,7 +152,7 @@ function Anillos({ ficha, compacto = false }: { ficha: FichaEstado; compacto?: b
           data-anillo={a.clave}
         >
           <Anillo anillo={a} grande={solo} compacto={compacto} />
-          {!solo && <span className="line-clamp-2 w-full break-words text-center text-[10px] leading-tight text-muted-foreground sm:text-[11px]">{a.corta}</span>}
+          {!solo && <span className="line-clamp-2 w-full break-words text-center text-[11px] leading-tight text-muted-foreground sm:text-xs">{a.corta}</span>}
         </span>
       ))}
     </span>
@@ -218,7 +218,7 @@ function Ficha({ ficha, onAbrir, densidad = null, estilo }: PropsFicha) {
           <span
             className={cn(
               "flex w-full min-w-0 shrink-0 flex-col border-t border-border/60",
-              apretada ? "gap-0 pt-1 text-[11px] leading-snug" : "gap-1 pt-2 text-[11px] sm:gap-0.5 sm:text-xs",
+              apretada ? "gap-0 pt-1 text-[11px] leading-snug" : "gap-1 pt-2 text-xs sm:gap-0.5",
             )}
             aria-hidden="true"
             data-datos={ficha.datos.length}

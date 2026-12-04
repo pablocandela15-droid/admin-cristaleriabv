@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Bot, Calculator, Clock, FileText, ImageUp, Images, Inbox } from "lucide-react";
+import { Bot, Calculator, Clock, FileText, Globe, ImageUp, Images, Inbox } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { EtiquetaSoloLectura } from "@/components/panel/EtiquetaSoloLectura";
 import { TabFotos } from "@/components/web/fotos/TabFotos";
 import { TabTarifas } from "@/components/web/tarifas/TabTarifas";
@@ -49,6 +50,7 @@ const Web = () => {
 
   return (
     <DashboardLayout>
+      <CabeceraPagina icono={<Globe />} titulo="Web" descripcion="Fotos, tarifas, textos, asistente, simulador y presupuestos de la web de la cristalería." className="mb-3" />
       <Tabs value={activa} onValueChange={cambiar} className="flex flex-col">
         <PestanasPagina
           accionesDebajoEnMovil
@@ -61,7 +63,7 @@ const Web = () => {
             <>
               <span className="ml-auto" aria-hidden="true" />
               {!enPresupuestos && (
-                <span className="hidden items-center gap-1.5 text-xs text-muted-foreground md:inline-flex" data-testid="aviso-publicacion">
+                <span className="hidden items-center gap-1.5 text-xs text-muted-foreground xl:inline-flex" data-testid="aviso-publicacion">
                   <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                   {AVISO_PUBLICACION_WEB}
                 </span>
@@ -70,7 +72,7 @@ const Web = () => {
             </>
           }
         />
-        {!enPresupuestos && <p className="mb-3 text-xs text-muted-foreground md:hidden">{AVISO_PUBLICACION_WEB}</p>}
+        {!enPresupuestos && <p className="mb-3 text-xs text-muted-foreground xl:hidden">{AVISO_PUBLICACION_WEB}</p>}
         {visibles.includes("fotos") && (
           <TabsContent value="fotos" className="m-0 outline-none">
             <TabFotos puedeEditar={permisos.fotos.editar} />

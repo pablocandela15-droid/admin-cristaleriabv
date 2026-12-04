@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { format, subDays } from "date-fns";
-import { BarChart3 } from "lucide-react";
+import { Activity, BarChart3 } from "lucide-react";
 import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,6 +26,7 @@ import { useAlturaDisponible } from "@/hooks/useAlturaDisponible";
 import { SeccionComportamiento } from "@/components/trafico-web/comportamiento/SeccionComportamiento";
 import { useCanAccessSection } from "@/hooks/useUserRole";
 import { BotonAyuda } from "@/components/ayuda/BotonAyuda";
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 
 // ---------------------------------------------------------------------------
 // Tráfico web (/trafico-web): las visitas de la web de la cristalería
@@ -130,10 +131,7 @@ export default function TraficoWeb() {
         {/* Título con el «?» del tour (como las demás secciones del Admin Panel); debajo, el periodo a la izquierda y
             «Pesos por página» a la derecha, en una sola fila. El origen de los datos (Vercel Web Analytics, con
             estimación de la transferencia) y la hora del último sync van en la línea discreta de debajo de las cifras. */}
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold">Tráfico web</h1>
-          <BotonAyuda seccion="trafico_web" className="-my-2" />
-        </div>
+        <CabeceraPagina tono="superadmin" icono={<Activity />} titulo="Tráfico web" descripcion="Cuánta gente entra en la web y qué hace: páginas, origen y contactos." acciones={<BotonAyuda seccion="trafico_web" />} />
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div data-tour="trafico-filtros">
             <FiltrosTrafico proyecto={proyecto} onProyectoChange={setProyecto} dias={dias} onDiasChange={setDias} />

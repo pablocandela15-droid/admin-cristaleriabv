@@ -301,7 +301,7 @@ export function CrearPublicacion({ puedeEditar, abrir, onAbierto, onIrA }: { pue
           {!conectada && conexion && (
             <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
               RRSS aún no está conectado con Instagram: puedes preparar y guardar borradores, pero no publicar ni programar.{" "}
-              <button type="button" className="underline" onClick={() => onIrA?.("conexion")}>Ver qué falta</button>
+              <button type="button" className="touch-hit underline" onClick={() => onIrA?.("conexion")}>Ver qué falta</button>
             </p>
           )}
           {idea && <p className="flex gap-2 rounded-md bg-muted p-3 text-sm"><Lightbulb className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> <span><strong>Idea de la campaña:</strong> {idea}</span></p>}

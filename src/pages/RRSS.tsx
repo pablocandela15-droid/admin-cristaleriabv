@@ -1,10 +1,11 @@
 import { useCallback, useState } from "react";
-import { BarChart3, CalendarDays, Lightbulb, Link2, ListChecks, PenSquare } from "lucide-react";
+import { BarChart3, CalendarDays, Lightbulb, Link2, ListChecks, PenSquare, Share2 } from "lucide-react";
 import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
 import { EtiquetaSoloLectura } from "@/components/panel/EtiquetaSoloLectura";
 import { BotonAyuda } from "@/components/ayuda/BotonAyuda";
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { CrearPublicacion, type AbrirEnCrear } from "@/components/rrss/CrearPublicacion";
 import { CalendarioRrss } from "@/components/rrss/CalendarioRrss";
 import { HistorialRrss } from "@/components/rrss/HistorialRrss";
@@ -53,10 +54,7 @@ export default function RRSS() {
   return (
     <SuperAdminLayout>
       <div ref={setRaiz} className="flex flex-col gap-2" style={alto ? { height: alto } : undefined}>
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold">RRSS</h1>
-          <BotonAyuda seccion="rrss" className="-my-2" />
-        </div>
+        <CabeceraPagina tono="superadmin" icono={<Share2 />} titulo="RRSS" descripcion="Instagram y Facebook: publicar, programar, ideas y métricas." acciones={<BotonAyuda seccion="rrss" />} />
         <Tabs value={visible} onValueChange={(v) => setPestana(v as Pestana)} className="flex min-h-0 flex-1 flex-col gap-2 sm:gap-3">
           <PestanasPagina
             soloIconosEnMovil

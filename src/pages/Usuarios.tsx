@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Shield } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { ListaUsuarios } from "@/components/usuarios/ListaUsuarios";
 import { BotonAyuda } from "@/components/ayuda/BotonAyuda";
 import { useAlturaDisponible } from "@/hooks/useAlturaDisponible";
@@ -20,16 +22,16 @@ export default function Usuarios() {
 
   return (
     <DashboardLayout>
-      <div ref={setRaiz} className="flex flex-col gap-6" style={alto ? { height: alto } : undefined}>
-        {/* Sin título de página (2026-09-25): la pestaña "Usuarios" activa en
-            el menú lateral ya dice dónde estás; el subtítulo era relleno. */}
-
-        <Card className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-3 space-y-0 p-4 sm:p-6">
-            <CardTitle>Lista de Usuarios</CardTitle>
-            <BotonAyuda seccion="usuarios" className="-my-2" />
-          </CardHeader>
-          <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col px-3 pb-3 pt-0 sm:px-6 sm:pb-6">
+      <div ref={setRaiz} className="flex flex-col gap-4" style={alto ? { height: alto } : undefined}>
+        {/* Cabecera común (04/12/2026): el dueño eligió la misma en todas las secciones (antes, desde 2026-09-25, sin título). */}
+        <CabeceraPagina
+          icono={<Shield />}
+          titulo="Usuarios"
+          descripcion="Quién entra al panel y qué puede ver o cambiar cada uno."
+          acciones={<BotonAyuda seccion="usuarios" />}
+        />
+        <Card className="flex min-h-0 min-w-0 flex-col">
+          <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col px-3 py-3 sm:p-6">
             <ListaUsuarios />
           </CardContent>
         </Card>

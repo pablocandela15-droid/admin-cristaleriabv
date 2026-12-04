@@ -228,7 +228,7 @@ export function TarjetaServicio({ servicio, lectura, cargando, actualizando, sin
               {servicio.notas && <p className="break-words text-xs text-muted-foreground">{servicio.notas}</p>}
               {servicio.fuente_precio && (
                 <p className="text-xs text-muted-foreground">
-                  <a href={servicio.fuente_precio} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2">
+                  <a href={servicio.fuente_precio} target="_blank" rel="noopener noreferrer" className="touch-hit inline-flex items-center gap-1 underline underline-offset-2">
                     Precios oficiales de {servicio.nombre}
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />
                     <span className="sr-only">(se abre en otra pestaña)</span>

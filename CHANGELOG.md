@@ -2,6 +2,17 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.38.0] - 2026-12-04
+
+Objetivo: Repaso de diseño del panel: misma cabecera en todas las secciones y pestañas, tarjetas, filtros y botones que encajan en móvil, tablet y ordenador
+
+### Añadido
+- Diseño: la misma cabecera de página en todas las secciones ([0cdde4d](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/0cdde4d02a6b0e404fe9a7883e205a109b9373c8))
+
+### Cambiado
+- Diseño: pestañas, tarjetas y botones que encajan en móvil, tablet y ordenador ([500de90](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/500de9021feacacc87e06032785a5aa020fc2dae))
+- Servicios: nombres de los anillos a 11 px en el móvil para que no se partan tanto ([cbcd8ee](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/cbcd8ee6e69771d4e5ea731a552714e4f03fb631))
+
 ## [1.37.0] - 2026-12-04
 
 Objetivo: Simulador «Así quedará tu baño»: el cliente ve la mampara montada en la foto de su baño

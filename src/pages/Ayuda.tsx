@@ -1,10 +1,11 @@
 import { useState, type ComponentType } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Activity, ChevronDown, FileText, Mail, MessageSquarePlus, PlayCircle, Receipt, Share2, Shield } from "lucide-react";
+import { Activity, ChevronDown, FileText, HelpCircle, Mail, MessageSquarePlus, PlayCircle, Receipt, Share2, Shield } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { useAlturaDisponible } from "@/hooks/useAlturaDisponible";
 import { esSeccionSoloSuperAdmin, useUserRole, type SectionKey } from "@/hooks/useUserRole";
 import { useSuperAdmin } from "@/hooks/useSuperAdmin";
@@ -166,9 +167,11 @@ export default function Ayuda() {
         className={`flex flex-col gap-3 ${alto ? "" : "h-[calc(100vh-6rem)] supports-[height:100dvh]:h-[calc(100dvh-6rem)]"}`}
         style={alto ? { height: alto } : undefined}
       >
-        <p className="shrink-0 text-muted-foreground">
-          Elige una sección para ver cómo funciona. Con «Ver tour» te la enseñamos paso a paso sobre la pantalla real.
-        </p>
+        <CabeceraPagina
+          icono={<HelpCircle />}
+          titulo="Ayuda"
+          descripcion="Elige una sección para ver cómo funciona. Con «Ver tour» te la enseñamos paso a paso sobre la pantalla real."
+        />
         <Tabs value={activa} onValueChange={cambiar} className="flex min-h-0 flex-1 flex-col">
           <PestanasPagina
             pestanas={fichas.map((f) => {
