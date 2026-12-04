@@ -24,7 +24,7 @@ export default function Usuarios() {
         {/* Sin título de página (2026-09-25): la pestaña "Usuarios" activa en
             el menú lateral ya dice dónde estás; el subtítulo era relleno. */}
 
-        <Card className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <Card className="flex min-h-0 min-w-0 flex-col">
           <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-3 space-y-0 p-4 sm:p-6">
             <CardTitle>Lista de Usuarios</CardTitle>
             <BotonAyuda seccion="usuarios" className="-my-2" />

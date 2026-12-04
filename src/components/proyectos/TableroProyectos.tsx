@@ -71,8 +71,8 @@ export function TableroProyectos({ puedeEditar, onAbrir }: { puedeEditar: boolea
           <option value="">Cliente</option>
           {clientes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
         </Selector>
-        <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <input type="checkbox" checked={verPerdidos} onChange={(e) => setVerPerdidos(e.target.checked)} /> Ver perdidos ({perdidos})
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground pointer-coarse:min-h-11">
+          <input type="checkbox" className="h-4 w-4 accent-primary pointer-coarse:h-5 pointer-coarse:w-5" checked={verPerdidos} onChange={(e) => setVerPerdidos(e.target.checked)} /> Ver perdidos ({perdidos})
         </label>
         {puedeEditar && (
           <Button className="ml-auto" onClick={() => setNuevo(true)}>
