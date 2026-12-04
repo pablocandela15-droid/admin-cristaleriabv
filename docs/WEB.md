@@ -125,3 +125,7 @@ Edge Function `web-chat` (pública, `verify_jwt = false`):
 - **Añadir un catálogo:** pedirle a Claude que saque las fotos del PDF, rellene el JSON y genere la migración; después se marca en Web › Asistente.
 
 Secreto: `OPENAI_API_KEY_CHATWEB` (proyecto de OpenAI propio, para ver su gasto aparte) o, si no está, `OPENAI_API_KEY`. Sin clave, la web sigue respondiendo en local.
+
+## Simulador «Así quedará tu baño»
+
+Pestaña **Web › Simulador** (permiso de Web · Contenido) y Edge Function `web-simulador`: ver [SIMULADOR.md](SIMULADOR.md).
