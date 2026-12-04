@@ -10,7 +10,7 @@ vi.mock("https://esm.sh/@supabase/supabase-js@2.57.4", () => ({ createClient: vi
 
 import { DobleDb, uuid } from "./dobleDb.ts";
 import { codigoPropuesta } from "../claves.ts";
-import { fechasAOptimizar, huecos, leerConfig, optimizarFecha, type Contexto } from "../servicio.ts";
+import { fechasAOptimizar, huecos, leerConfig, optimizarFecha, rutasDias, type Contexto } from "../servicio.ts";
 import { manejarVisitasWeb } from "../../../visitas-web/logica.ts";
 
 // Martes 15/12/2026; hoy, lunes 30/11 a las 10:00 de España.
@@ -120,6 +120,17 @@ describe("huecos y reservas desde la web", () => {
     expect(h.dias[0].horas).not.toContain("09:30"); // 9:00-9:30 + viaje + margen
   });
 
+  it("tope de km: con una visita en Elche, no ofrece al lado una de Alicante (a más de 15 km)", async () => {
+    db.tabla("visitas_tecnicas").push(visita(uuid(), "09:00", "Elche"));
+    const cfg = { ...(await leerConfig(ctx)), km_max_entre_visitas: 15 };
+    const lejos = await huecos(ctx, cfg, { direccion: "C/ Mayor, 2", poblacion: "Alicante", tipo: "medicion", fecha: MARTES });
+    expect(lejos.dias).toEqual([]);
+    const cerca = await huecos(ctx, cfg, { direccion: "C/ Mayor, 2", poblacion: "Elche", tipo: "medicion", fecha: MARTES });
+    expect(cerca.dias[0].horas.length).toBeGreaterThan(0);
+    const sinTope = await huecos(ctx, { ...cfg, km_max_entre_visitas: 0 }, { direccion: "C/ Mayor, 2", poblacion: "Alicante", tipo: "medicion", fecha: MARTES });
+    expect(sinTope.dias[0].horas.length).toBeGreaterThan(0);
+  });
+
   it("valida, pide el consentimiento y el campo trampa no guarda nada", async () => {
     expect((await llamarWeb({ accion: "reservar", fecha: MARTES, hora: "09:00", tipo: "medicion", nombre: "A", telefono: "600112233", direccion: "x", poblacion: "Elche", consent: true })).status).toBe(400);
     expect((await llamarWeb({ accion: "reservar", fecha: MARTES, hora: "09:00", tipo: "medicion", nombre: "Ana", telefono: "600112233", direccion: "C/ Mayor", poblacion: "Elche" })).status).toBe(400);
@@ -203,5 +214,22 @@ describe("optimizador y respuesta del cliente", () => {
     } else {
       expect(props[0].aplicada).toBe(true);
     }
+  });
+});
+
+describe("ruta de cada día (agenda y mapa del panel)", () => {
+  it("km y minutos del taller a cada visita y la vuelta; sin las canceladas", async () => {
+    db.tabla("visitas_tecnicas").push(visita("00000000-0000-4000-8000-000000000002", "10:00", "Santa Pola"));
+    db.tabla("visitas_tecnicas").push(visita("00000000-0000-4000-8000-000000000001", "09:00", "Elche"));
+    db.tabla("visitas_tecnicas").push(visita("00000000-0000-4000-8000-000000000003", "11:00", "Alicante", { estado: "cancelada" }));
+    const r = await rutasDias(ctx, await leerConfig(ctx), MARTES, MARTES);
+    expect(r.dias).toHaveLength(1);
+    const d = r.dias[0];
+    expect(d.visitas).toEqual(["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"]);
+    expect(d.tramos.map((t) => t.hasta)).toEqual([d.visitas[0], d.visitas[1], "origen"]);
+    expect(d.tramos.every((t) => typeof t.km === "number" && t.km > 0)).toBe(true);
+    expect(d.km).toBeCloseTo(d.tramos.reduce((a, t) => a + t.km!, 0), 1);
+    expect(d.trazado).toBeNull();
+    expect(r.origen).toEqual({ lat: 38.2497, lng: -0.8094 });
   });
 });

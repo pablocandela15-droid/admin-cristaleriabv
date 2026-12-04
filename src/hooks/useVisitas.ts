@@ -31,6 +31,8 @@ export interface ConfigVisitas {
   antelacion_max_dias: number;
   paso_minutos: number;
   margen_minutos: number;
+  /** Km por carretera como mucho entre visitas seguidas de una franja (0 = sin tope). */
+  km_max_entre_visitas: number;
   fechas_bloqueadas: string[];
   origen_direccion: string;
   origen_lat: number;
@@ -162,7 +164,7 @@ export const CAMPOS_CONFIG_EDITABLES = [
   "activo", "franjas", "tipos", "antelacion_min_dias", "antelacion_max_dias", "paso_minutos", "margen_minutos",
   "fechas_bloqueadas", "origen_direccion", "origen_lat", "origen_lng", "optimizar_activo", "dias_optimizacion",
   "ahorro_minimo", "horas_respuesta", "envio_automatico", "whatsapp_plantilla", "whatsapp_idioma", "web_url",
-  "google_calendario_id",
+  "google_calendario_id", "km_max_entre_visitas",
 ] as const;
 
 export function useGuardarConfigVisitas() {
@@ -233,6 +235,45 @@ export function useEstadoConexiones() {
     retry: false,
   });
 }
+
+export interface TramoRuta {
+  /** Id de la visita de llegada, u «origen» (vuelta al taller). */
+  hasta: string;
+  km: number | null;
+  minutos: number;
+}
+
+export interface RutaDia {
+  fecha: string;
+  visitas: string[];
+  tramos: TramoRuta[];
+  km: number | null;
+  minutos: number;
+  trazado: Array<[number, number]> | null;
+}
+
+export interface RutasVisitas {
+  dias: RutaDia[];
+  fuente: "ors" | "osrm" | "estimacion";
+  origen: { lat: number; lng: number };
+}
+
+/** Km y minutos de coche entre las visitas de cada día (y el trazado por carretera para el mapa). */
+export function useRutasVisitas(desde: string, hasta: string, opciones: { trazado?: boolean; activo?: boolean; firma?: string } = {}) {
+  return useQuery({
+    queryKey: [...CLAVE_VISITAS, "rutas", desde, hasta, Boolean(opciones.trazado), opciones.firma ?? ""],
+    enabled: opciones.activo ?? true,
+    queryFn: () => llamarVisitasPanel<RutasVisitas>({ accion: "ruta", desde, hasta, trazado: Boolean(opciones.trazado) }),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+}
+
+/** «12,3 km» (o «—» si falta). */
+export const textoKm = (km: number | null | undefined) =>
+  km === null || km === undefined ? "—" : `${km.toLocaleString("es-ES", { maximumFractionDigits: km < 10 ? 1 : 0 })} km`;
+/** «1 h 05 min» o «25 min». */
+export const textoMinutos = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`);
 
 /** Acción de visitas-panel que cambia datos: al terminar, recarga todo lo de visitas. */
 export function useAccionVisitas<T = unknown>() {

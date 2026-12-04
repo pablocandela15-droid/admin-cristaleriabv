@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Visita } from "@/hooks/useVisitas";
-import { colocarDia, diaIso, rangoHoras, semanasDelMes, sumarMeses } from "../calendario";
+import { COLORES_DIA, colocarDia, colorDia, diaIso, nombreMes, rangoHoras, semanasDelMes, sumarMeses, tramoDeLlegada } from "../calendario";
 
 const v = (id: string, hora: string, min: number): Visita => ({ id, hora_inicio: `${hora}:00`, duracion_min: min } as Visita);
 
@@ -29,5 +29,27 @@ describe("vista de calendario de Visitas técnicas", () => {
   it("sumarMeses: primer día del mes, también al cambiar de año", () => {
     expect(sumarMeses("2026-12-31", 1)).toBe("2027-01-01");
     expect(sumarMeses("2026-01-31", -1)).toBe("2025-12-01");
+  });
+});
+
+describe("mapa y ruta", () => {
+  it("nombre del mes con solo la primera en mayúscula", () => {
+    expect(nombreMes("2026-12-15")).toBe("Diciembre de 2026");
+  });
+
+  it("un color por día de la semana, distinto cada día", () => {
+    expect(colorDia("2026-11-30")).toBe(COLORES_DIA[0]); // lunes
+    expect(colorDia("2026-12-06")).toBe(COLORES_DIA[6]); // domingo
+    expect(new Set(COLORES_DIA).size).toBe(7);
+  });
+
+  it("tramo de llegada a cada visita (sin la vuelta al taller)", () => {
+    const m = tramoDeLlegada({
+      fecha: "2026-12-01", visitas: ["a", "b"], km: 30, minutos: 45, trazado: null,
+      tramos: [{ hasta: "a", km: 10, minutos: 15 }, { hasta: "b", km: 8, minutos: 12 }, { hasta: "origen", km: 12, minutos: 18 }],
+    });
+    expect([...m.keys()]).toEqual(["a", "b"]);
+    expect(m.get("b")).toEqual({ hasta: "b", km: 8, minutos: 12 });
+    expect(tramoDeLlegada(undefined).size).toBe(0);
   });
 });
