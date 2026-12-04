@@ -78,6 +78,10 @@ export interface FotoConocimiento {
   extra?: string | null;
   /** Texto libre que también puntúa (palabras clave del catálogo o título y descripción del book). */
   palabras?: string[];
+  /** Solo catálogos: proveedor y nombre del modelo (para la referencia del presupuesto, nunca en el chat). */
+  proveedor?: string | null;
+  modelo?: string | null;
+  coleccion?: string | null;
 }
 
 export interface Filtros {
@@ -578,6 +582,7 @@ export function fotoDeCatalogo(fila: Record<string, unknown>): FotoConocimiento 
     id, origen: "catalogo", url, titulo: null,
     categoria: str(fila.categoria) ?? "mamparas",
     grupo: str(a.modelo_id) ?? str(fila.modelo) ?? id,
+    proveedor: str(fila.proveedor), modelo: str(fila.modelo), coleccion: str(a.coleccion),
     serie: str(a.serie),
     orden: num(fila.orden) ?? 0,
     ancho: num(fila.ancho), alto: num(fila.alto),
@@ -620,10 +625,64 @@ export function fotoDeBook(
   };
 }
 
-/** Lo que recibe la web por cada foto: la URL y el texto alternativo; el título solo en los books. */
-export function fotoParaWeb(foto: FotoConocimiento): { url: string; alt: string; titulo?: string; ancho?: number; alto?: number } {
-  const salida: { url: string; alt: string; titulo?: string; ancho?: number; alto?: number } = { url: foto.url, alt: describirFoto(foto) };
+/**
+ * Producto de una foto, para que la web lleve al cliente al presupuesto con él ya cargado. Son los datos tal cual
+ * (la web los traduce a los campos de su calculadora): referencia, atributos del modelo y las medidas que el cliente
+ * ha dicho en el chat. Sin precios: el precio lo calcula la web con las tarifas del panel. No se enseña en el chat.
+ */
+export interface ProductoWeb {
+  categoria: string;
+  referencia: string;
+  proveedor?: string;
+  modelo?: string;
+  coleccion?: string;
+  color?: Color;
+  vidrio?: Vidrio;
+  apertura?: Apertura;
+  configuracion?: Configuracion;
+  ubicacion?: Ubicacion;
+  perfileria?: Perfileria;
+  guia_inferior?: boolean;
+  grosor_mm?: string;
+  alto_mm?: number;
+  medidas?: Medidas;
+  /** Lo que el cliente ha dicho en el chat (mm). */
+  pedido?: { anchos_mm: number[]; alto_mm?: number };
+}
+
+export function productoParaWeb(foto: FotoConocimiento, filtros?: Pick<Filtros, "anchos" | "alto"> | null): ProductoWeb | null {
+  const referencia = foto.origen === "catalogo"
+    ? [foto.proveedor, foto.modelo].filter(Boolean).join(" · ")
+    : (foto.titulo ?? "").trim();
+  if (!referencia || !foto.categoria) return null;
+  const p: ProductoWeb = { categoria: foto.categoria, referencia };
+  const poner = <K extends keyof ProductoWeb>(k: K, v: ProductoWeb[K] | null | undefined) => {
+    if (v !== null && v !== undefined && v !== "") p[k] = v;
+  };
+  if (foto.origen === "catalogo") {
+    poner("proveedor", foto.proveedor ?? undefined);
+    poner("modelo", foto.modelo ?? undefined);
+    poner("coleccion", foto.coleccion ?? undefined);
+  }
+  poner("color", foto.color); poner("vidrio", foto.vidrio); poner("apertura", foto.apertura);
+  poner("configuracion", foto.configuracion); poner("ubicacion", foto.ubicacion); poner("perfileria", foto.perfileria);
+  poner("guia_inferior", foto.guia_inferior); poner("grosor_mm", foto.grosor_mm); poner("alto_mm", foto.alto_mm);
+  poner("medidas", foto.medidas);
+  if (filtros && (filtros.anchos.length || filtros.alto)) {
+    p.pedido = { anchos_mm: filtros.anchos.slice(0, 2) };
+    if (filtros.alto) p.pedido.alto_mm = filtros.alto;
+  }
+  return p;
+}
+
+/** Lo que recibe la web por cada foto: la URL y el texto alternativo; el título solo en los books; y su producto. */
+export function fotoParaWeb(foto: FotoConocimiento, filtros?: Pick<Filtros, "anchos" | "alto"> | null) {
+  const salida: { url: string; alt: string; titulo?: string; ancho?: number; alto?: number; producto?: ProductoWeb } = {
+    url: foto.url, alt: describirFoto(foto),
+  };
   if (foto.origen === "book" && foto.titulo) salida.titulo = foto.titulo;
   if (foto.ancho && foto.alto) { salida.ancho = foto.ancho; salida.alto = foto.alto; }
+  const producto = productoParaWeb(foto, filtros);
+  if (producto) salida.producto = producto;
   return salida;
 }

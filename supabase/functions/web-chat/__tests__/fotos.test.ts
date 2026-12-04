@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { filasCatalogo } from "../../../conocimiento/filas.mjs";
 import {
   aMilimetros, bloqueFotos, describirFoto, elegirFotos, extraerFiltros, extraerMedidas, fotoDeBook, fotoDeCatalogo, fotoParaWeb,
-  hayQueEnsenar, MAX_FOTOS, type FotoConocimiento,
+  hayQueEnsenar, productoParaWeb, MAX_FOTOS, type FotoConocimiento,
 } from "../fotos.ts";
 
 const CATALOGO = JSON.parse(readFileSync(resolve(__dirname, "../../../conocimiento/profiltek--catalogo-seleccion-2026-27.json"), "utf8"));
@@ -211,6 +211,27 @@ describe("lo que ve la IA y lo que recibe la web", () => {
     expect(web.url).toBe(f.url);
     expect(web.alt).toBe(describirFoto(f));
     expect(web.alt).not.toMatch(/profiltek/i);
+  });
+
+  it("cada foto de catálogo lleva su producto para el presupuesto, con la referencia y lo que dijo el cliente", () => {
+    const e = elegir("quiero una mampara negra corredera de 140 cm")!;
+    const f = e.fotos[0];
+    const web = fotoParaWeb(f, e.filtros);
+    expect(web.producto).toMatchObject({ categoria: "mamparas", proveedor: "Profiltek", apertura: "corredera", color: "negro" });
+    expect(web.producto!.referencia).toBe(`Profiltek · ${f.modelo}`);
+    expect(web.producto!.pedido).toEqual({ anchos_mm: [1400] });
+    expect(web.producto!.alto_mm).toBeGreaterThan(1000);
+    expect(JSON.stringify(web.producto)).not.toMatch(/€|precio|tarifa/i);
+    // Sin medidas en la conversación no hay «pedido».
+    expect(productoParaWeb(f, { anchos: [], alto: null })!.pedido).toBeUndefined();
+  });
+
+  it("un book lleva como referencia su título; sin título no hay producto", () => {
+    const book = fotoDeBook({ id: "f1", url: "https://x/f1.webp", titulo: "Mampara corredera negra" }, { id: "b1", servicio: "mamparas" });
+    expect(productoParaWeb(book)).toMatchObject({ categoria: "mamparas", referencia: "Mampara corredera negra", apertura: "corredera", color: "negro" });
+    expect(productoParaWeb(book)!.proveedor).toBeUndefined();
+    const sinTitulo = fotoDeBook({ id: "f2", url: "https://x/f2.webp" }, { id: "b1", servicio: "mamparas" });
+    expect(productoParaWeb(sinTitulo)).toBeNull();
   });
 
   it("de un book la web recibe la foto con su título, y puntúa por lo que dice el título", () => {
