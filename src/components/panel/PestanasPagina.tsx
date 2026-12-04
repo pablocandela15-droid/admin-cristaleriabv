@@ -84,6 +84,13 @@ const CLASE_PESTANA =
   // botones»). Inactivas con texto fuerte (no gris claro) y fondo suave al pasar el ratón.
   "group flex h-10 items-center gap-1 sm:gap-2 rounded-md border-0 bg-transparent px-2.5 sm:px-3.5 text-foreground/80 shadow-none transition-colors hover:bg-muted hover:text-foreground pointer-coarse:min-h-11 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm data-[state=active]:hover:bg-primary flex-auto shrink-0 sm:flex-none";
 
+/**
+ * Rejilla del móvil (04/12/2026): si el nombre no cabe en media fila, baja a una segunda línea en vez de cortarse con
+ * «…» («Presupuestos de la…», «Preguntas frecuent…»). La pestaña crece en alto (mínimo 44 px) y el texto se centra.
+ */
+const REJILLA_MOVIL_PESTANA = "max-sm:h-auto max-sm:min-h-11 max-sm:justify-center max-sm:whitespace-normal max-sm:py-1.5";
+const REJILLA_MOVIL_ETIQUETA = "max-sm:overflow-visible max-sm:whitespace-normal max-sm:text-center max-sm:leading-tight";
+
 /** Clases de `accionesDebajoEnMovil`: fila, tira de pestañas y acciones, según hasta dónde bajan los botones. */
 const DEBAJO = {
   sm: {
@@ -223,7 +230,12 @@ export function PestanasPagina({
               key={p.valor}
               value={p.valor}
               disabled={p.disabled}
-              className={cn(nivel === 2 ? CLASE_PESTANA_NIVEL_2 : CLASE_PESTANA, soloIconosEnMovil && p.icono && "relative min-w-11 justify-center px-1 sm:justify-start sm:px-3")}
+              className={cn(
+                nivel === 2 ? CLASE_PESTANA_NIVEL_2 : CLASE_PESTANA,
+                soloIconosEnMovil && p.icono && "relative min-w-11 justify-center px-1 sm:justify-start sm:px-3",
+                enRejillaMovil && REJILLA_MOVIL_PESTANA,
+                enRejillaMovil && nivel === 2 && "max-sm:rounded-xl",
+              )}
               data-tour={p.tour}
               title={soloIconosEnMovil && typeof p.etiqueta === "string" ? p.etiqueta : undefined}
             >
@@ -250,7 +262,7 @@ export function PestanasPagina({
                   <span className="sr-only sm:not-sr-only sm:truncate sm:text-[15px] sm:font-medium">{p.etiqueta}</span>
                 </>
               ) : (
-                <span className="truncate text-xs font-medium sm:text-[15px]">{p.etiqueta}</span>
+                <span className={cn("truncate text-xs font-medium sm:text-[15px]", enRejillaMovil && REJILLA_MOVIL_ETIQUETA)}>{p.etiqueta}</span>
               )}
               {/* Solo iconos en el móvil: el número va en una burbuja sobre el icono (antes un punto sin cifra). */}
               {soloIconosEnMovil && p.icono && p.contador != null && p.contador > 0 && (

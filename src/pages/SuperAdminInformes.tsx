@@ -17,6 +17,7 @@ import { createContext, lazy, Suspense, useContext, useMemo, useState, type Comp
 import { Link, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { ArrowLeft, ChevronRight, FileBarChart2, FileSpreadsheet, FileText } from "lucide-react";
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Button } from "@/components/ui/button";
@@ -320,14 +321,18 @@ export default function SuperAdminInformes() {
 
   return (
     <SuperAdminLayout>
+      <CabeceraPagina
+        tono="superadmin"
+        icono={<FileBarChart2 />}
+        titulo="Informes"
+        descripcion="Todos los informes del panel. Elige uno y su periodo para verlo y descargarlo."
+        className={cn("mb-3", elegido && "max-lg:hidden")}
+      />
       <div ref={setRaiz} className="flex min-h-0 flex-col gap-3 lg:flex-row lg:gap-4" style={alto ? { height: alto } : undefined}>
         <aside
           aria-label="Lista de informes"
           className={cn("flex min-h-0 flex-col gap-3 lg:w-80 lg:shrink-0 lg:overflow-y-auto lg:pr-1", elegido && "max-lg:hidden")}
         >
-          <p className="px-1 text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">Todos los informes del panel.</span> Elige uno y su periodo para verlo y descargarlo.
-          </p>
           {cargando ? (
             <div className="flex flex-col gap-2" aria-busy="true" aria-label="Cargando informes">
               {Array.from({ length: 5 }, (_, i) => (

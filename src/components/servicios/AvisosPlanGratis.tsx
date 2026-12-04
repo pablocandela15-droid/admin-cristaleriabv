@@ -11,7 +11,7 @@ const TONO = {
 
 function Enlace({ href, children }: { href: string; children: string }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 text-sm underline underline-offset-2 hover:text-foreground sm:min-h-0">
+    <a href={href} target="_blank" rel="noopener noreferrer" className="touch-hit inline-flex min-h-11 items-center gap-1 text-sm underline underline-offset-2 hover:text-foreground sm:min-h-0">
       {children}
       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
       <span className="sr-only">(se abre en otra pestaña)</span>

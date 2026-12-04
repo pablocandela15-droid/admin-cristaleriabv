@@ -4,6 +4,7 @@ import { ListChecks, MessageSquarePlus } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { FormularioPeticion } from "@/components/peticiones/FormularioPeticion";
 import { MisPeticiones } from "@/components/peticiones/MisPeticiones";
 import { useMisPeticiones } from "@/hooks/usePeticiones";
@@ -41,15 +42,12 @@ export default function Peticiones() {
   return (
     <DashboardLayout>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-8">
-        <header className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <h1 className="text-xl font-semibold">Peticiones</h1>
-            <p className="text-sm text-muted-foreground">
-              ¿Algo no funciona, te falta algo o tienes una duda? Cuéntalo aquí y lo revisamos.
-            </p>
-          </div>
-          <BotonAyuda seccion="peticiones" />
-        </header>
+        <CabeceraPagina
+          icono={<MessageSquarePlus />}
+          titulo="Peticiones"
+          descripcion="¿Algo no funciona, te falta algo o tienes una duda? Cuéntalo aquí y lo revisamos."
+          acciones={<BotonAyuda seccion="peticiones" />}
+        />
         <Tabs value={pestana} onValueChange={cambiar} className="flex flex-col gap-4">
           <PestanasPagina
             pestanas={[
