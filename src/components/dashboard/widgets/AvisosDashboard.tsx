@@ -61,7 +61,7 @@ export function AvisosDashboard() {
   };
 
   return (
-    <Card className="flex h-full flex-col" data-testid="widget-avisos">
+    <Card className="flex min-h-0 flex-col shadow-sm" data-testid="widget-avisos">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1 space-y-0 px-4 py-2.5 sm:px-5">
         <CardTitle className="flex items-center gap-1.5 text-sm font-medium">
           <Bell className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
@@ -72,21 +72,21 @@ export function AvisosDashboard() {
             <button
               type="button"
               onClick={() => void marcarTodasLeidas()}
-              className={cn("inline-flex min-h-8 items-center gap-1 px-1 text-xs font-medium text-muted-foreground hover:text-foreground", FOCO)}
+              className={cn("inline-flex min-h-11 items-center sm:min-h-8 gap-1 px-1 text-xs font-medium text-muted-foreground hover:text-foreground", FOCO)}
             >
               <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" /> Revisar todos
             </button>
           )}
-          <Link to="/avisos" className={cn("inline-flex min-h-8 items-center gap-1 px-1 text-xs font-medium text-primary hover:underline", FOCO)}>
+          <Link to="/avisos" className={cn("inline-flex min-h-11 items-center sm:min-h-8 gap-1 px-1 text-xs font-medium text-primary hover:underline", FOCO)}>
             Ver todos <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
       </CardHeader>
-      <CardContent className="flex min-h-[160px] flex-1 flex-col gap-2 overflow-hidden px-4 pb-3 pt-0 sm:px-5">
+      <CardContent className="flex min-h-0 flex-col gap-2 overflow-hidden px-4 pb-3 pt-0 sm:px-5">
         {loading || cargando ? (
-          <p className="m-auto text-sm text-muted-foreground" role="status">Cargando avisos…</p>
+          <p className="py-1 text-sm text-muted-foreground" role="status">Cargando avisos…</p>
         ) : avisos.length === 0 ? (
-          <p className="m-auto text-sm text-muted-foreground">No hay avisos.</p>
+          <p className="py-1 text-sm text-muted-foreground">No hay avisos.</p>
         ) : (
           <>
             {porSeccion.length > 0 && (
@@ -98,7 +98,7 @@ export function AvisosDashboard() {
                       aria-pressed={filtro === seccion}
                       onClick={() => setFiltro((f) => (f === seccion ? null : seccion))}
                       className={cn(
-                        "min-h-7 rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors",
+                        "min-h-9 rounded-full px-2.5 sm:min-h-7 py-0.5 text-xs font-medium transition-colors",
                         filtro === seccion ? "bg-destructive text-destructive-foreground" : "bg-destructive/10 text-destructive hover:bg-destructive/20",
                         FOCO,
                       )}
@@ -147,7 +147,7 @@ export function AvisosDashboard() {
                       <button
                         type="button"
                         onClick={() => void marcarLeida(n.id)}
-                        className={cn("mt-1 flex h-9 w-9 shrink-0 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground", FOCO)}
+                        className={cn("mt-0.5 flex h-11 w-11 shrink-0 sm:mt-1 sm:h-9 sm:w-9 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground", FOCO)}
                         aria-label={`Marcar como revisado: ${n.titulo}`}
                         title="Revisado"
                       >
