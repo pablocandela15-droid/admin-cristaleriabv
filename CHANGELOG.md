@@ -2,6 +2,14 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.31.1] - 2026-12-04
+
+Objetivo: Repaso de diseño del panel: pestañas, tarjetas, filtros y botones que encajan en móvil, tablet y ordenador
+
+### Cambiado
+- Diseño: pestañas, tarjetas y botones que encajan en móvil, tablet y ordenador ([5e3d322](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/5e3d3222752f8a0acc89de7f3156886b6ec33944))
+- Servicios: nombres de los anillos a 11 px en el móvil para que no se partan tanto ([f0ede22](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/f0ede22f5bf85fadc08df28711036fb09fb3bea8))
+
 ## [1.31.0] - 2026-12-04
 
 Objetivo: Apagar desde el panel el botón del chat y la sección de presupuestos de la web
