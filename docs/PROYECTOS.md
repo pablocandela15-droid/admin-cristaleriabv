@@ -66,6 +66,27 @@ recibir cada respuesta. El botón «Historial» lista las del usuario para abrir
 borra nada. La RLS deja a cada uno ver y tocar solo las suyas (y solo con Proyectos o Facturas); la tabla no se audita.
 Migración `20261201610000_chat_conversaciones.sql`.
 
+Facturas «inteligentes» (04/12/2026, migración `20261204200000_chat_facturas_inteligente.sql`): el chat entiende
+preguntas imprecisas sobre las facturas sin que haya que escribir los nombres exactos.
+- **Productos tolerantes** (`chat_lineas_coincidentes`): cada palabra vale tal cual, sin espacios ni puntos («80x3» =
+  «80 X 3»), por sinónimo del oficio (`chat_sinonimos`: gasoil = diésel = GOA, laminado = laminar, templado = securit,
+  cámara = FSConfort/Climalit…) o con una errata/plural/género (levenshtein: «sikicona», «maparas», «tornillos»).
+  Basta con 3 de cada 5 palabras (si nada llega, la mitad, marcado con `coincidencia` «1/2»). Las cifras sueltas no valen
+  dentro de otra cifra («8» no es «18»). Acepta además un patrón regex (`p_patron`).
+- **Proveedores aproximados** (`chat_proveedores_coinciden`): sin forma jurídica, puntos ni acentos, con erratas y con
+  los alias de `proveedores_alias`. Si uno destaca, solo ese; si empatan («hierros»), todos.
+- **Herramientas de la IA**: `buscar_facturas` (líneas, `chat_buscar_lineas`, con precio y orden), `buscar_documentos`
+  (facturas enteras, también sin líneas: número parcial, importe, estado sin verificar/con alertas), `resumen_facturas`
+  (totales en la base, sin recortes, con fila TOTAL, por proveedor/mes/trimestre/año/producto; con producto, cantidades y
+  precio medio/mín./máx./último) y `buscar_proveedores`. La IA tiene prohibido sumar listados a mano.
+- **Fechas relativas**: el mensaje de sistema trae calculados esta semana, la pasada, este mes, el pasado, los
+  trimestres y los años, con la fecha de España (no UTC). Hasta 8 llamadas por pregunta.
+- **Índices** (GIN de trigramas): nombre de línea y su forma compacta, número de factura compacto y nombre de
+  proveedor; y `(proveedor_id, fecha)` e importe en facturas. Supabase no deja bajar `pg_trgm.word_similarity_threshold`
+  dentro de una función, así que la parte de erratas compara sin índice (milisegundos con miles de líneas).
+- `chat_buscar_facturas` mantiene su firma y usa la búsqueda nueva. Pruebas: `scripts/test-chat-facturas.mjs` (en
+  `npm run test:nucleo:db`). Análisis con las preguntas de prueba y el antes/después: `docs/CHAT-FACTURAS.md`.
+
 Conocimiento (Chat › Conocimiento): lista los proveedores y, al pulsar uno, sus catálogos y tarifas (enlace, páginas,
 uso interno), con `chat_catalogos_resumen()`. Quien edita Proyectos importa textos `.md` (mismo formato que
 `scripts/catalogos-a-sql.mjs`; el parser del navegador está en `src/lib/proyectos/catalogosTexto.ts`) con
