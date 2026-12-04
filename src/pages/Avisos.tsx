@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { CheckCheck, Info } from "lucide-react";
+import { Bell, CheckCheck, Info } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { useAlturaDisponible } from "@/hooks/useAlturaDisponible";
 import { useHistorialAvisos } from "@/hooks/useHistorialAvisos";
 import type { NotificacionDashboard } from "@/hooks/useNotificacionesDashboard";
@@ -37,8 +38,11 @@ export default function Avisos() {
         className={`flex flex-col gap-3 ${alto ? "" : "h-[calc(100vh-6rem)] supports-[height:100dvh]:h-[calc(100dvh-6rem)]"}`}
         style={alto ? { height: alto } : undefined}
       >
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold">Avisos</h1>
+        <CabeceraPagina
+          icono={<Bell />}
+          titulo="Avisos"
+          descripcion="Todo lo que ha pasado en el panel y te conviene mirar."
+          acciones={
           <Button
             variant="outline"
             className="h-11 gap-2"
@@ -48,7 +52,8 @@ export default function Avisos() {
             <CheckCheck className="h-4 w-4" aria-hidden="true" />
             Marcar todos como leídos
           </Button>
-        </div>
+          }
+        />
 
         <div className="flex shrink-0 flex-wrap gap-2" role="group" aria-label="Filtrar avisos">
           {FILTROS_AVISOS.map((f) => (
