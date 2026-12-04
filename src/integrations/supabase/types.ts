@@ -2200,6 +2200,45 @@ export type Database = {
         }
         Relationships: []
       }
+      web_simulador: {
+        Row: {
+          id: number
+          activo: boolean
+          modelo: string
+          calidad: string
+          catalogos: string[]
+          max_imagenes_dia: number
+          max_imagenes_ip_dia: number
+          gasto_max_mes_usd: number
+          actualizado_en: string
+          actualizado_por: string | null
+        }
+        Insert: {
+          id?: number
+          activo?: boolean
+          modelo?: string
+          calidad?: string
+          catalogos?: string[]
+          max_imagenes_dia?: number
+          max_imagenes_ip_dia?: number
+          gasto_max_mes_usd?: number
+          actualizado_en?: string
+          actualizado_por?: string | null
+        }
+        Update: {
+          id?: number
+          activo?: boolean
+          modelo?: string
+          calidad?: string
+          catalogos?: string[]
+          max_imagenes_dia?: number
+          max_imagenes_ip_dia?: number
+          gasto_max_mes_usd?: number
+          actualizado_en?: string
+          actualizado_por?: string | null
+        }
+        Relationships: []
+      }
       web_contenido: {
         Row: {
           clave: string
@@ -2427,6 +2466,10 @@ export type Database = {
     }
     Functions: {
       web_asistente_resumen: {
+        Args: never
+        Returns: Json
+      }
+      web_simulador_resumen: {
         Args: never
         Returns: Json
       }

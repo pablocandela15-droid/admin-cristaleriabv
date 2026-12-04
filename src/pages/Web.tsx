@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Bot, Calculator, Clock, FileText, Images, Inbox } from "lucide-react";
+import { Bot, Calculator, Clock, FileText, ImageUp, Images, Inbox } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
@@ -9,6 +9,7 @@ import { TabFotos } from "@/components/web/fotos/TabFotos";
 import { TabTarifas } from "@/components/web/tarifas/TabTarifas";
 import { TabContenido } from "@/components/web/contenido/TabContenido";
 import { TabAsistente } from "@/components/web/asistente/TabAsistente";
+import { TabSimulador } from "@/components/web/simulador/TabSimulador";
 import { TabPresupuestosWeb } from "@/components/web/presupuestos/TabPresupuestosWeb";
 import { usePermisosWeb } from "@/hooks/usePermisosWeb";
 import { PESTANAS_WEB, permisoPestanaWeb, pestanaWebPermitida, pestanasWeb, type PestanaWeb } from "@/lib/web/permisos";
@@ -17,13 +18,13 @@ import { AVISO_PUBLICACION_WEB } from "@/lib/web/fotos";
 // ---------------------------------------------------------------------------
 // Web (/web): lo que se edita de la web de la cristalería. Una pestaña por
 // sección de permisos: «Fotos» (por tipo de trabajo), «Tarifas» (precios y
-// opciones de la calculadora), «Contenido» (textos e imágenes) y «Asistente» (el chat de
-// la web con IA; va con el permiso de Contenido) y «Presupuestos» (las solicitudes que mandan los clientes desde la
+// opciones de la calculadora), «Contenido» (textos e imágenes), «Asistente» (el chat de
+// la web con IA; va con el permiso de Contenido), «Simulador» («Así quedará tu baño»; también con Contenido) y «Presupuestos» (las solicitudes que mandan los clientes desde la
 // calculadora, con «Pasar a proyecto»; va con el permiso de Presupuestos). Con solo
 // «Ver» la pestaña sale en solo lectura. La web lee los cambios cada minuto.
 // ---------------------------------------------------------------------------
 
-const ICONOS: Record<PestanaWeb, JSX.Element> = { fotos: <Images />, tarifas: <Calculator />, contenido: <FileText />, asistente: <Bot />, presupuestos: <Inbox /> };
+const ICONOS: Record<PestanaWeb, JSX.Element> = { fotos: <Images />, tarifas: <Calculator />, contenido: <FileText />, asistente: <Bot />, simulador: <ImageUp />, presupuestos: <Inbox /> };
 
 const Web = () => {
   const permisos = usePermisosWeb();
@@ -88,6 +89,11 @@ const Web = () => {
         {visibles.includes("asistente") && (
           <TabsContent value="asistente" className="m-0 outline-none">
             <TabAsistente puedeEditar={permisos.contenido.editar} />
+          </TabsContent>
+        )}
+        {visibles.includes("simulador") && (
+          <TabsContent value="simulador" className="m-0 outline-none">
+            <TabSimulador puedeEditar={permisos.contenido.editar} />
           </TabsContent>
         )}
         {visibles.includes("presupuestos") && (
