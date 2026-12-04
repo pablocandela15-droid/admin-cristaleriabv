@@ -1,4 +1,4 @@
-// Simulador «Así quedará tu baño» (supabase/migrations/20261204230000_web_simulador.sql) y su vuelta atrás, encima del
+// Simulador «Así quedará tu baño» (supabase/migrations/20261204235000_web_simulador.sql) y su vuelta atrás, encima del
 // núcleo, contra un Postgres en memoria (PGlite). Nunca toca Supabase. Va dentro de `npm run test:nucleo:db`.
 //
 // Cubre: se aplica entera y dos veces; RLS y barrera de sesión; la web (anon) no lee nada; el panel ve los ajustes y
@@ -14,8 +14,8 @@ import { BASE, adaptar } from "./pglite-supabase.mjs";
 
 const leer = (r) => readFile(r, "utf8");
 const NUCLEO = await leer("supabase/migrations/20261118120000_nucleo_panel.sql");
-const MIGRACION = await leer("supabase/migrations/20261204230000_web_simulador.sql");
-const ROLLBACK = await leer("supabase/rollbacks/20261204230000_web_simulador_ROLLBACK.sql");
+const MIGRACION = await leer("supabase/migrations/20261204235000_web_simulador.sql");
+const ROLLBACK = await leer("supabase/rollbacks/20261204235000_web_simulador_ROLLBACK.sql");
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;

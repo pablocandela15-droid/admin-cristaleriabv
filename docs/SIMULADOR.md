@@ -2,7 +2,7 @@
 
 El cliente sube en la web (`/simulador`) una foto de su baño, elige una mampara del catálogo con su acabado y su vidrio, y le sale **su propia foto con la mampara puesta**. Debajo, «Pedir presupuesto de esta mampara» y WhatsApp.
 
-Panel: **Web › Simulador** (sección de permisos `web_contenido`: «Ver» consulta; «Editar» cambia y prueba). Migración `20261204230000_web_simulador.sql` (vuelta atrás en `supabase/rollbacks/`), Edge Function `web-simulador`, prueba PGlite `scripts/test-web-simulador.mjs`.
+Panel: **Web › Simulador** (sección de permisos `web_contenido`: «Ver» consulta; «Editar» cambia y prueba). Migración `20261204235000_web_simulador.sql` (vuelta atrás en `supabase/rollbacks/`), Edge Function `web-simulador`, prueba PGlite `scripts/test-web-simulador.mjs`.
 
 ## Cómo se consigue que parezca una foto real
 
