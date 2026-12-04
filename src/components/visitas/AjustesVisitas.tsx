@@ -124,6 +124,7 @@ export function AjustesVisitas({ puedeEditar }: { puedeEditar: boolean }) {
           <Numero id="aj-max" label="Y como máximo a" valor={f.antelacion_max_dias} min={1} max={180} sufijo="días vista" disabled={d} onCambio={(n) => set("antelacion_max_dias", n)} />
           <Numero id="aj-paso" label="Horas de inicio cada" valor={f.paso_minutos} min={5} max={60} sufijo="min" disabled={d} onCambio={(n) => set("paso_minutos", n)} />
           <Numero id="aj-margen" label="Margen extra entre visitas" valor={f.margen_minutos} min={0} max={60} sufijo="min (además del coche)" disabled={d} onCambio={(n) => set("margen_minutos", n)} />
+          <Numero id="aj-km" label="Distancia máxima entre visitas seguidas" valor={f.km_max_entre_visitas ?? 15} min={0} max={200} sufijo="km por carretera (0 = sin tope)" disabled={d} onCambio={(n) => set("km_max_entre_visitas", n)} />
         </div>
         <div className="space-y-1">
           <Label htmlFor="aj-origen">Punto de salida (taller)</Label>

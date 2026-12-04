@@ -4,13 +4,13 @@ Los clientes reservan una visita técnica desde la web en las franjas que marca 
 
 Panel: **Visitas técnicas** (`/visitas`, sección de permisos `visitas`; «Ver» consulta y «Editar» todo lo demás).
 
-- **Agenda**: semana a semana, con las franjas, cada visita, su estado en Google Calendar y «Optimizar ruta» en los días con 2 o más visitas. Se apunta una visita a mano (un cliente que llama), se cambia de hora, se marca hecha / no estaba o se cancela (se quita del calendario).
+- **Agenda**: vistas Semana (en el móvil, un día cada vez), Mes, Lista (con los km y minutos de coche entre visitas y los del día) y **Mapa** (cada visita numerada con el color de su día, el taller y la ruta de cada día por carretera; al lado, los km de cada tramo). Semana a semana, con las franjas, cada visita, su estado en Google Calendar y «Optimizar ruta» en los días con 2 o más visitas. Se apunta una visita a mano (un cliente que llama), se cambia de hora, se marca hecha / no estaba o se cancela (se quita del calendario).
 - **Cambios de hora**: lo que propone el optimizador y lo que responde cada cliente. Sin la API de WhatsApp, «Enviar por WhatsApp» abre el chat con el mensaje y el enlace ya escritos.
 - **Ajustes**: encender las reservas de la web, franjas, tipos y duraciones (medición 30, cerramiento 45, obra 60: orientativas, se cambian aquí), antelación (de 2 días a 6 semanas), margen entre visitas, días bloqueados, optimizador (7 días antes, ahorro mínimo 10 min, 24 h para responder), WhatsApp y Google Calendar.
 
 ## Cómo se calculan los huecos
 
-Una hora se ofrece si la visita entera cabe en la franja y, con las visitas ya reservadas ese día, da tiempo a llegar en coche (más el margen) desde la anterior y a la siguiente. Los tiempos salen de OpenRouteService (con `ORS_API_KEY`), si no de OpenStreetMap (OSRM público) y, si nada responde, de una estimación por distancia (×1,3 a 50 km/h + 5 min). Las direcciones se geocodifican una vez y se guardan (`visitas_geocache`). También se descuentan los eventos que ya tenga Google Calendar en esas horas.
+Una hora se ofrece si la visita entera cabe en la franja y, con las visitas ya reservadas ese día, da tiempo a llegar en coche (más el margen) desde la anterior y a la siguiente. Además, la visita nueva no puede quedar a más de `km_max_entre_visitas` km por carretera (15 por defecto, 0 = sin tope; Ajustes › «Distancia máxima entre visitas seguidas») de la anterior ni de la siguiente de la misma franja, para que cada franja quede en una zona. En el panel se puede forzar a mano. Los tiempos salen de OpenRouteService (con `ORS_API_KEY`), si no de OpenStreetMap (OSRM público) y, si nada responde, de una estimación por distancia (×1,3 a 50 km/h + 5 min). Las direcciones se geocodifican una vez y se guardan (`visitas_geocache`). También se descuentan los eventos que ya tenga Google Calendar en esas horas.
 
 Reservar es atómico (bloqueo por día): si dos clientes eligen la misma hora, el segundo recibe «esa hora ya no está libre».
 
