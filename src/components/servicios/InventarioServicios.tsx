@@ -47,7 +47,7 @@ function BotonConfirmar({ f, onConfirmar, compacto = false }: { f: FilaInventari
 function EnlacePrecio({ f }: { f: FilaInventario }) {
   if (!f.fuentePrecio) return null;
   return (
-    <a href={f.fuentePrecio} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
+    <a href={f.fuentePrecio} target="_blank" rel="noopener noreferrer" className="touch-hit inline-flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
       Precios oficiales<ExternalLink className="h-3 w-3" aria-hidden="true" />
       <span className="sr-only"> de {f.nombre} (se abre en otra pestaña)</span>
     </a>
