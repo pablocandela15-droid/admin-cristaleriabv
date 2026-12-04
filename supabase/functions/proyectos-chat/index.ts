@@ -28,7 +28,24 @@ Deno.serve((req: Request) =>
     },
     buscarCatalogos: (texto) => rpc<PaginaCatalogo>("chat_buscar_catalogos", { p_texto: texto, p_n: 6 }),
     buscarReferencia: (referencia) => rpc<PaginaCatalogo>("chat_buscar_referencia", { p_ref: referencia, p_n: 6 }),
-    buscarFacturas: (a) => rpc("chat_buscar_facturas", { p_texto: a.texto ?? null, p_proveedor: a.proveedor ?? null, p_desde: a.desde ?? null, p_hasta: a.hasta ?? null, p_n: 40 }),
+    buscarLineas: (a) =>
+      rpc("chat_buscar_lineas", {
+        p_texto: a.texto ?? null, p_patron: a.patron ?? null, p_proveedor: a.proveedor ?? null, p_desde: a.desde ?? null,
+        p_hasta: a.hasta ?? null, p_precio_min: a.precioMin ?? null, p_precio_max: a.precioMax ?? null,
+        p_orden: a.orden ?? "relevancia", p_n: a.limite ?? 40,
+      }),
+    buscarDocumentos: (a) =>
+      rpc("chat_buscar_documentos", {
+        p_proveedor: a.proveedor ?? null, p_desde: a.desde ?? null, p_hasta: a.hasta ?? null, p_numero: a.numero ?? null,
+        p_importe_min: a.importeMin ?? null, p_importe_max: a.importeMax ?? null, p_producto: a.producto ?? null,
+        p_estado: a.estado ?? null, p_orden: a.orden ?? "reciente", p_n: a.limite ?? 30,
+      }),
+    resumenFacturas: (a) =>
+      rpc("chat_resumen_facturas", {
+        p_agrupar: a.agrupar ?? "ninguno", p_proveedor: a.proveedor ?? null, p_producto: a.producto ?? null,
+        p_patron: a.patron ?? null, p_desde: a.desde ?? null, p_hasta: a.hasta ?? null, p_n: 24,
+      }),
+    buscarProveedores: (texto) => rpc("chat_buscar_proveedores", { p_texto: texto ?? null, p_n: 10 }),
     buscarProyectos: (texto) => rpc("chat_buscar_proyectos", { p_texto: texto ?? null, p_n: 15 }),
     registrar: (uso, opciones) => registrarUso(uso, { ...opciones, cliente: admin }),
   }),

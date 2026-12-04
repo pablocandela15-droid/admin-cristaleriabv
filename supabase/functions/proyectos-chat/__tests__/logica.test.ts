@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("https://esm.sh/@supabase/supabase-js@2.57.4", () => ({ createClient: vi.fn() }));
 
-import { MAX_PASOS, ejecutarHerramienta, manejarChat, validarEntrada, type DependenciasChat, type Fuente } from "../logica.ts";
+import { MAX_PASOS, calendario, ejecutarHerramienta, hoyEnEspana, manejarChat, sistema, validarEntrada, type DependenciasChat, type Fuente } from "../logica.ts";
 
 const pregunta = (texto = "¿Qué manillas oscilobatientes tiene VBH?") =>
   new Request("https://x/functions/v1/proyectos-chat", { method: "POST", body: JSON.stringify({ mensajes: [{ rol: "usuario", texto }] }) });
@@ -22,7 +22,10 @@ function deps(over: Partial<DependenciasChat> = {}): DependenciasChat {
     modelo: async () => ({ modelo: "gpt-5.4-mini", respaldo: null }),
     buscarCatalogos: vi.fn(async () => [{ catalogo_id: "vbh--ventana", proveedor: "VBH Iberia", titulo: "greenteQ ventana", url: "https://vbh/v.pdf", pagina: 3, uso_interno: false, texto: "Manillas…" }]),
     buscarReferencia: vi.fn(async () => []),
-    buscarFacturas: vi.fn(async () => []),
+    buscarLineas: vi.fn(async () => []),
+    buscarDocumentos: vi.fn(async () => []),
+    resumenFacturas: vi.fn(async () => []),
+    buscarProveedores: vi.fn(async () => []),
     buscarProyectos: vi.fn(async () => []),
     registrar: vi.fn(async () => {}),
     hoy: () => "2026-12-01",
@@ -51,7 +54,7 @@ describe("herramientas", () => {
     await ejecutarHerramienta("buscar_catalogos", JSON.stringify({ consulta: "manilla llave" }), d, fuentes);
     expect(fuentes.size).toBe(1); // la misma página conserva su referencia
     await ejecutarHerramienta("buscar_facturas", JSON.stringify({ producto: "laminado", desde: "2026-01-01", hasta: "ayer" }), d, fuentes);
-    expect(d.buscarFacturas).toHaveBeenCalledWith({ texto: "laminado", proveedor: undefined, desde: "2026-01-01", hasta: undefined });
+    expect(d.buscarLineas).toHaveBeenCalledWith(expect.objectContaining({ texto: "laminado", proveedor: undefined, desde: "2026-01-01", hasta: undefined }));
     expect(await ejecutarHerramienta("otra", "{}", d, fuentes)).toMatch(/desconocida/);
   });
 
@@ -68,11 +71,11 @@ describe("herramientas", () => {
 describe("buscar_referencia", () => {
   it("busca el código en catálogos y facturas, y las páginas llevan marca para el enlace", async () => {
     const pagina = { catalogo_id: "aramar--catalogo-6-0", proveedor: "Aramar", titulo: "Catálogo 6.0", url: null, pagina: 12, uso_interno: false, texto: "G800 Guía…" };
-    const d = deps({ buscarReferencia: vi.fn(async () => [pagina]), buscarFacturas: vi.fn(async () => [{ producto: "Guía G800 inox" }]) });
+    const d = deps({ buscarReferencia: vi.fn(async () => [pagina]), buscarLineas: vi.fn(async () => [{ producto: "Guía G800 inox" }]) });
     const fuentes = new Map<string, Fuente>();
     const salida = JSON.parse(await ejecutarHerramienta("buscar_referencia", JSON.stringify({ referencia: " G-800 " }), d, fuentes));
     expect(d.buscarReferencia).toHaveBeenCalledWith("G-800");
-    expect(d.buscarFacturas).toHaveBeenCalledWith({ texto: "G-800" });
+    expect(d.buscarLineas).toHaveBeenCalledWith({ texto: "G-800", orden: "reciente", limite: 15 });
     expect(salida.catalogos[0]).toMatchObject({ ref: "c1", pagina: 12 });
     expect(salida.facturas).toEqual([{ producto: "Guía G800 inox" }]);
     expect(fuentes.size).toBe(1);
@@ -116,7 +119,7 @@ describe("manejarChat", () => {
     expect(cuerpo.fuentes).toHaveLength(1);
     const segunda = JSON.parse(fetchSim.mock.calls[1][1].body);
     expect(segunda.messages.at(-1)).toMatchObject({ role: "tool", tool_call_id: "t1" });
-    expect(segunda.messages[0].content).toMatch(/Hoy es 2026-12-01/);
+    expect(segunda.messages[0].content).toMatch(/Hoy es martes 2026-12-01/);
     expect(d.registrar).toHaveBeenCalledOnce();
   });
 
@@ -135,5 +138,59 @@ describe("manejarChat", () => {
     const r = await manejarChat(pregunta(), deps({ fetch: fetchSim as unknown as typeof fetch }));
     expect((await r.json()).respuesta).toBe("Fin");
     expect(fetchSim).toHaveBeenCalledTimes(MAX_PASOS);
+  });
+});
+
+describe("facturas: herramientas nuevas", () => {
+  it("buscar_facturas pasa patrón, precios, orden y límite, y descarta lo que no vale", async () => {
+    const d = deps();
+    await ejecutarHerramienta("buscar_facturas", JSON.stringify({ producto: "silicona", patron: "n-(16|25)", proveedor: "aramr", precio_min: "2,5", precio_max: 10, orden: "reciente", limite: 500 }), d, new Map());
+    expect(d.buscarLineas).toHaveBeenCalledWith({ texto: "silicona", patron: "n-(16|25)", proveedor: "aramr", desde: undefined, hasta: undefined, precioMin: 2.5, precioMax: 10, orden: "reciente", limite: 100 });
+    await ejecutarHerramienta("buscar_facturas", JSON.stringify({ producto: "x", orden: "lo que sea", desde: "2026-13-45" }), d, new Map());
+    expect(d.buscarLineas).toHaveBeenLastCalledWith(expect.objectContaining({ orden: undefined, desde: undefined }));
+  });
+
+  it("sin resultados sugiere cómo seguir buscando", async () => {
+    const salida = JSON.parse(await ejecutarHerramienta("buscar_facturas", JSON.stringify({ producto: "nada" }), deps(), new Map()));
+    expect(salida.resultado).toMatch(/menos palabras/);
+  });
+
+  it("un regex roto vuelve como error explicado para que la IA lo corrija", async () => {
+    const d = deps({ buscarLineas: vi.fn(async () => { throw new Error("invalid regular expression: parentheses () not balanced"); }) });
+    const salida = JSON.parse(await ejecutarHerramienta("buscar_facturas", JSON.stringify({ patron: "(" }), d, new Map()));
+    expect(salida.error).toMatch(/expresión regular válida/);
+  });
+
+  it("buscar_documentos, resumen_facturas y buscar_proveedores pasan sus filtros", async () => {
+    const d = deps({ resumenFacturas: vi.fn(async () => [{ grupo: "TOTAL", total: 10 }]) });
+    await ejecutarHerramienta("buscar_documentos", JSON.stringify({ numero: "FV-412", importe_min: 3000, estado: "con_alertas", orden: "importe_alto" }), d, new Map());
+    expect(d.buscarDocumentos).toHaveBeenCalledWith(expect.objectContaining({ numero: "FV-412", importeMin: 3000, estado: "con_alertas", orden: "importe_alto" }));
+    const r = JSON.parse(await ejecutarHerramienta("resumen_facturas", JSON.stringify({ agrupar: "mes", proveedor: "hierros", desde: "2026-01-01" }), d, new Map()));
+    expect(r[0].grupo).toBe("TOTAL");
+    expect(d.resumenFacturas).toHaveBeenCalledWith({ agrupar: "mes", proveedor: "hierros", producto: undefined, patron: undefined, desde: "2026-01-01", hasta: undefined });
+    await ejecutarHerramienta("buscar_proveedores", JSON.stringify({ texto: "herrajes elx" }), d, new Map());
+    expect(d.buscarProveedores).toHaveBeenCalledWith("herrajes elx");
+  });
+
+  it("el calendario trae ya calculadas las fechas relativas", () => {
+    const c = calendario("2026-12-04");
+    expect(c).toContain("Hoy es viernes 2026-12-04");
+    expect(c).toContain("el mes pasado 2026-11-01 a 2026-11-30");
+    expect(c).toContain("el trimestre pasado (T3 de 2026) 2026-07-01 a 2026-09-30");
+    expect(c).toContain("la semana pasada 2026-11-23 a 2026-11-29");
+    expect(calendario("2026-01-15")).toContain("el trimestre pasado (T4 de 2025) 2025-10-01 a 2025-12-31");
+    expect(calendario("2026-03-10")).toContain("el mes pasado 2026-02-01 a 2026-02-28");
+  });
+
+  it("la fecha de hoy es la de España, no la UTC", () => {
+    expect(hoyEnEspana(new Date("2026-12-04T23:30:00Z"))).toBe("2026-12-05");
+    expect(hoyEnEspana(new Date("2026-07-01T21:59:00Z"))).toBe("2026-07-01");
+  });
+
+  it("las instrucciones piden entender erratas, usar el resumen para totales y reintentar", () => {
+    const s = sistema("2026-12-04");
+    expect(s).toMatch(/No pidas que lo escriban exacto/);
+    expect(s).toMatch(/Nunca sumes ni cuentes tú a mano/);
+    expect(s).toMatch(/no te rindas a la primera/);
   });
 });

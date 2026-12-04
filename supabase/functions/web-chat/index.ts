@@ -37,7 +37,7 @@ async function leerFotos(a: AjustesFotos): Promise<FotoConocimiento[]> {
   let datos: FotoConocimiento[] = [];
   if (a.fuente === "catalogos" && a.catalogos.length) {
     const { data, error } = await admin.from("chat_fotos_conocimiento")
-      .select("id, catalogo_id, categoria, modelo, atributos, palabras_clave, imagen, ancho, alto, orden")
+      .select("id, catalogo_id, proveedor, categoria, modelo, atributos, palabras_clave, imagen, ancho, alto, orden")
       .in("catalogo_id", a.catalogos).eq("activa", true).order("orden").limit(2000);
     if (error) throw new Error(error.message);
     datos = (data ?? []).map((f) => fotoDeCatalogo(f as Record<string, unknown>)).filter((f): f is FotoConocimiento => f !== null);

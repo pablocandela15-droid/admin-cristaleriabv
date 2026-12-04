@@ -1,14 +1,13 @@
 /**
- * Dashboard a la ALTURA DE LA PANTALLA (06/10/2026, regla del dueño para todo el panel: «que no haya scroll
- * vertical: el alto de la página es el alto de la pantalla del dispositivo»).
+ * Dashboard compacto (04/12/2026: «quita los accesos rápidos y quita mucho hueco»).
  *
- * Mismo mecanismo que el resto de pantallas (`useAlturaDisponible`): el bloque del Dashboard mide el alto visible
- * menos su posición y el relleno inferior del <main>, y lo reparte con flex: «Accesos rápidos» arriba con su alto
- * natural y «Avisos» debajo, con lo que sobra.
+ * Tablet y escritorio: el bloque mide COMO MUCHO el alto que queda de pantalla (`useAlturaDisponible`: alto visible −
+ * su posición − relleno inferior del <main>), sin scroll de página; ningún bloque se estira para llenar la pantalla.
+ * Móvil: alto natural, la página hace scroll.
  *
- * Se monta el Dashboard con «Accesos rápidos» DE VERDAD (permisos de mentira); «Hoy en la cristalería» y «Avisos»,
- * con un marcador (tienen sus propios tests). jsdom no calcula layout: las medidas se dan a mano (el bloque empieza en y = 24, el relleno
- * superior del <main>); lo demás se comprueba por estructura. Los píxeles reales, con el arnés de capturas.
+ * «Hoy en la cristalería» y «Avisos» van con un marcador (tienen sus propios tests). jsdom no calcula layout: las
+ * medidas se dan a mano (el bloque empieza en y = 24, el relleno superior del <main>); lo demás se comprueba por
+ * estructura. Los píxeles reales, con el arnés de capturas.
  */
 import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -19,8 +18,6 @@ const h = vi.hoisted(() => ({
   layout: [] as Array<{ fixedHeight?: boolean }>,
 }));
 
-// El layout de verdad monta el menú lateral (sesión, permisos…): aquí basta un <main> con su relleno inferior
-// (24 px, `sm:p-6`) y apuntar con qué props lo usa el Dashboard.
 vi.mock("@/components/DashboardLayout", () => ({
   DashboardLayout: ({ children, fixedHeight }: { children: ReactNode; fixedHeight?: boolean }) => {
     h.layout.push({ fixedHeight });
@@ -30,21 +27,14 @@ vi.mock("@/components/DashboardLayout", () => ({
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({ user: { id: "u-1", email: "laura@cristaleria.test", user_metadata: { display_name: "Laura" } } }),
 }));
-vi.mock("@/hooks/useUserRole", () => ({
-  useUserRole: () => ({ permissions: [{ section_key: "usuarios", can_view: true }], loading: false }),
-}));
-vi.mock("@/hooks/useSuperAdmin", () => ({ useSuperAdmin: () => ({ isSuperAdmin: false, loading: false }) }));
-vi.mock("@/hooks/useAdminFeatureToggles", () => ({
-  useAdminFeatureToggles: () => ({ isEnabled: () => true, loading: false }),
-}));
 vi.mock("@/components/dashboard/widgets/ResumenDashboard", () => ({
   ResumenDashboard: () => <section>Hoy en la cristalería</section>,
 }));
 vi.mock("@/components/dashboard/widgets/AvisosDashboard", () => ({
-  AvisosDashboard: () => <div className="rounded-lg h-full">Avisos</div>,
+  AvisosDashboard: () => <div className="rounded-lg">Avisos</div>,
 }));
 
-import Dashboard, { ALTURA_MINIMA_DASHBOARD, ALTURA_MINIMA_DASHBOARD_MOVIL } from "@/pages/Dashboard";
+import Dashboard, { ALTURA_MINIMA_DASHBOARD } from "@/pages/Dashboard";
 
 const original = { innerHeight: window.innerHeight, innerWidth: window.innerWidth };
 function altoVentana(px: number) {
@@ -53,7 +43,6 @@ function altoVentana(px: number) {
 function anchoVentana(px: number) {
   Object.defineProperty(window, "innerWidth", { configurable: true, value: px });
 }
-/** Layout simulado: el bloque del Dashboard empieza en y = 24 (relleno superior del <main>). */
 function conLayout(alto: number) {
   altoVentana(alto);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
@@ -62,16 +51,13 @@ function conLayout(alto: number) {
   });
 }
 
-async function montar() {
-  await montarConRetorno();
-}
-async function montarConRetorno() {
+function montar() {
   const r = render(
     <MemoryRouter>
       <Dashboard />
     </MemoryRouter>,
   );
-  await screen.findByText("Accesos rápidos");
+  screen.getByText("Hola, Laura");
   return r;
 }
 const bloque = () => screen.getByTestId("dashboard");
@@ -86,107 +72,66 @@ afterEach(() => {
   anchoVentana(original.innerWidth);
 });
 
-describe("Dashboard · ocupa el alto de la pantalla, sin scroll", () => {
-  it("los suelos: 540 px (tablet y escritorio) y 860 px en el móvil (tarjetas una debajo de otra)", () => {
-    expect(ALTURA_MINIMA_DASHBOARD).toBe(540);
-    expect(ALTURA_MINIMA_DASHBOARD_MOVIL).toBe(860);
+describe("Dashboard compacto", () => {
+  it("sin accesos rápidos: saludo de una línea, «Hoy en la cristalería» y «Avisos», en ese orden", () => {
+    conLayout(800);
+    montar();
+    expect(screen.queryByText("Accesos rápidos")).toBeNull();
+    expect(screen.queryByTestId("dashboard-accesos")).toBeNull();
+    const saludo = screen.getByTestId("dashboard-saludo");
+    const resumen = screen.getByTestId("dashboard-resumen");
+    const avisos = screen.getByTestId("modulo-avisos");
+    expect(bloque().contains(saludo)).toBe(true);
+    expect([...bloque().children].slice(1)).toEqual([resumen, avisos]);
+    expect(within(resumen).getByText("Hoy en la cristalería")).toBeInTheDocument();
+    expect(within(avisos).getByText("Avisos")).toBeInTheDocument();
   });
 
-  it("el bloque mide justo lo que queda de ventana: alto visible − su posición − relleno inferior del <main>", async () => {
+  it("escritorio: el alto de pantalla es un TOPE (max-height), no un alto fijo que deje huecos", () => {
     conLayout(800);
-    await montar();
-
-    // 800 − 24 − 24: termina en el borde inferior del <main>, sin scroll de página.
-    expect(bloque()).toHaveAttribute("data-altura-fija", "752");
-    expect(bloque().style.height).toBe("752px");
-    expect(bloque()).toHaveClass("flex", "flex-col");
-    // Sin scroll propio: lo que hay dentro se reparte el alto, no se desplaza.
+    montar();
+    // 800 − 24 − 24
+    expect(bloque()).toHaveAttribute("data-altura-maxima", "752");
+    expect(bloque().style.maxHeight).toBe("752px");
+    expect(bloque().style.height).toBe("");
+    // «Avisos» no se estira: ocupa lo suyo y, si no cabe, encoge (su lista hace scroll por dentro).
+    const avisos = screen.getByTestId("modulo-avisos");
+    expect(avisos).toHaveClass("flex-initial", "min-h-0");
+    expect(avisos).not.toHaveClass("flex-1");
     expect(bloque().className).not.toMatch(/overflow-(y-)?(auto|scroll)/);
   });
 
-  it("lo reparte: «Accesos rápidos» y «Hoy en la cristalería» arriba con su alto natural y «Avisos» con el resto", async () => {
+  it("se recalcula al redimensionar y no baja del suelo en una ventana muy baja", () => {
     conLayout(800);
-    await montar();
-    const accesos = screen.getByTestId("dashboard-accesos");
-    const resumen = screen.getByTestId("dashboard-resumen");
-    const avisos = screen.getByTestId("modulo-avisos");
-
-    expect([...bloque().children]).toEqual([accesos, resumen, avisos]);
-    expect(accesos).toHaveClass("flex-none", "min-h-0");
-    expect(resumen).toHaveClass("flex-none", "min-h-0");
-    expect(within(resumen).getByText("Hoy en la cristalería")).toBeInTheDocument();
-    expect(within(accesos).getByText("Accesos rápidos")).toBeInTheDocument();
-    // Las secciones que puede abrir (sin el Dashboard, en el que ya está), en el orden del menú.
-    expect(within(accesos).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/usuarios", "/peticiones", "/ayuda"]);
-    // «Avisos» se queda con lo que sobra y puede encoger; su tarjeta lo llena entero.
-    expect(avisos).toHaveClass("flex-1", "min-h-0", "min-w-0");
-    const tarjeta = within(avisos).getByText("Avisos").closest(".rounded-lg") as HTMLElement;
-    expect(tarjeta.parentElement).toBe(avisos);
-    expect(tarjeta).toHaveClass("h-full");
-    // Los widgets del restaurante ya no están.
-    expect(screen.queryByText("Reservas de Hoy")).toBeNull();
-    expect(screen.queryByText("Márgenes de precio")).toBeNull();
-  });
-
-  it("en el móvil el suelo sube a 860 px y la página hace scroll; en la tablet vertical sigue en 540 px", async () => {
-    anchoVentana(375);
-    conLayout(1000);
-    const primero = await montarConRetorno();
-    // 1000 − 48 = 952 > 860
-    expect(bloque()).toHaveAttribute("data-altura-fija", "952");
-    primero.unmount();
-
-    anchoVentana(375);
-    conLayout(812);
-    const segundo = await montarConRetorno();
-    // 812 − 48 = 764 < 860
-    expect(bloque()).toHaveAttribute("data-altura-fija", "860");
-    segundo.unmount();
-
-    anchoVentana(820);
-    conLayout(700);
-    await montarConRetorno();
-    expect(bloque()).toHaveAttribute("data-altura-fija", "652");
-  });
-
-  it("se recalcula al redimensionar la ventana y al girar la tablet", async () => {
-    conLayout(800);
-    await montar();
-    expect(bloque()).toHaveAttribute("data-altura-fija", "752");
-
+    montar();
     act(() => {
       altoVentana(711);
       window.dispatchEvent(new Event("resize"));
     });
-    expect(bloque()).toHaveAttribute("data-altura-fija", "663");
-
+    expect(bloque()).toHaveAttribute("data-altura-maxima", "663");
     act(() => {
-      altoVentana(1024);
-      window.dispatchEvent(new Event("orientationchange"));
+      altoVentana(300);
+      window.dispatchEvent(new Event("resize"));
     });
-    expect(bloque()).toHaveAttribute("data-altura-fija", "976");
+    expect(bloque()).toHaveAttribute("data-altura-maxima", String(ALTURA_MINIMA_DASHBOARD));
   });
 
-  it("en una ventana muy baja no encoge por debajo del suelo de 540 px y, solo entonces, la página hace scroll", async () => {
-    conLayout(400);
-    await montar();
-
-    // 400 − 24 − 24 = 352 < 540: se queda en el suelo.
-    expect(bloque()).toHaveAttribute("data-altura-fija", "540");
+  it("móvil: sin tope, cada bloque con su alto natural y la página hace scroll", () => {
+    anchoVentana(375);
+    conLayout(812);
+    montar();
+    expect(bloque()).not.toHaveAttribute("data-altura-maxima");
+    expect(bloque().style.maxHeight).toBe("");
   });
 
-  it("sin medidas de layout (jsdom) se queda como siempre: sin alto fijo, cada widget con su alto natural", async () => {
-    await montar();
-
-    expect(bloque()).not.toHaveAttribute("data-altura-fija");
-    expect(bloque().style.height).toBe("");
+  it("sin medidas de layout (jsdom) se queda con el alto natural", () => {
+    montar();
+    expect(bloque()).not.toHaveAttribute("data-altura-maxima");
   });
 
-  it("no usa `fixedHeight`: el que hace scroll en el caso extremo es la página, como en el resto de pantallas", async () => {
+  it("no usa `fixedHeight`: el que hace scroll en el caso extremo es la página", () => {
     conLayout(800);
-    await montar();
-
-    // Con `fixedHeight` el <main> sería la caja con scroll y la medida (que cuenta el scroll de la página) se descuadraría.
+    montar();
     expect(h.layout.length).toBeGreaterThan(0);
     expect(h.layout.every((props) => !props.fixedHeight)).toBe(true);
   });
