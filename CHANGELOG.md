@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.35.0] - 2026-12-04
+
+Objetivo: Visitas técnicas: tope de km entre visitas, mapa con la ruta y diseño de la agenda
+
+### Añadido
+- Visitas: tope de km, mapa con la ruta y diseño de la agenda ([#80](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/80))
+
 ## [1.34.0] - 2026-12-04
 
 Objetivo: Chat de la web: pedir presupuesto desde una foto con el producto cargado
