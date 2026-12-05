@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.41.3] - 2026-12-05
+
+Objetivo: Reservas web: el centro de la población se encuentra
+
+### Cambiado
+- Visitas: el centro de la población se encuentra con el nombre en castellano ([#102](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/102))
+
 ## [1.41.2] - 2026-12-05
 
 Objetivo: Reservas web: direcciones que se encuentran y «usar mi ubicación»
