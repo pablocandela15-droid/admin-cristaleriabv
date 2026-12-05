@@ -117,9 +117,10 @@ async function cartociudad(direccion: string, poblacion: string, deps: DepsRutas
 
 type RasgoPhoton = { geometry?: { coordinates?: [number, number] }; properties?: Record<string, string | undefined> };
 
-async function photon(q: string, deps: DepsRutas, valido: (p: Record<string, string | undefined>) => boolean): Promise<Lugar | null> {
+async function photon(q: string, deps: DepsRutas, valido: (p: Record<string, string | undefined>) => boolean, soloLugares = false): Promise<Lugar | null> {
   const u = new URL("https://photon.komoot.io/api/");
   u.searchParams.set("q", q);
+  if (soloLugares) u.searchParams.set("osm_tag", "place");
   u.searchParams.set("limit", "10");
   u.searchParams.set("lat", String(CENTRO_ZONA.lat));
   u.searchParams.set("lon", String(CENTRO_ZONA.lng));
@@ -187,8 +188,9 @@ export async function geocodificar(direccion: string, poblacion: string, deps: D
     (await intentar("Nominatim", () => nominatim(q, deps))) ??
     // Última opción: el centro de la población, para no bloquear la reserva por la calle.
     (await intentar<Lugar>("Photon (población)", async () => {
-      const r = await photon(`${sinParentesis(poblacion)}, España`, deps, (p) =>
-        ["city", "town", "village", "district", "locality"].includes(p.type ?? "") && mismaPoblacion(pedida, [p.name, p.city]));
+      // Solo pueblos, barrios y pedanías («Crevillente» encuentra «Crevillent»; con «, España» salían canales y carreteras).
+      const r = await photon(sinParentesis(poblacion), deps, (p) =>
+        ["city", "town", "village", "district", "locality", "suburb", "hamlet"].includes(p.type ?? "") && mismaPoblacion(pedida, [p.name, p.city]), true);
       return r ? { ...r, etiqueta: `${capitalizar(poblacion.trim())} (aproximado)`, fuente: "poblacion" as const } : null;
     }))
   );
