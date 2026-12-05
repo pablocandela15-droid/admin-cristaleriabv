@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.41.4] - 2026-12-05
+
+Objetivo: Reservas web: centro de la población con CartoCiudad
+
+### Cambiado
+- Visitas: centro de la población con CartoCiudad ([#104](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/104))
+
 ## [1.41.3] - 2026-12-05
 
 Objetivo: Reservas web: el centro de la población se encuentra
