@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.41.0] - 2026-12-05
+
+Objetivo: Simulador: la foto de la mampara cambia al color elegido (fotos generadas para los colores que faltan)
+
+### Añadido
+- Simulador: fotos de catálogo en los colores que faltan ([f2b9de0](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/f2b9de021c614eb030cf6f539954cd47083d7602))
+
 ## [1.40.4] - 2026-12-05
 
 Objetivo: Mapa de visitas sin clave (OpenFreeMap)
