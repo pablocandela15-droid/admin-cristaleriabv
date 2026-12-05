@@ -18,6 +18,11 @@
 //      Con `prueba: true` (botón «Probar» de Web › Simulador: JWT + «Editar» en Contenido) funciona aunque esté
 //      apagado y sin límites, y admite `modelo` y `calidad` del formulario.
 //
+//    POST { accion: "vista" }   (solo servidor: cabecera x-ocr-secret; la lanza web_simulador_vistas_lanzar)
+//      → 200 { ok: true, modelo, color, url, imagen }   genera la foto de catálogo en el siguiente color que falte
+//      → 200 { ok: true, pendientes: 0 }                no falta ninguno (o los que faltan ya se están haciendo)
+//      El catálogo incluye en cada modelo `vistas: [{ color, url, ancho, alto }]` con las ya hechas.
+//
 //  La foto del cliente no se guarda: va a OpenAI y la imagen vuelve al navegador. El gasto va a ia_uso (función
 //  «web-simulador»): el análisis (modelo de visión) y la imagen, cada uno con su modelo.
 // ============================================================================
@@ -26,7 +31,7 @@ import { esErrorDeModelo, esNombreDeModelo, parametrosChat } from "../_shared/mo
 import { motivoErrorOpenAI } from "../_shared/error-openai.ts";
 import { AcumuladorUso, type OpcionesRegistro } from "../_shared/registrar-uso-ia.ts";
 import {
-  ESQUEMA_ESCENA, leerEscena, promptEdicion, SISTEMA_ANALISIS, tamanoSalida, veredicto, type Escena, type ModeloSimulador,
+  ESQUEMA_ESCENA, leerEscena, promptAcabado, promptEdicion, SISTEMA_ANALISIS, tamanoSalida, veredicto, type Escena, type ModeloSimulador,
 } from "./prompt.ts";
 
 export const FUNCION = "web-simulador";
@@ -61,6 +66,24 @@ export interface FotoCatalogo {
   modelo: ModeloSimulador;
 }
 
+/** Foto de catálogo generada en otro color (tabla web_simulador_vistas). `url` solo con estado ok. */
+export interface VistaColor {
+  modelo_id: string;
+  color: string;
+  estado: "generando" | "ok" | "error";
+  url: string | null;
+  ancho: number | null;
+  alto: number | null;
+}
+
+export interface DependenciasVistas {
+  listar: () => Promise<VistaColor[]>;
+  /** Coge (modelo, color) para generarlo; false si ya está hecho o se está haciendo. */
+  reclamar: (modeloId: string, color: string, fotoOrigen: string) => Promise<boolean>;
+  /** Guarda la foto (JPEG) y la marca ok; con `jpeg` null la marca error. Devuelve la URL pública o null. */
+  guardar: (modeloId: string, color: string, jpeg: Uint8Array | null, tamano: { ancho: number; alto: number } | null, error: string | null) => Promise<string | null>;
+}
+
 export type Reserva =
   | { ok: true; id: number | null; modelo: string; calidad: string }
   | { ok: false; motivo: "apagado" | "limite_ip" | "limite_dia" | "limite_gasto" };
@@ -79,6 +102,9 @@ export interface DependenciasSimulador {
   reservar: (ipHash: string, prueba: boolean) => Promise<Reserva>;
   marcar: (id: number, resultado: "error" | "rechazada") => Promise<void>;
   registrar: (uso: AcumuladorUso | AcumuladorUso[], opciones?: OpcionesRegistro) => Promise<void>;
+  /** Llamadas de servidor (vistas por color): null si la cabecera x-ocr-secret es buena; si no, la respuesta de error. */
+  autorizarServidor: (req: Request) => Response | null;
+  vistas: DependenciasVistas;
 }
 
 const responder = (status: number, datos: unknown) =>
@@ -140,8 +166,8 @@ export function fotoDeFila(f: Record<string, unknown>): FotoCatalogo | null {
 export const fotosOfrecidas = (fotos: FotoCatalogo[], catalogos: string[]) =>
   catalogos.length ? fotos.filter((f) => catalogos.includes(f.catalogo_id)) : fotos;
 
-/** Lo que recibe la web: un elemento por modelo, con sus fotos, en el orden del catálogo. */
-export function catalogoParaWeb(fotos: FotoCatalogo[]) {
+/** Lo que recibe la web: un elemento por modelo, con sus fotos (y las vistas por color hechas), en el orden del catálogo. */
+export function catalogoParaWeb(fotos: FotoCatalogo[], vistas: VistaColor[] = []) {
   const porModelo = new Map<string, { m: ModeloSimulador; fotos: FotoCatalogo[] }>();
   for (const f of [...fotos].sort((a, b) => a.orden - b.orden)) {
     const g = porModelo.get(f.modelo.id);
@@ -153,7 +179,29 @@ export function catalogoParaWeb(fotos: FotoCatalogo[]) {
     ubicacion: m.ubicacion, perfileria: m.perfileria, guia_inferior: m.guia_inferior, hojas: m.hojas, a_medida: m.a_medida,
     acabados: m.acabados, vidrios: m.vidrios,
     fotos: fs.map((f) => ({ id: f.id, url: f.url, color: f.color, vidrio: f.vidrio, ancho: f.ancho, alto: f.alto })),
+    vistas: vistas
+      .filter((v) => v.modelo_id === m.id && v.estado === "ok" && v.url && m.acabados.includes(v.color) && !fs.some((f) => f.color === v.color))
+      .map((v) => ({ color: v.color, url: v.url!, ancho: v.ancho, alto: v.alto })),
   }));
+}
+
+/** Foto del modelo de la que se parte para otro color: la de vidrio transparente si la hay (se ve mejor el metal). */
+const fotoOrigen = (fs: FotoCatalogo[]) => fs.find((f) => f.vidrio === "transparente") ?? fs[0];
+
+/** Colores de cada modelo sin foto real ni vista hecha, en el orden del catálogo. */
+export function vistasPendientes(fotos: FotoCatalogo[], vistas: VistaColor[]): { modelo: ModeloSimulador; color: string; origen: FotoCatalogo }[] {
+  const porModelo = new Map<string, FotoCatalogo[]>();
+  for (const f of [...fotos].sort((a, b) => a.orden - b.orden)) porModelo.set(f.modelo.id, [...(porModelo.get(f.modelo.id) ?? []), f]);
+  const hechas = new Set(vistas.filter((v) => v.estado === "ok").map((v) => `${v.modelo_id}|${v.color}`));
+  const fuera: { modelo: ModeloSimulador; color: string; origen: FotoCatalogo }[] = [];
+  for (const fs of porModelo.values()) {
+    const m = fs[0].modelo;
+    for (const color of m.acabados) {
+      if (!/^[a-z]{2,20}$/.test(color) || fs.some((f) => f.color === color) || hechas.has(`${m.id}|${color}`)) continue;
+      fuera.push({ modelo: m, color, origen: fotoOrigen(fs) });
+    }
+  }
+  return fuera;
 }
 
 // ─── Entrada ────────────────────────────────────────────────────────────────
@@ -348,12 +396,17 @@ export async function manejarSimulador(req: Request, deps: DependenciasSimulador
     try {
       const [estado, fotos] = await Promise.all([deps.estado(), deps.fotos()]);
       if (!estado.activo && cuerpo.prueba !== true) return responder(200, { activo: false, modelos: [] });
-      return responder(200, { activo: estado.activo, modelos: catalogoParaWeb(fotosOfrecidas(fotos, estado.catalogos)) });
+      const vistas = await deps.vistas.listar().catch((e) => {
+        console.error("[web-simulador] vistas:", e instanceof Error ? e.message : e);
+        return [] as VistaColor[];
+      });
+      return responder(200, { activo: estado.activo, modelos: catalogoParaWeb(fotosOfrecidas(fotos, estado.catalogos), vistas) });
     } catch (e) {
       console.error("[web-simulador] catálogo:", e instanceof Error ? e.message : e);
       return responder(200, { activo: false, modelos: [] });
     }
   }
+  if (cuerpo.accion === "vista") return await generarVista(req, deps);
   if (cuerpo.accion !== "generar") return responder(400, { error: "La petición no es válida." });
 
   // ── Generar ──
@@ -449,5 +502,64 @@ export async function manejarSimulador(req: Request, deps: DependenciasSimulador
     return responder(502, { error: mensajeFallo(0, "") });
   } finally {
     await deps.registrar([usoAnalisis, ...usos], { disparador: e.prueba ? "prueba:panel" : "web", duracionMs: Date.now() - t0 }).catch(() => {});
+  }
+}
+
+// ─── Vistas por color (servidor) ────────────────────────────────────────────
+
+/** Genera la foto de catálogo del siguiente color que falte (una por llamada) y la guarda. */
+export async function generarVista(req: Request, deps: DependenciasSimulador): Promise<Response> {
+  const no = deps.autorizarServidor(req);
+  if (no) return no;
+  if (!deps.clave) return responder(503, { error: "Falta la clave de OpenAI." });
+  const f = deps.fetch ?? fetch;
+
+  let pendientes: ReturnType<typeof vistasPendientes>;
+  try {
+    const [estado, fotos, vistas] = await Promise.all([deps.estado(), deps.fotos(), deps.vistas.listar()]);
+    pendientes = vistasPendientes(fotosOfrecidas(fotos, estado.catalogos), vistas);
+  } catch (err) {
+    console.error("[web-simulador] vista:", err instanceof Error ? err.message : err);
+    return responder(503, { error: "No hemos podido cargar el catálogo." });
+  }
+  let elegida: (typeof pendientes)[number] | undefined;
+  for (const p of pendientes) {
+    if (await deps.vistas.reclamar(p.modelo.id, p.color, p.origen.id)) {
+      elegida = p;
+      break;
+    }
+  }
+  if (!elegida) return responder(200, { ok: true, pendientes: 0 });
+  const { modelo: m, color, origen } = elegida;
+
+  const usos: AcumuladorUso[] = [];
+  const t0 = Date.now();
+  try {
+    const ref = await fotoReferencia(f, deps.urlWeb, origen.url);
+    if (!ref) {
+      await deps.vistas.guardar(m.id, color, null, null, "No se ha podido descargar la foto del catálogo.");
+      return responder(502, { error: "Sin foto de catálogo.", modelo: m.id, color });
+    }
+    const size = tamanoSalida(origen.ancho ?? 1024, origen.alto ?? 1536);
+    const r = await editar(f, deps.clave, MODELO_IMAGEN_POR_DEFECTO, "high", promptAcabado(m, origen.color, color), [ref], size, usos);
+    if (!r.ok) {
+      const motivo = r.status ? motivoErrorOpenAI(r.status, r.cuerpo) : r.cuerpo;
+      await deps.vistas.guardar(m.id, color, null, null, motivo);
+      return responder(502, { error: motivo, modelo: m.id, color });
+    }
+    const bin = atob(r.datos.b64);
+    const jpeg = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) jpeg[i] = bin.charCodeAt(i);
+    const [ancho, alto] = size.split("x").map(Number);
+    const url = await deps.vistas.guardar(m.id, color, jpeg, { ancho, alto }, null);
+    return responder(200, { ok: true, modelo: m.id, color, origen: origen.id, url, imagen: `data:image/jpeg;base64,${r.datos.b64}` });
+  } catch (err) {
+    const motivo = err instanceof Error ? err.message : String(err);
+    console.error("[web-simulador] vista:", motivo);
+    usos.forEach((u) => u.marcarError());
+    await deps.vistas.guardar(m.id, color, null, null, motivo).catch(() => {});
+    return responder(502, { error: motivo, modelo: m.id, color });
+  } finally {
+    await deps.registrar(usos, { disparador: "vistas", duracionMs: Date.now() - t0 }).catch(() => {});
   }
 }
