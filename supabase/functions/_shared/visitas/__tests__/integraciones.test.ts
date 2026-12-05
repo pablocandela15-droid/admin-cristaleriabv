@@ -164,6 +164,21 @@ describe("direcciones", () => {
     expect(l).toMatchObject({ lat: 38.2008, lng: -0.8113, fuente: "poblacion", etiqueta: "El Realengo (Crevillente) (aproximado)" });
   });
 
+  it("con Photon y Nominatim bloqueados, el centro de la población sale de CartoCiudad", async () => {
+    const fetch = vi.fn(async (url: string) => {
+      const u = new URL(url);
+      if (u.pathname.endsWith("/candidates") && u.searchParams.get("q") === "Crevillente")
+        return resp(200, [
+          { id: "1000000122", type: "poblacion", address: "Crevillent, Crevillent", muni: "Crevillent", province: "Alacant/Alicante", lat: 0, lng: 0 },
+        ]);
+      if (u.pathname.endsWith("/candidates")) return resp(200, []);
+      if (u.pathname.endsWith("/find") && u.searchParams.get("id") === "1000000122") return resp(200, { lat: 38.2467, lng: -0.8076, muni: "Crevillent" });
+      return resp(403, {});
+    });
+    const l = await geocodificar("Calle Mayor 10", "Crevillente", { fetch: fetch as unknown as typeof globalThis.fetch });
+    expect(l).toMatchObject({ lat: 38.2467, lng: -0.8076, fuente: "poblacion", etiqueta: "Crevillente (aproximado)" });
+  });
+
   it("de la ubicación del móvil saca calle, número y población (CartoCiudad y, si falla, Photon)", async () => {
     const cc = vi.fn(async () => resp(200, { address: "SAN JOSE", tip_via: "CALLE", portalNumber: 12, muni: "Crevillent", lat: 38.2497, lng: -0.8095 }));
     expect(await direccionDe({ lat: 38.2497, lng: -0.8094 }, { fetch: cc as unknown as typeof globalThis.fetch })).toEqual({ direccion: "Calle San Jose 12", poblacion: "Crevillent" });
