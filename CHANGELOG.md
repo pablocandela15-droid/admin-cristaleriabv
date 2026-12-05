@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.39.1] - 2026-12-05
+
+Objetivo: El chat de la web contesta en el idioma del cliente (inglés incluido)
+
+### Cambiado
+- Web-chat: contesta en el idioma del cliente y documenta las pruebas de acierto ([ff9357d](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/ff9357dca88770e351ef8b3fb3023b0391a21ef9))
+
 ## [1.39.0] - 2026-12-04
 
 Objetivo: Chat de facturas con base de conocimiento: precisión medida contra los datos (148/148 y 94,6 % en preguntas nuevas)
