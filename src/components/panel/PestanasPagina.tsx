@@ -73,6 +73,11 @@ interface PestanasPaginaProps {
    * contadores, scroll con degradado). Así nunca hay dos barras iguales una encima de otra.
    */
   nivel?: 1 | 2;
+  /**
+   * En el móvil, una sola fila que se desliza de lado (con el degradado del borde que avisa de que hay más) en vez de
+   * la rejilla de dos en dos. La pidió el dueño para Web el 05/12/2026 («una barra con scroll lateral»).
+   */
+  scrollEnMovil?: boolean;
   className?: string;
 }
 
@@ -189,10 +194,11 @@ export function PestanasPagina({
   accionesAnchas,
   iconosSoloMuyAncho,
   nivel = 1,
+  scrollEnMovil,
   className,
 }: PestanasPaginaProps) {
   const tonos = nivel === 2 ? TONO_CONTADOR_NIVEL_2 : TONO_CONTADOR;
-  const enRejillaMovil = !soloIconosEnMovil && pestanas.length >= 4;
+  const enRejillaMovil = !soloIconosEnMovil && !scrollEnMovil && pestanas.length >= 4;
   const { ref, bordes } = useBordesScroll();
   const debajo = accionesDebajoEnMovil ? DEBAJO[accionesDebajoEnMovil === true ? "sm" : accionesDebajoEnMovil] : null;
   const degradado = "pointer-events-none absolute inset-y-0 z-10 w-10 from-background via-background/70 to-transparent";
@@ -218,7 +224,8 @@ export function PestanasPagina({
             "flex h-auto w-full justify-start gap-1 rounded-none bg-transparent p-0 pb-1.5 sm:w-auto pointer-coarse:min-h-11",
             // Móvil (12/11/2026, dueño: «no me hagas más cagadas»): las pestañas NUNCA se cortan ni quedan tapadas por
             // un degradado: si no caben, bajan a otra fila. Desde 640 px, una fila con scroll como siempre.
-            "max-sm:flex-wrap max-sm:overflow-visible",
+            // Con `scrollEnMovil`, una fila con scroll lateral también en el móvil (se encaja en cada pestaña al soltar).
+            scrollEnMovil ? "max-sm:snap-x max-sm:snap-proximity max-sm:scroll-px-4" : "max-sm:flex-wrap max-sm:overflow-visible",
             // Con 4 o más, en el móvil van de dos en dos (rejilla pareja; antes 3 + 1 con la última suelta a lo ancho).
             // Si son impares, la última ocupa la fila entera.
             enRejillaMovil && "max-sm:grid max-sm:grid-cols-2 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2",
@@ -235,6 +242,7 @@ export function PestanasPagina({
                 soloIconosEnMovil && p.icono && "relative min-w-11 justify-center px-1 sm:justify-start sm:px-3",
                 enRejillaMovil && REJILLA_MOVIL_PESTANA,
                 enRejillaMovil && nivel === 2 && "max-sm:rounded-xl",
+                scrollEnMovil && "max-sm:flex-none max-sm:snap-start",
               )}
               data-tour={p.tour}
               title={soloIconosEnMovil && typeof p.etiqueta === "string" ? p.etiqueta : undefined}
