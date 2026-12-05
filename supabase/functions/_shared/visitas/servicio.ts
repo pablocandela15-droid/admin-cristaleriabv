@@ -105,7 +105,7 @@ const COLUMNAS_VISITA =
 const hm = (t: string) => t.slice(0, 5);
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
 const ahoraDe = (ctx: Contexto) => (ctx.ahora ? ctx.ahora() : new Date());
-const depsRutas = (ctx: Contexto): DepsRutas => ({ fetch: ctx.fetch, orsKey: (ctx.env("ORS_API_KEY") ?? "").trim() || null });
+export const depsRutas = (ctx: Contexto): DepsRutas => ({ fetch: ctx.fetch, orsKey: (ctx.env("ORS_API_KEY") ?? "").trim() || null });
 const puntoDe = (v: { lat: unknown; lng: unknown }): Punto | null => {
   const p = { lat: num(v.lat) as number, lng: num(v.lng) as number };
   return esPunto(p) ? p : null;

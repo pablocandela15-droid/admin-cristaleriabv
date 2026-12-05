@@ -90,6 +90,14 @@ const llamarWeb = (cuerpo: unknown) =>
   manejarVisitasWeb(new Request("https://f/visitas-web", { method: "POST", body: JSON.stringify(cuerpo) }), { ctx, ip: () => "1.2.3.4", limite: async () => true });
 
 describe("huecos y reservas desde la web", () => {
+  it("«usar mi ubicación»: devuelve calle y población; sin coordenadas, error claro", async () => {
+    fetchFalso.mockImplementationOnce(async () => resp(200, { address: "REINA VICTORIA", tip_via: "CALLE", portalNumber: 8, muni: "Elx/Elche" }));
+    const r = await llamarWeb({ accion: "ubicacion", lat: 38.2653, lng: -0.7013 });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ direccion: "Calle Reina Victoria 8", poblacion: "Elche" });
+    expect((await llamarWeb({ accion: "ubicacion", lat: "x" })).status).toBe(400);
+  });
+
   it("la web ve los tipos solo con las reservas encendidas", async () => {
     expect(await (await llamarWeb({ accion: "config" })).json()).toMatchObject({ activo: true, tipos: [{ clave: "medicion" }, { clave: "obra" }] });
     db.tabla("visitas_config")[0].activo = false;
