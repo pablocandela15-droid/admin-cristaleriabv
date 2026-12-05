@@ -32,6 +32,7 @@ export function TabContenido({ puedeEditar }: { puedeEditar: boolean }) {
     <Tabs value={bloque} onValueChange={(v) => setBloque(v as Bloque)}>
       <PestanasPagina
         nivel={2}
+        scrollEnMovil
         pestanas={[
           { valor: "negocio", etiqueta: "Datos del negocio", icono: <Building2 /> },
           { valor: "servicios", etiqueta: "Servicios", icono: <Wrench /> },
