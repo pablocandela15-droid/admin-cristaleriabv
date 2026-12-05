@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.40.4] - 2026-12-05
+
+Objetivo: Mapa de visitas sin clave (OpenFreeMap)
+
+### Cambiado
+- Visitas: mapa de OpenFreeMap, sin clave ([#95](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/95))
+
 ## [1.40.3] - 2026-12-05
 
 Objetivo: Fotos HEIC del iPhone en el «Probar» del simulador
