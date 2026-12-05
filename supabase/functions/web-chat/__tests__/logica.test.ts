@@ -140,6 +140,12 @@ describe("conocimiento", () => {
     expect(construirSistema({}, "")).toContain("DATOS DEL NEGOCIO");
   });
 
+  it("contesta en el idioma del cliente, no siempre en español", () => {
+    expect(REGLAS).toContain("idioma del último mensaje del cliente");
+    expect(REGLAS).toContain("si escribe en inglés, contesta en inglés");
+    expect(REGLAS).not.toContain("normalmente español");
+  });
+
   it("los gpt-5 no razonan (responden antes); los gpt-4 llevan temperature", () => {
     expect(cuerpoOpenAI("gpt-5.4-mini", "s", [])).toMatchObject({ reasoning_effort: "none", max_completion_tokens: 2500 });
     expect(cuerpoOpenAI("gpt-5.4-mini", "s", [], "low")).toMatchObject({ reasoning_effort: "low" });
