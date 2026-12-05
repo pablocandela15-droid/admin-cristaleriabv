@@ -10,11 +10,54 @@ import { colorDia, tramoDeLlegada } from "./calendario";
  * Mapa de la semana: cada visita como un número del color de su día (1, 2, 3… en orden de hora), el taller y la ruta
  * de cada día (por carretera si OSRM responde; si no, en línea recta). Al lado (debajo en el móvil), la ruta de cada
  * día con los km y minutos de cada tramo. Pulsar una visita (en el mapa o en la lista) abre su ficha.
- * Fondo: el mapa Voyager de CARTO (limpio y en colores suaves), gratis y sin clave.
+ * Fondo: el estilo «Liberty» de OpenFreeMap (mapa vectorial moderno, gratis, sin clave ni cuenta), dibujado con
+ * MapLibre dentro de Leaflet y cargado solo al abrir el mapa. Si el navegador no tiene WebGL o OpenFreeMap no
+ * responde, usa el callejero de Esri (también sin clave).
  */
+const ESTILO = "https://tiles.openfreemap.org/styles/liberty";
 const ATRIBUCION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>';
-const FONDO = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+  '<a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org" target="_blank" rel="noreferrer">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
+const RESERVA = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+const ATRIBUCION_RESERVA = 'Mapa &copy; <a href="https://www.esri.com" target="_blank" rel="noreferrer">Esri</a>';
+
+function hayWebGL(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    return Boolean(c.getContext("webgl2") ?? c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+/** Pone el fondo del mapa: el vectorial si se puede y, si no, el de reserva. */
+function ponerFondo(m: L.Map, vivo: () => boolean) {
+  let reservaPuesta = false;
+  const reserva = () => {
+    if (reservaPuesta || !vivo()) return;
+    reservaPuesta = true;
+    L.tileLayer(RESERVA, { maxZoom: 19, attribution: ATRIBUCION_RESERVA }).addTo(m);
+  };
+  if (!hayWebGL()) return reserva();
+  Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")])
+    .then(() => import("@maplibre/maplibre-gl-leaflet"))
+    .then(() => {
+      if (!vivo()) return;
+      const gl = L.maplibreGL({ style: ESTILO, attributionControl: false });
+      gl.addTo(m);
+      m.attributionControl.addAttribution(ATRIBUCION);
+      const mapaGL = gl.getMaplibreMap();
+      let cargado = false;
+      mapaGL.once("load", () => { cargado = true; });
+      // Si el estilo no llega (OpenFreeMap caído o bloqueado), se cambia al de reserva.
+      mapaGL.on("error", () => {
+        if (cargado || !vivo()) return;
+        m.removeLayer(gl);
+        m.attributionControl.removeAttribution(ATRIBUCION);
+        reserva();
+      });
+    })
+    .catch(reserva);
+}
 
 export function MapaVisitas({
   dias, porDia, rutas, cargando, errorRutas, onAbrir,
@@ -41,12 +84,9 @@ export function MapaVisitas({
     if (!caja.current || mapa.current) return;
     const m = L.map(caja.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
     L.control.zoom({ position: "bottomright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(m);
-    L.tileLayer(FONDO, {
-      maxZoom: 19,
-      subdomains: "abcd",
-      attribution: ATRIBUCION,
-    }).addTo(m);
     m.attributionControl.setPrefix(false);
+    let vivo = true;
+    ponerFondo(m, () => vivo);
     m.setView([38.27, -0.7], 10);
     capa.current = L.layerGroup().addTo(m);
     mapa.current = m;
@@ -54,6 +94,7 @@ export function MapaVisitas({
     const ro = new ResizeObserver(() => m.invalidateSize());
     ro.observe(caja.current);
     return () => {
+      vivo = false;
       ro.disconnect();
       m.remove();
       mapa.current = null;
