@@ -94,16 +94,34 @@ export function tamanoReducido(ancho: number, alto: number, max = LADO_MAXIMO_FO
   return { ancho: Math.round(ancho * k), alto: Math.round(alto * k) };
 }
 
+/** ¿Es HEIC/HEIF (fotos del iPhone)? Por tipo o, si el navegador no lo da, por la extensión. */
+export const esHeic = (f: Pick<File, "type" | "name">) => /^image\/hei[cf](-sequence)?$/i.test(f.type) || /\.hei[cf]$/i.test(f.name);
+
+/**
+ * Abre la foto girada según su EXIF. Safari lee HEIC; Chrome, Edge y Firefox no, así que una HEIC que el navegador no
+ * sabe abrir se convierte a JPEG en el propio navegador (heic-to, que solo se descarga en ese caso).
+ */
+async function abrirFoto(fichero: File): Promise<ImageBitmap> {
+  try {
+    return await createImageBitmap(fichero, { imageOrientation: "from-image" });
+  } catch (e) {
+    if (!esHeic(fichero)) throw e;
+  }
+  const { heicTo } = await import("heic-to");
+  const jpeg = await heicTo({ blob: fichero, type: "image/jpeg", quality: 0.92 });
+  return createImageBitmap(jpeg, { imageOrientation: "from-image" });
+}
+
 /** Reduce la foto en el navegador (y la gira según su EXIF) y la devuelve en JPEG como data URL. */
 export async function prepararFoto(fichero: File): Promise<{ dataUrl: string; ancho: number; alto: number }> {
-  if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(fichero.type) && !/\.(jpe?g|png|webp|heic|heif)$/i.test(fichero.name)) {
-    throw new Error("La foto tiene que ser una imagen (JPG, PNG o WebP).");
+  if (!esHeic(fichero) && !/^image\/(jpeg|png|webp|heic|heif)$/i.test(fichero.type) && !/\.(jpe?g|png|webp|heic|heif)$/i.test(fichero.name)) {
+    throw new Error("La foto tiene que ser una imagen (JPG, PNG, WebP o HEIC).");
   }
   let bitmap: ImageBitmap;
   try {
-    bitmap = await createImageBitmap(fichero, { imageOrientation: "from-image" });
+    bitmap = await abrirFoto(fichero);
   } catch {
-    throw new Error("No se ha podido abrir la foto. Prueba con otra (JPG o PNG).");
+    throw new Error("No se ha podido abrir la foto. Prueba con otra (JPG, PNG o HEIC).");
   }
   const t = tamanoReducido(bitmap.width, bitmap.height);
   if (Math.min(t.ancho, t.alto) < 256) throw new Error("La foto es demasiado pequeña.");

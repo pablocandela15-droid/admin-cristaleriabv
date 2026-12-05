@@ -92,7 +92,7 @@ function ProbarSimulador({ modelo, calidad }: { modelo: string; calidad: Calidad
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="sim-foto">Foto del baño</Label>
-            <Input id="sim-foto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={elegirFichero} />
+            <Input id="sim-foto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" onChange={elegirFichero} />
             {errorFoto && <p className="text-sm text-destructive" role="alert">{errorFoto}</p>}
             {foto && <img src={foto.dataUrl} alt="Foto del baño subida" className="max-h-64 rounded-md border object-contain" />}
           </div>
