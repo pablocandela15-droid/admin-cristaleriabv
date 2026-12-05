@@ -53,6 +53,7 @@ const Web = () => {
       <CabeceraPagina icono={<Globe />} titulo="Web" descripcion="Fotos, tarifas, textos, asistente, simulador y presupuestos de la web de la cristalería." className="mb-3" />
       <Tabs value={activa} onValueChange={cambiar} className="flex flex-col">
         <PestanasPagina
+          scrollEnMovil
           accionesDebajoEnMovil
           pestanas={PESTANAS_WEB.filter((p) => visibles.includes(p.valor)).map((p) => ({
             valor: p.valor,
