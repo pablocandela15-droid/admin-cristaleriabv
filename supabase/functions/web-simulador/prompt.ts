@@ -270,3 +270,21 @@ export function tamanoSalida(ancho: number, alto: number, pixeles = 1_572_864): 
   h = Math.min(h, 3840);
   return `${w}x${h}`;
 }
+
+/**
+ * Foto de catálogo en otro acabado (las «vistas por color» de la web): la MISMA foto, con solo el metal de la mampara
+ * en el acabado pedido. Sirve para que el cliente vea el color al elegirlo cuando el catálogo no trae foto de ese color.
+ */
+export function promptAcabado(m: ModeloSimulador, origen: string, destino: string): string {
+  const a = ACABADOS[destino];
+  return [
+    `Edit this official product photo of the "${m.nombre}" glass shower screen so the ONLY change is the finish of its metal parts.`,
+    "",
+    `- Current finish of the metal: ${ACABADOS[origen]?.es ?? origen}.`,
+    `- New finish: ${a ? `${a.es}, ${a.en}` : destino}.`,
+    "- Recolour every metal element of the shower screen with the new finish: wall profiles, frame and edge profiles, top and bottom rails, handles and knobs, hinges, rollers, clamps, stabiliser bars and screws.",
+    "- Keep EVERYTHING else pixel-identical: the glass (same transparency, tint, reflections and any pattern), the room, walls, tiles, floor, shower tray or bathtub, taps, shower head and its column, accessories, lighting, shadows, camera angle, framing and crop. Taps, shower heads and other bathroom fittings that are not part of the screen keep their original colour.",
+    "- The new finish must look like a real manufactured product photographed in that light: correct reflections and highlights for the material, consistent with the light in the photo. No plastic look, no painted-over look, no halos around the profiles.",
+    "- Same design, proportions, number of panels and hardware. Do not add, remove or move anything. No text, no logos, no watermarks.",
+  ].join("\n");
+}
