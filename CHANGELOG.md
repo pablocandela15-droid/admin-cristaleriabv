@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.40.0] - 2026-12-05
+
+Objetivo: Pestañas de Web en una barra con scroll lateral en el móvil
+
+### Añadido
+- Web: las pestañas de Web en una barra con scroll lateral en el móvil ([ef62830](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/ef62830afe58a864822fe6b47a6739cdb70187ca))
+
 ## [1.39.0] - 2026-12-04
 
 Objetivo: Chat de facturas con base de conocimiento: precisión medida contra los datos (148/148 y 94,6 % en preguntas nuevas)
