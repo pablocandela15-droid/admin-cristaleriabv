@@ -10,6 +10,7 @@
 //      → { activo, tipos: [{clave, nombre, minutos}], antelacion: {min, max} }
 //    POST { accion: "huecos", direccion, poblacion, tipo }
 //      → { dias: [{fecha, horas: ["08:00", …]}], direccion_mapa }
+//    POST { accion: "ubicacion", lat, lng } → { direccion, poblacion }
 //    POST { accion: "reservar", fecha, hora, tipo, nombre, telefono, email?, direccion, poblacion, notas?,
 //           presupuesto?, consent: true, website? }
 //      → { referencia, fecha, hora, tipo }   (409 si la hora se acaba de ocupar)
@@ -23,8 +24,9 @@
 import { esFecha, esHora } from "../_shared/visitas/horario.ts";
 import { huellaIp, leerCodigo } from "../_shared/visitas/claves.ts";
 import {
-  aplicarAceptadas, ErrorVisitas, huecos, leerConfig, primerNombre, reservar, type ConfigVisitas, type Contexto,
+  aplicarAceptadas, depsRutas, ErrorVisitas, huecos, leerConfig, primerNombre, reservar, type ConfigVisitas, type Contexto,
 } from "../_shared/visitas/servicio.ts";
+import { direccionDe, esPunto } from "../_shared/visitas/rutas.ts";
 
 export const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -115,6 +117,17 @@ export async function manejarVisitasWeb(req: Request, deps: DependenciasWeb): Pr
         if (!(await pasar("huecos"))) return responder(429, { error: "Demasiadas consultas seguidas. Espera un poco o escríbenos por WhatsApp." });
         const r = await huecos(ctx, cfg, { direccion, poblacion, tipo: c.tipo });
         return responder(200, { dias: r.dias, direccion_mapa: r.etiqueta });
+      }
+
+      case "ubicacion": {
+        // «Usar mi ubicación»: de las coordenadas del móvil a calle y población (el cliente las puede corregir).
+        if (!cfg.activo) return apagado();
+        const p = { lat: Number(c.lat), lng: Number(c.lng) };
+        if (!esPunto(p)) return responder(400, { error: "No hemos recibido tu ubicación." });
+        if (!(await pasar("huecos"))) return responder(429, { error: "Demasiadas consultas seguidas. Espera un poco o escríbenos por WhatsApp." });
+        const d = await direccionDe(p, depsRutas(ctx));
+        if (!d) return responder(422, { error: "No hemos encontrado una dirección en tu ubicación. Escríbela a mano." });
+        return responder(200, d);
       }
 
       case "reservar": {

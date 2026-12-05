@@ -9,7 +9,7 @@ vi.mock("https://esm.sh/@supabase/supabase-js@2.57.4", () => ({ createClient: vi
 
 import { cifrar, codigoPropuesta, descifrar, leerCodigo } from "../claves.ts";
 import { canjearCodigo, cuerpoEvento, emailDeIdToken, ocupadosPorFecha, urlAutorizacion } from "../google-calendar.ts";
-import { crearViaje, kmEstimados, matrizMinutos, matrizRutas, minutosEstimados, trazadoRuta } from "../rutas.ts";
+import { crearViaje, direccionDe, geocodificar, kmEstimados, matrizMinutos, matrizRutas, minutosEstimados, mismaPoblacion, nombresPoblacion, trazadoRuta } from "../rutas.ts";
 import { enlaceWaMe, enviarPlantilla, puedeTenerWhatsApp, telefonoInternacional } from "../whatsapp.ts";
 import { fechaLarga, mensajePlantilla } from "../servicio.ts";
 import { crearRedactor } from "../ia.ts";
@@ -125,6 +125,53 @@ describe("rutas", () => {
     expect(viaje("a", "a")).toBe(0);
     expect(viaje("a", "c")).toBe(20);
     expect(viaje("a", "b")).toBe(minutosEstimados(A, B));
+  });
+});
+
+describe("direcciones", () => {
+  const CC = [
+    { lat: 42.34, lng: -2.22, muni: "Corera", address: "MAYOR", type: "portal" }, // otra provincia: se descarta
+    { lat: 38.1139, lng: -0.7617, muni: "Daya Nueva", address: "MAYOR", type: "portal" }, // otra población: se descarta
+    { lat: 38.2467, lng: -0.8076, muni: "Crevillent", address: "AVENIDA MADRID, DE 5, Crevillent", type: "portal" },
+  ];
+
+  it("reconoce la población aunque venga en valenciano o con la pedanía", () => {
+    expect(nombresPoblacion("El Realengo (Crevillente)")).toEqual(["el realengo", "crevillente"]);
+    expect(mismaPoblacion(["crevillente"], ["Crevillent"])).toBe(true);
+    expect(mismaPoblacion(["elche"], ["Elx/Elche"])).toBe(true);
+    expect(mismaPoblacion(["alicante"], ["Alacant/Alicante"])).toBe(true);
+    expect(mismaPoblacion(["crevillente"], ["Daya Nueva"])).toBe(false);
+    expect(mismaPoblacion(["elche"], ["Elda"])).toBe(false);
+  });
+
+  it("busca en CartoCiudad y se queda con el resultado de esa población", async () => {
+    const fetch = vi.fn(async (url: string) => (url.includes("cartociudad") ? resp(200, CC) : resp(503, {})));
+    const l = await geocodificar("Avenida de Madrid 5", "Crevillente", { fetch: fetch as unknown as typeof globalThis.fetch });
+    expect(l).toMatchObject({ lat: 38.2467, lng: -0.8076, fuente: "cartociudad" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("con Nominatim bloqueado (403) y la calle sin encontrar, usa el centro de la población", async () => {
+    const fetch = vi.fn(async (url: string) => {
+      if (url.includes("cartociudad")) return resp(200, []);
+      if (url.includes("nominatim")) return resp(403, {});
+      const q = new URL(url).searchParams.get("q") ?? "";
+      if (url.includes("photon") && q === "El Realengo, Crevillente, España")
+        return resp(200, { features: [{ geometry: { coordinates: [-0.8113, 38.2008] }, properties: { name: "el Realengo", city: "Crevillent", type: "district" } }] });
+      return resp(200, { features: [] });
+    });
+    const l = await geocodificar("Calle que no existe 3", "El Realengo (Crevillente)", { fetch: fetch as unknown as typeof globalThis.fetch });
+    expect(l).toMatchObject({ lat: 38.2008, lng: -0.8113, fuente: "poblacion", etiqueta: "El Realengo (Crevillente) (aproximado)" });
+  });
+
+  it("de la ubicación del móvil saca calle, número y población (CartoCiudad y, si falla, Photon)", async () => {
+    const cc = vi.fn(async () => resp(200, { address: "SAN JOSE", tip_via: "CALLE", portalNumber: 12, muni: "Crevillent", lat: 38.2497, lng: -0.8095 }));
+    expect(await direccionDe({ lat: 38.2497, lng: -0.8094 }, { fetch: cc as unknown as typeof globalThis.fetch })).toEqual({ direccion: "Calle San Jose 12", poblacion: "Crevillent" });
+    const ph = vi.fn(async (url: string) =>
+      url.includes("photon") ? resp(200, { features: [{ properties: { street: "Carrer de Diego López", housenumber: "4", city: "Crevillent" } }] }) : resp(500, {}));
+    expect(await direccionDe({ lat: 38.2497, lng: -0.8094 }, { fetch: ph as unknown as typeof globalThis.fetch })).toEqual({ direccion: "Carrer de Diego López 4", poblacion: "Crevillent" });
+    // Fuera de la zona de trabajo no se busca.
+    expect(await direccionDe({ lat: 40.4, lng: -3.7 }, { fetch: cc as unknown as typeof globalThis.fetch })).toBeNull();
   });
 });
 
