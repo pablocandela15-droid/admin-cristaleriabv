@@ -156,7 +156,7 @@ describe("direcciones", () => {
       if (url.includes("cartociudad")) return resp(200, []);
       if (url.includes("nominatim")) return resp(403, {});
       const q = new URL(url).searchParams.get("q") ?? "";
-      if (url.includes("photon") && q === "El Realengo, Crevillente, España")
+      if (url.includes("photon") && q === "El Realengo, Crevillente" && url.includes("osm_tag=place"))
         return resp(200, { features: [{ geometry: { coordinates: [-0.8113, 38.2008] }, properties: { name: "el Realengo", city: "Crevillent", type: "district" } }] });
       return resp(200, { features: [] });
     });
