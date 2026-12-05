@@ -4,9 +4,13 @@
 //  Sin coste por defecto:
 //   · Con ORS_API_KEY (OpenRouteService, plan gratuito: 2.000 matrices y 1.000
 //     búsquedas al día), direcciones y tiempos van por ORS.
-//   · Sin clave: direcciones con Nominatim (OpenStreetMap) y tiempos con el
-//     servidor público de OSRM. Son gratis pero sin garantía: para un uso
-//     así (unas pocas reservas al día) basta.
+//   · Sin clave: direcciones con CartoCiudad (IGN, el callejero oficial de
+//     España), Photon y Nominatim (OpenStreetMap), en ese orden; tiempos con
+//     el servidor público de OSRM. Son gratis pero sin garantía: para un uso
+//     así (unas pocas reservas al día) basta. Nominatim bloquea a menudo las
+//     IPs de la nube (HTTP 403), por eso va el último.
+//   · Si no se encuentra la calle, el centro de la población (aproximado):
+//     la reserva no se bloquea por una calle mal escrita.
 //   · Si todo falla, una estimación por distancia en línea recta (×1,3 por
 //     carretera, a 50 km/h, + 5 min de aparcar). La reserva nunca se queda
 //     sin poder calcular.
@@ -20,7 +24,7 @@ export interface Punto {
 
 export interface Lugar extends Punto {
   etiqueta: string;
-  fuente: "ors" | "nominatim";
+  fuente: "ors" | "cartociudad" | "photon" | "nominatim" | "poblacion";
 }
 
 export type FuenteMatriz = "ors" | "osrm" | "estimacion";
@@ -36,6 +40,8 @@ export interface DepsRutas {
 /** Comarca: para dar prioridad a resultados cercanos al taller (Crevillente). */
 export const CENTRO_ZONA: Punto = { lat: 38.2497, lng: -0.8094 };
 const VIEWBOX = "-1.30,38.75,-0.20,37.80"; // oeste, norte, este, sur (provincia de Alicante y alrededores)
+const CAJA = { oeste: -1.3, norte: 38.75, este: -0.2, sur: 37.8 };
+const enZona = (p: Punto) => p.lng >= CAJA.oeste && p.lng <= CAJA.este && p.lat >= CAJA.sur && p.lat <= CAJA.norte;
 
 export const esPunto = (p: unknown): p is Punto =>
   Boolean(p) && typeof (p as Punto).lat === "number" && typeof (p as Punto).lng === "number" &&
@@ -54,53 +60,166 @@ async function pedir(url: string, deps: DepsRutas, init: RequestInit = {}): Prom
   }
 }
 
-/** Texto de búsqueda: «calle, población, Alicante, España» (sin repetir la población). */
+/** Texto de búsqueda: «calle, población, España» (sin repetir la población). */
 export function textoBusqueda(direccion: string, poblacion: string): string {
   const d = direccion.trim();
-  const p = poblacion.trim();
+  const p = sinParentesis(poblacion);
   const partes = [d];
   if (p && !d.toLowerCase().includes(p.toLowerCase())) partes.push(p);
   partes.push("España");
   return partes.join(", ");
 }
 
+/** «El Realengo (Crevillente)» → «El Realengo, Crevillente» (los buscadores no entienden los paréntesis). */
+export const sinParentesis = (t: string) => t.trim().replace(/\s*\((.+)\)\s*$/, ", $1");
+
+const normal = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9/ ]+/g, " ").replace(/\s+/g, " ").trim();
+
+/** Nombres que valen para la población: «El Realengo (Crevillente)» → ["el realengo", "crevillente"]. */
+export function nombresPoblacion(poblacion: string): string[] {
+  const m = poblacion.match(/^(.*?)\s*\((.+)\)\s*$/);
+  const partes = m ? [m[1], m[2]] : [poblacion];
+  return partes.map(normal).filter((x) => x.length >= 2);
+}
+
+/**
+ * ¿El municipio del resultado es la población que escribió el cliente? Admite los nombres dobles y en valenciano
+ * («Elx/Elche», «Crevillent» por «Crevillente», «Alacant/Alicante»): basta con que empiecen igual (5 letras).
+ */
+export function mismaPoblacion(pedida: string[], encontrada: Array<string | null | undefined>): boolean {
+  const opciones = encontrada.filter(Boolean).flatMap((x) => normal(x!).split("/").map((y) => y.trim())).filter(Boolean);
+  return pedida.some((p) =>
+    opciones.some((o) => {
+      const n = Math.min(5, p.length, o.length);
+      return o === p || (n >= 3 && o.slice(0, n) === p.slice(0, n) && (o.startsWith(p) || p.startsWith(o) || n === 5));
+    }),
+  );
+}
+
+type CandidatoCC = { lat?: number; lng?: number; muni?: string; poblacion?: string; address?: string; tip_via?: string; portalNumber?: number; type?: string };
+
+const capitalizar = (t: string) => t.toLowerCase().replace(/(^|[\s/(-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
+
+async function cartociudad(direccion: string, poblacion: string, deps: DepsRutas): Promise<Lugar | null> {
+  const u = new URL("https://www.cartociudad.es/geocoder/api/geocoder/candidates");
+  u.searchParams.set("q", `${direccion.trim()}, ${sinParentesis(poblacion)}`);
+  u.searchParams.set("limit", "15");
+  const j = (await pedir(u.toString(), deps)) as CandidatoCC[];
+  const pedida = nombresPoblacion(poblacion);
+  for (const c of Array.isArray(j) ? j : []) {
+    const p = { lat: Number(c.lat), lng: Number(c.lng) };
+    if (!esPunto(p) || (p.lat === 0 && p.lng === 0) || !enZona(p)) continue;
+    if (!mismaPoblacion(pedida, [c.muni, c.poblacion])) continue;
+    return { ...p, etiqueta: capitalizar(`${c.address ?? direccion}`), fuente: "cartociudad" };
+  }
+  return null;
+}
+
+type RasgoPhoton = { geometry?: { coordinates?: [number, number] }; properties?: Record<string, string | undefined> };
+
+async function photon(q: string, deps: DepsRutas, valido: (p: Record<string, string | undefined>) => boolean): Promise<Lugar | null> {
+  const u = new URL("https://photon.komoot.io/api/");
+  u.searchParams.set("q", q);
+  u.searchParams.set("limit", "10");
+  u.searchParams.set("lat", String(CENTRO_ZONA.lat));
+  u.searchParams.set("lon", String(CENTRO_ZONA.lng));
+  u.searchParams.set("bbox", `${CAJA.oeste},${CAJA.sur},${CAJA.este},${CAJA.norte}`);
+  const j = (await pedir(u.toString(), deps, { headers: { "User-Agent": deps.agente ?? "cristaleriabv-visitas/1.0" } })) as { features?: RasgoPhoton[] };
+  for (const f of j.features ?? []) {
+    const c = f.geometry?.coordinates;
+    const pr = f.properties ?? {};
+    if (!c) continue;
+    const p = { lat: c[1], lng: c[0] };
+    if (!esPunto(p) || !enZona(p) || !valido(pr)) continue;
+    const etiqueta = [[pr.street ?? pr.name, pr.housenumber].filter(Boolean).join(" "), pr.city ?? pr.name].filter(Boolean).join(", ");
+    return { ...p, etiqueta: etiqueta || q, fuente: "photon" };
+  }
+  return null;
+}
+
+async function nominatim(q: string, deps: DepsRutas): Promise<Lugar | null> {
+  const u = new URL("https://nominatim.openstreetmap.org/search");
+  u.searchParams.set("format", "jsonv2");
+  u.searchParams.set("countrycodes", "es");
+  u.searchParams.set("limit", "1");
+  u.searchParams.set("viewbox", VIEWBOX);
+  u.searchParams.set("q", q);
+  const j = (await pedir(u.toString(), deps, {
+    headers: { "User-Agent": deps.agente ?? "cristaleriabv-visitas/1.0", "Accept-Language": "es" },
+  })) as Array<{ lat?: string; lon?: string; display_name?: string }>;
+  const r = j?.[0];
+  const p = r ? { lat: Number(r.lat), lng: Number(r.lon) } : null;
+  return p && esPunto(p) ? { ...p, etiqueta: r?.display_name ?? q, fuente: "nominatim" } : null;
+}
+
+async function intentar<T>(nombre: string, f: () => Promise<T | null>): Promise<T | null> {
+  try {
+    return await f();
+  } catch (e) {
+    console.warn(`[visitas] geocodificar ${nombre}:`, (e as Error).message);
+    return null;
+  }
+}
+
 export async function geocodificar(direccion: string, poblacion: string, deps: DepsRutas = {}): Promise<Lugar | null> {
   const q = textoBusqueda(direccion, poblacion);
+  const pedida = nombresPoblacion(poblacion);
   if (deps.orsKey) {
-    try {
+    const r = await intentar("ORS", async () => {
       const u = new URL("https://api.openrouteservice.org/geocode/search");
       u.searchParams.set("text", q);
       u.searchParams.set("boundary.country", "ES");
       u.searchParams.set("focus.point.lat", String(CENTRO_ZONA.lat));
       u.searchParams.set("focus.point.lon", String(CENTRO_ZONA.lng));
       u.searchParams.set("size", "1");
-      const j = (await pedir(u.toString(), deps, { headers: { Authorization: deps.orsKey } })) as {
+      const j = (await pedir(u.toString(), deps, { headers: { Authorization: deps.orsKey! } })) as {
         features?: Array<{ geometry?: { coordinates?: [number, number] }; properties?: { label?: string } }>;
       };
       const f = j.features?.[0];
       const c = f?.geometry?.coordinates;
-      if (c && esPunto({ lat: c[1], lng: c[0] })) return { lat: c[1], lng: c[0], etiqueta: f?.properties?.label ?? q, fuente: "ors" };
-    } catch (e) {
-      console.warn("[visitas] geocodificar ORS:", (e as Error).message);
-    }
+      return c && esPunto({ lat: c[1], lng: c[0] }) ? { lat: c[1], lng: c[0], etiqueta: f?.properties?.label ?? q, fuente: "ors" as const } : null;
+    });
+    if (r) return r;
   }
-  try {
-    const u = new URL("https://nominatim.openstreetmap.org/search");
-    u.searchParams.set("format", "jsonv2");
-    u.searchParams.set("countrycodes", "es");
-    u.searchParams.set("limit", "1");
-    u.searchParams.set("viewbox", VIEWBOX);
-    u.searchParams.set("q", q);
-    const j = (await pedir(u.toString(), deps, {
-      headers: { "User-Agent": deps.agente ?? "cristaleriabv-visitas/1.0", "Accept-Language": "es" },
-    })) as Array<{ lat?: string; lon?: string; display_name?: string }>;
-    const r = j?.[0];
-    const p = r ? { lat: Number(r.lat), lng: Number(r.lon) } : null;
-    if (p && esPunto(p)) return { ...p, etiqueta: r?.display_name ?? q, fuente: "nominatim" };
-  } catch (e) {
-    console.warn("[visitas] geocodificar Nominatim:", (e as Error).message);
-  }
-  return null;
+  return (
+    (await intentar("CartoCiudad", () => cartociudad(direccion, poblacion, deps))) ??
+    (await intentar("Photon", () => photon(q, deps, (p) => Boolean(p.street ?? p.name) && mismaPoblacion(pedida, [p.city, p.district, p.locality, p.county])))) ??
+    (await intentar("Nominatim", () => nominatim(q, deps))) ??
+    // Última opción: el centro de la población, para no bloquear la reserva por la calle.
+    (await intentar<Lugar>("Photon (población)", async () => {
+      const r = await photon(`${sinParentesis(poblacion)}, España`, deps, (p) =>
+        ["city", "town", "village", "district", "locality"].includes(p.type ?? "") && mismaPoblacion(pedida, [p.name, p.city]));
+      return r ? { ...r, etiqueta: `${capitalizar(poblacion.trim())} (aproximado)`, fuente: "poblacion" as const } : null;
+    }))
+  );
+}
+
+/** Dirección de un punto (para «Usar mi ubicación»): calle y número, y población. */
+export async function direccionDe(p: Punto, deps: DepsRutas = {}): Promise<{ direccion: string; poblacion: string } | null> {
+  if (!esPunto(p) || !enZona(p)) return null;
+  type Direccion = { direccion: string; poblacion: string };
+  const cc = await intentar<Direccion>("CartoCiudad inversa", async () => {
+    const u = new URL("https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode");
+    u.searchParams.set("lat", String(p.lat));
+    u.searchParams.set("lon", String(p.lng));
+    const c = (await pedir(u.toString(), deps)) as CandidatoCC | null;
+    if (!c?.address) return null;
+    const calle = capitalizar([c.tip_via, c.address].filter(Boolean).join(" "));
+    const poblacion = capitalizar((c.muni ?? c.poblacion ?? "").split("/").at(-1)!.trim());
+    return poblacion ? { direccion: [calle, c.portalNumber].filter((x) => x !== undefined && x !== null && x !== 0).join(" "), poblacion } : null;
+  });
+  if (cc) return cc;
+  const ph = await intentar<Direccion>("Photon inversa", async () => {
+    const u = new URL("https://photon.komoot.io/reverse");
+    u.searchParams.set("lat", String(p.lat));
+    u.searchParams.set("lon", String(p.lng));
+    const j = (await pedir(u.toString(), deps, { headers: { "User-Agent": deps.agente ?? "cristaleriabv-visitas/1.0" } })) as { features?: RasgoPhoton[] };
+    const pr = j.features?.[0]?.properties;
+    const calle = pr?.street ?? (pr?.type === "street" ? pr?.name : undefined);
+    if (!pr || !calle || !pr.city) return null;
+    return { direccion: [calle, pr.housenumber].filter(Boolean).join(" "), poblacion: pr.city };
+  });
+  return ph;
 }
 
 /** Distancia en línea recta (km). */
