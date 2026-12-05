@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.41.2] - 2026-12-05
+
+Objetivo: Reservas web: direcciones que se encuentran y «usar mi ubicación»
+
+### Cambiado
+- Visitas: direcciones sin Nominatim y «usar mi ubicación» ([#97](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/97))
+
 ## [1.41.1] - 2026-12-05
 
 Objetivo: Simulador: código de las fotos por color (faltaba en la 1.41.0)
