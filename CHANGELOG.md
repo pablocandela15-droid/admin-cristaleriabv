@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.40.3] - 2026-12-05
+
+Objetivo: Fotos HEIC del iPhone en el «Probar» del simulador
+
+### Cambiado
+- Simulador: fotos HEIC del iPhone en «Probar» con cualquier navegador ([1d544a4](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/1d544a425657a89553cf73eae31493ce00f57e7e))
+
 ## [1.40.2] - 2026-12-05
 
 Objetivo: Mapa de visitas más moderno y vista Mapa más limpia
