@@ -13,9 +13,9 @@ vi.mock("https://esm.sh/@supabase/supabase-js@2.57.4", () => ({ createClient: vi
 import { filasCatalogo } from "../../../conocimiento/filas.mjs";
 import {
   catalogoParaWeb, cuerpoEdicion, fotoDeFila, fotosOfrecidas, manejarSimulador, MODELO_IMAGEN_POR_DEFECTO, validarGenerar,
-  type DependenciasSimulador, type FotoCatalogo, type Reserva,
+  vistasPendientes, type DependenciasSimulador, type FotoCatalogo, type Reserva, type VistaColor,
 } from "../logica.ts";
-import { fichaProducto, leerEscena, promptEdicion, tamanoSalida, veredicto, type Escena } from "../prompt.ts";
+import { fichaProducto, leerEscena, promptAcabado, promptEdicion, tamanoSalida, veredicto, type Escena } from "../prompt.ts";
 
 const CATALOGO = JSON.parse(readFileSync(resolve(__dirname, "../../../conocimiento/profiltek--catalogo-seleccion-2026-27.json"), "utf8"));
 const FOTOS: FotoCatalogo[] = filasCatalogo(CATALOGO).map((f: Record<string, unknown>) => fotoDeFila(f)!);
@@ -139,7 +139,7 @@ describe("prompt", () => {
 
 // ─── La función entera, con OpenAI simulado ─────────────────────────────────
 
-function preparar(opciones: { activo?: boolean; reserva?: Reserva; escena?: Escena | null; imagen?: { status: number; cuerpo: unknown }[]; clave?: string } = {}) {
+function preparar(opciones: { activo?: boolean; reserva?: Reserva; escena?: Escena | null; imagen?: { status: number; cuerpo: unknown }[]; clave?: string; vistas?: VistaColor[]; ocupadas?: string[] } = {}) {
   const llamadas: { url: string; cuerpo: Record<string, unknown> | null }[] = [];
   const respuestasImagen = [...(opciones.imagen ?? [{ status: 200, cuerpo: { data: [{ b64_json: "Z".repeat(2000) }], usage: { input_tokens: 3000, output_tokens: 6000 } } }])];
   const fetchFalso = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
@@ -159,6 +159,8 @@ function preparar(opciones: { activo?: boolean; reserva?: Reserva; escena?: Esce
   });
   const registrar = vi.fn(async () => {});
   const marcar = vi.fn(async () => {});
+  const reclamar = vi.fn(async (modelo: string, color: string, _origen: string) => !(opciones.ocupadas ?? []).includes(`${modelo}|${color}`));
+  const guardar = vi.fn(async (_m: string, _c: string, jpeg: Uint8Array | null, _t: unknown, _e: string | null) => (jpeg ? "https://sb/vista.jpg" : null));
   const reservar = vi.fn(async () => opciones.reserva ?? ({ ok: true, id: 7, modelo: MODELO_IMAGEN_POR_DEFECTO, calidad: "high" } as Reserva));
   const deps: DependenciasSimulador = {
     clave: opciones.clave ?? "sk-test",
@@ -174,8 +176,10 @@ function preparar(opciones: { activo?: boolean; reserva?: Reserva; escena?: Esce
     reservar,
     marcar,
     registrar,
+    autorizarServidor: (req) => (req.headers.get("x-ocr-secret") === "secreto" ? null : new Response("{}", { status: 401 })),
+    vistas: { listar: async () => opciones.vistas ?? [], reclamar, guardar },
   };
-  return { deps, llamadas, registrar, marcar, reservar };
+  return { deps, llamadas, registrar, marcar, reservar, reclamar, guardar };
 }
 
 const pedir = (cuerpo: unknown, cabeceras: Record<string, string> = {}) =>
@@ -276,5 +280,76 @@ describe("manejarSimulador", () => {
   it("sin clave de OpenAI, para el visitante es como apagado", async () => {
     const { deps } = preparar({ clave: "" });
     expect(await (await manejarSimulador(generar(), deps)).json()).toMatchObject({ ok: false, motivo: "apagado" });
+  });
+});
+
+// ─── Vistas por color ───────────────────────────────────────────────────────
+
+describe("vistas por color", () => {
+  const modeloDe = (fotoId: string) => foto(fotoId).modelo;
+
+  it("faltan los acabados de cada modelo que no tienen foto real ni vista hecha", () => {
+    const pend = vistasPendientes(FOTOS, []);
+    const sa310 = modeloDe("profiltek-sa310-negro");
+    const colores = pend.filter((p) => p.modelo.id === sa310.id).map((p) => p.color);
+    expect(colores).toEqual(["plata"]);
+    const hecha: VistaColor = { modelo_id: sa310.id, color: "plata", estado: "ok", url: "https://sb/a.jpg", ancho: 1024, alto: 1536 };
+    expect(vistasPendientes(FOTOS, [hecha]).some((p) => p.modelo.id === sa310.id)).toBe(false);
+    // Una con error se vuelve a intentar.
+    expect(vistasPendientes(FOTOS, [{ ...hecha, estado: "error", url: null }]).some((p) => p.modelo.id === sa310.id)).toBe(true);
+  });
+
+  it("el catálogo de la web lleva las vistas hechas, no las que fallaron ni las de colores con foto real", () => {
+    const sa310 = modeloDe("profiltek-sa310-negro");
+    const vistas: VistaColor[] = [
+      { modelo_id: sa310.id, color: "plata", estado: "ok", url: "https://sb/plata.jpg", ancho: 1024, alto: 1536 },
+      { modelo_id: sa310.id, color: "negro", estado: "ok", url: "https://sb/negro.jpg", ancho: 1024, alto: 1536 },
+      { modelo_id: sa310.id, color: "oro", estado: "error", url: null, ancho: null, alto: null },
+    ];
+    const m = catalogoParaWeb(FOTOS, vistas).find((x) => x.id === sa310.id)!;
+    expect(m.vistas).toEqual([{ color: "plata", url: "https://sb/plata.jpg", ancho: 1024, alto: 1536 }]);
+    expect(catalogoParaWeb(FOTOS).every((x) => x.vistas.length === 0)).toBe(true);
+  });
+
+  it("el prompt cambia solo el metal de la mampara", () => {
+    const p = promptAcabado(modeloDe("profiltek-sa310-negro"), "negro", "plata");
+    expect(p).toMatch(/Current finish of the metal: Negro mate/);
+    expect(p).toMatch(/New finish: Plata/);
+    expect(p).toMatch(/pixel-identical/);
+  });
+
+  it("sin la cabecera del servidor no genera nada", async () => {
+    const { deps, llamadas } = preparar();
+    expect((await manejarSimulador(pedir({ accion: "vista" }), deps)).status).toBe(401);
+    expect(llamadas.length).toBe(0);
+  });
+
+  it("genera el siguiente color que falta a partir de la foto real y la guarda", async () => {
+    const pend = vistasPendientes(FOTOS, []);
+    const { deps, llamadas, guardar, registrar } = preparar({ ocupadas: [`${pend[0].modelo.id}|${pend[0].color}`] });
+    const res = await manejarSimulador(pedir({ accion: "vista" }, { "x-ocr-secret": "secreto" }), deps);
+    const datos = await res.json();
+    expect(res.status).toBe(200);
+    // La primera estaba cogida por otra llamada: hace la segunda.
+    expect(datos).toMatchObject({ ok: true, modelo: pend[1].modelo.id, color: pend[1].color, url: "https://sb/vista.jpg" });
+    const edicion = llamadas.find((l) => l.url.endsWith("/images/edits"))!.cuerpo!;
+    expect((edicion.images as unknown[]).length).toBe(1);
+    expect(String(edicion.prompt)).toContain("ONLY change is the finish");
+    expect(guardar).toHaveBeenCalledWith(pend[1].modelo.id, pend[1].color, expect.any(Uint8Array), expect.objectContaining({ ancho: expect.any(Number) }), null);
+    expect((registrar.mock.calls[0] as unknown[])[1]).toMatchObject({ disparador: "vistas" });
+  });
+
+  it("si OpenAI falla, la marca como error", async () => {
+    const { deps, guardar } = preparar({ imagen: [{ status: 500, cuerpo: { error: { message: "boom" } } }] });
+    const res = await manejarSimulador(pedir({ accion: "vista" }, { "x-ocr-secret": "secreto" }), deps);
+    expect(res.status).toBe(502);
+    expect(guardar).toHaveBeenCalledWith(expect.any(String), expect.any(String), null, null, expect.any(String));
+  });
+
+  it("si no falta ninguna, no gasta", async () => {
+    const vistas = vistasPendientes(FOTOS, []).map((p) => ({ modelo_id: p.modelo.id, color: p.color, estado: "ok" as const, url: "u", ancho: 1, alto: 1 }));
+    const { deps, llamadas } = preparar({ vistas });
+    expect(await (await manejarSimulador(pedir({ accion: "vista" }, { "x-ocr-secret": "secreto" }), deps)).json()).toEqual({ ok: true, pendientes: 0 });
+    expect(llamadas.length).toBe(0);
   });
 });
