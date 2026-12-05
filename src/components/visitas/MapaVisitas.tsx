@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Home, MapPinOff } from "lucide-react";
+import { CalendarX2, Home, MapPinOff } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fechaCorta, hm, textoKm, textoMinutos, type RutasVisitas, type Visita } from "@/hooks/useVisitas";
 import { colorDia, tramoDeLlegada } from "./calendario";
@@ -10,7 +10,12 @@ import { colorDia, tramoDeLlegada } from "./calendario";
  * Mapa de la semana: cada visita como un número del color de su día (1, 2, 3… en orden de hora), el taller y la ruta
  * de cada día (por carretera si OSRM responde; si no, en línea recta). Al lado (debajo en el móvil), la ruta de cada
  * día con los km y minutos de cada tramo. Pulsar una visita (en el mapa o en la lista) abre su ficha.
+ * Fondo: el mapa Voyager de CARTO (limpio y en colores suaves), gratis y sin clave.
  */
+const ATRIBUCION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noreferrer">CARTO</a>';
+const FONDO = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+
 export function MapaVisitas({
   dias, porDia, rutas, cargando, errorRutas, onAbrir,
 }: {
@@ -34,12 +39,14 @@ export function MapaVisitas({
   // El mapa se crea una vez y se destruye al salir.
   useEffect(() => {
     if (!caja.current || mapa.current) return;
-    const m = L.map(caja.current, { zoomControl: true, attributionControl: true, scrollWheelZoom: false });
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 18,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
+    const m = L.map(caja.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
+    L.control.zoom({ position: "bottomright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(m);
+    L.tileLayer(FONDO, {
+      maxZoom: 19,
+      subdomains: "abcd",
+      attribution: ATRIBUCION,
     }).addTo(m);
-    m.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a>');
+    m.attributionControl.setPrefix(false);
     m.setView([38.27, -0.7], 10);
     capa.current = L.layerGroup().addTo(m);
     mapa.current = m;
@@ -82,7 +89,9 @@ export function MapaVisitas({
         ...(origen ? [[origen.lat, origen.lng] as [number, number]] : []),
       ];
       if (linea.length >= 2) {
-        L.polyline(linea, { color, weight: 4, opacity: 0.75, dashArray: ruta?.trazado ? undefined : "6 8" }).addTo(g);
+        // Halo blanco debajo para que la ruta se lea sobre cualquier fondo.
+        L.polyline(linea, { color: "#ffffff", weight: 8, opacity: 0.8, interactive: false, dashArray: ruta?.trazado ? undefined : "6 8" }).addTo(g);
+        L.polyline(linea, { color, weight: 4.5, opacity: 0.95, lineCap: "round", lineJoin: "round", dashArray: ruta?.trazado ? undefined : "6 8" }).addTo(g);
       }
       lista.forEach((v, i) => {
         if (v.lat === null || v.lng === null) return;
@@ -102,7 +111,7 @@ export function MapaVisitas({
         puntos.push([v.lat, v.lng]);
       });
     }
-    if (puntos.length > 1) m.fitBounds(L.latLngBounds(puntos), { padding: [32, 32], maxZoom: 14 });
+    if (puntos.length > 1) m.fitBounds(L.latLngBounds(puntos), { padding: [40, 40], maxZoom: 14 });
     else if (puntos.length === 1) m.setView(puntos[0], 13);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firma]);
@@ -122,17 +131,23 @@ export function MapaVisitas({
         </div>
       )}
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="relative isolate z-0 self-start overflow-hidden rounded-xl border bg-muted lg:sticky lg:top-4">
-          <div ref={caja} className="h-[clamp(18rem,58dvh,40rem)] w-full" role="region" aria-label="Mapa de las visitas" />
-          {!conVisitas.length && (
-            <p className="absolute inset-x-3 top-3 z-[500] rounded-lg bg-background/95 p-3 text-sm text-muted-foreground shadow">
-              No hay visitas esta semana.
-            </p>
+      <div className={`grid gap-4 ${conVisitas.length ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}>
+        <div className="relative isolate z-0 self-start overflow-hidden rounded-2xl border bg-muted shadow-sm lg:sticky lg:top-4">
+          <div ref={caja} className="mapa-visitas h-[clamp(18rem,62dvh,42rem)] w-full" role="region" aria-label="Mapa de las visitas" />
+          {!conVisitas.length && !cargando && (
+            <div className="pointer-events-none absolute inset-0 z-[500] flex items-center justify-center bg-background/30 p-4">
+              <div className="flex max-w-xs items-center gap-3 rounded-2xl border bg-background/95 px-4 py-3 shadow-lg backdrop-blur">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted"><CalendarX2 className="h-5 w-5 text-muted-foreground" aria-hidden /></span>
+                <div>
+                  <p className="text-sm font-semibold">No hay visitas esta semana</p>
+                  <p className="text-xs text-muted-foreground">Cambia de semana o apunta una visita nueva.</p>
+                </div>
+              </div>
+            </div>
           )}
         </div>
 
-        <div className="grid content-start gap-3 md:grid-cols-2 lg:grid-cols-1">
+        <div className={`grid content-start gap-3 md:grid-cols-2 lg:grid-cols-1 ${conVisitas.length ? "" : "hidden"}`}>
           {errorRutas && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 md:col-span-2 lg:col-span-1 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">No se han podido calcular los km: {errorRutas}</p>}
           {visibles.map((fecha) => (
             <RutaDelDia key={fecha} fecha={fecha} lista={(porDia.get(fecha) ?? []).filter((v) => v.estado !== "cancelada")} rutas={rutas} cargando={cargando} onAbrir={onAbrir} />

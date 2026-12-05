@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.40.2] - 2026-12-05
+
+Objetivo: Mapa de visitas más moderno y vista Mapa más limpia
+
+### Cambiado
+- Visitas: mapa más moderno y vista Mapa más limpia ([#92](https://github.com/pablocandela15-droid/admin-cristaleriabv/pull/92))
+
 ## [1.40.1] - 2026-12-05
 
 Objetivo: El chat de la web contesta en el idioma del cliente (inglés incluido)
