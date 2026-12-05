@@ -8,7 +8,8 @@
 //     España), Photon y Nominatim (OpenStreetMap), en ese orden; tiempos con
 //     el servidor público de OSRM. Son gratis pero sin garantía: para un uso
 //     así (unas pocas reservas al día) basta. Nominatim bloquea a menudo las
-//     IPs de la nube (HTTP 403), por eso va el último.
+//     IPs de la nube (HTTP 403), por eso va el último; Photon, también a
+//     menudo. CartoCiudad es el que responde desde Supabase.
 //   · Si no se encuentra la calle, el centro de la población (aproximado):
 //     la reserva no se bloquea por una calle mal escrita.
 //   · Si todo falla, una estimación por distancia en línea recta (×1,3 por
@@ -115,6 +116,28 @@ async function cartociudad(direccion: string, poblacion: string, deps: DepsRutas
   return null;
 }
 
+/** Centro de una población o pedanía con CartoCiudad: busca el lugar y pide sus coordenadas. */
+async function centroCartociudad(poblacion: string, deps: DepsRutas): Promise<Lugar | null> {
+  const base = "https://www.cartociudad.es/geocoder/api/geocoder/";
+  const pedida = nombresPoblacion(poblacion);
+  const u = new URL(base + "candidates");
+  u.searchParams.set("q", sinParentesis(poblacion));
+  u.searchParams.set("limit", "10");
+  const j = (await pedir(u.toString(), deps)) as Array<CandidatoCC & { id?: string }>;
+  const lugares = (Array.isArray(j) ? j : []).filter((c) =>
+    c.id && (c.type === "poblacion" || c.type === "Municipio") &&
+    mismaPoblacion(pedida, [c.muni, (c.address ?? "").split(",")[0]]));
+  for (const c of lugares.slice(0, 4)) {
+    const f = new URL(base + "find");
+    f.searchParams.set("id", c.id!);
+    f.searchParams.set("type", c.type!);
+    const r = (await pedir(f.toString(), deps)) as CandidatoCC | null;
+    const p = { lat: Number(r?.lat), lng: Number(r?.lng) };
+    if (esPunto(p) && enZona(p)) return { ...p, etiqueta: `${capitalizar(poblacion.trim())} (aproximado)`, fuente: "poblacion" };
+  }
+  return null;
+}
+
 type RasgoPhoton = { geometry?: { coordinates?: [number, number] }; properties?: Record<string, string | undefined> };
 
 async function photon(q: string, deps: DepsRutas, valido: (p: Record<string, string | undefined>) => boolean, soloLugares = false): Promise<Lugar | null> {
@@ -187,6 +210,7 @@ export async function geocodificar(direccion: string, poblacion: string, deps: D
     (await intentar("Photon", () => photon(q, deps, (p) => Boolean(p.street ?? p.name) && mismaPoblacion(pedida, [p.city, p.district, p.locality, p.county])))) ??
     (await intentar("Nominatim", () => nominatim(q, deps))) ??
     // Última opción: el centro de la población, para no bloquear la reserva por la calle.
+    (await intentar("CartoCiudad (población)", () => centroCartociudad(poblacion, deps))) ??
     (await intentar<Lugar>("Photon (población)", async () => {
       // Solo pueblos, barrios y pedanías («Crevillente» encuentra «Crevillent»; con «, España» salían canales y carreteras).
       const r = await photon(sinParentesis(poblacion), deps, (p) =>
