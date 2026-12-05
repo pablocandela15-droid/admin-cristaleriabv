@@ -466,3 +466,44 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
 .leaflet-container {
   font-family: "Inter Variable", system-ui, sans-serif;
 }
+.mapa-visitas.leaflet-container {
+  background: hsl(var(--muted));
+}
+.mapa-visitas .leaflet-bar {
+  overflow: hidden;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+}
+.mapa-visitas .leaflet-bar a {
+  height: 38px;
+  width: 38px;
+  line-height: 36px;
+  border-bottom-color: hsl(var(--border));
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-weight: 500;
+}
+.mapa-visitas .leaflet-bar a:hover {
+  background: hsl(var(--muted));
+}
+.mapa-visitas .leaflet-control-attribution {
+  border-top-left-radius: 8px;
+  background: hsl(var(--background) / 0.8);
+  color: hsl(var(--muted-foreground));
+  font-size: 10px;
+}
+.mapa-visitas .leaflet-control-attribution a {
+  color: inherit;
+}
+.mapa-visitas .leaflet-tooltip {
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.15);
+  padding: 6px 10px;
+}
+.mapa-visitas .leaflet-tooltip-top::before {
+  border-top-color: hsl(var(--background));
+}
