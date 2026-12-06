@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.42.0] - 2026-12-06
+
+Objetivo: Chat de facturas: diseño nuevo, tablas de verdad, archivos adjuntos y dictado por voz
+
+### Añadido
+- Chat: rediseño del chat de facturas, con archivos adjuntos y dictado por voz ([50ecd91](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/50ecd9108fe2fa863047872562b90bb127ed4037))
+
 ## [1.41.6] - 2026-12-06
 
 Objetivo: El chat de la web recuerda lo pedido en toda la conversación
