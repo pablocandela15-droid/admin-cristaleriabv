@@ -27,6 +27,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: h.invoke } } }));
 vi.mock("@/lib/proyectos/conversaciones", async () => ({
   tituloConversacion: (await vi.importActual<typeof import("@/lib/proyectos/conversaciones")>("@/lib/proyectos/conversaciones")).tituloConversacion,
+  grupoDeFecha: (await vi.importActual<typeof import("@/lib/proyectos/conversaciones")>("@/lib/proyectos/conversaciones")).grupoDeFecha,
   listarConversaciones: h.conv.listar,
   cargarConversacion: h.conv.cargar,
   guardarConversacion: h.conv.guardar,
@@ -272,7 +273,9 @@ describe("chat", () => {
     fireEvent.change(screen.getByLabelText("Pregunta"), { target: { value: "¿Manillas   VBH?" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
     await waitFor(() => expect(h.conv.guardar).toHaveBeenCalledTimes(1));
-    expect(h.conv.guardar).toHaveBeenLastCalledWith(null, [{ rol: "usuario", texto: "¿Manillas   VBH?" }, { rol: "asistente", texto: "Hola.", fuentes: [] }], "¿Manillas VBH?");
+    // Cada mensaje se guarda con su hora (la que se enseña debajo de la burbuja).
+    const hora = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/);
+    expect(h.conv.guardar).toHaveBeenLastCalledWith(null, [{ rol: "usuario", texto: "¿Manillas   VBH?", hora }, { rol: "asistente", texto: "Hola.", fuentes: [], hora }], "¿Manillas VBH?");
     fireEvent.change(screen.getByLabelText("Pregunta"), { target: { value: "¿Y con llave?" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
     await waitFor(() => expect(h.conv.guardar).toHaveBeenCalledTimes(2));
