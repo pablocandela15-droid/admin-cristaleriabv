@@ -5,7 +5,7 @@ import { TableRow, TableCell } from "@/components/ui/table";
 import { AyudaPopover } from "@/components/AyudaPopover";
 import { Button } from "@/components/ui/button";
 import { Pencil, AlertCircle, Check, X } from "lucide-react";
-import { formatCantidadLinea, formatImporte, formatNumero, precioAnomalo, valorSinDescuento } from "./formatters";
+import { formatCantidadLinea, formatImporte, formatNumero, precioAnomalo, valorSinDescuento, formatPrecioUnitario } from "./formatters";
 import { normalizarUnidadFactura } from "./unidad";
 import { esLineaRegalo } from "@/lib/facturas/resumenCompras";
 
@@ -163,7 +163,7 @@ export const FilaProducto = ({
           </div>
           <div className="flex gap-2 items-center">
             <span className="w-14 shrink-0 text-sm text-muted-foreground">P. Unit:</span>
-            <Input className="h-11 w-full text-base md:text-base" type="number" inputMode="decimal" step="0.01" value={precioUnitario} onChange={(e) => setPrecioUnitario(e.target.value)} aria-label="Precio unitario" />
+            <Input className="h-11 w-full text-base md:text-base" type="number" inputMode="decimal" step="any" value={precioUnitario} onChange={(e) => setPrecioUnitario(e.target.value)} aria-label="Precio unitario" />
           </div>
           <div className="flex gap-2 items-center">
             <span className="w-14 shrink-0 text-sm font-medium">Total:</span>
@@ -191,7 +191,7 @@ export const FilaProducto = ({
           <NombreLinea p={p} onAbrirProducto={onAbrirProducto} compacto className="min-w-0 break-words text-sm font-medium text-foreground" />
           <p className="text-muted-foreground">
             <span className={`[@container(min-width:30rem)]:hidden`}>
-              {formatCantidadLinea(p)} × {formatImporte(p.precio_unitario ?? null)}
+              {formatCantidadLinea(p)} × {formatPrecioUnitario(p.precio_unitario ?? null)}
               {p.categoria && " · "}
             </span>
             {p.categoria && <span title={`${p.categoria.ruta}${p.producto_canonico ? ` · ${p.producto_canonico}` : ""}`}>{p.categoria.nombre}</span>}
@@ -203,7 +203,7 @@ export const FilaProducto = ({
           )}
         </div>
         <span className={`hidden text-right text-sm tabular-nums text-muted-foreground [@container(min-width:30rem)]:block`}>{formatCantidadLinea(p)}</span>
-        <span className={`hidden text-right text-sm tabular-nums text-muted-foreground [@container(min-width:30rem)]:block`}>{formatImporte(p.precio_unitario ?? null)}</span>
+        <span className={`hidden text-right text-sm tabular-nums text-muted-foreground [@container(min-width:30rem)]:block`}>{formatPrecioUnitario(p.precio_unitario ?? null)}</span>
         <span className="flex items-center justify-end gap-1.5 whitespace-nowrap text-sm font-semibold tabular-nums text-foreground">
           {regalo && <InsigniaRegalo />}
           {hasAnomaly && <AyudaPopover etiqueta="Anomalía de precio" icono={<AlertCircle className="h-4 w-4 text-orange-600" aria-hidden="true" />}>Más del doble de lo que suele cobrar este proveedor (media {formatImporte(avgPrice ?? null)})</AyudaPopover>}
@@ -257,7 +257,7 @@ export const FilaProducto = ({
             )}
             {campo(
               "P. unitario",
-              <Input className="h-11 w-28 text-right text-base md:text-base" type="number" inputMode="decimal" step="0.01" value={precioUnitario} onChange={(e) => setPrecioUnitario(e.target.value)} />,
+              <Input className="h-11 w-28 text-right text-base md:text-base" type="number" inputMode="decimal" step="any" value={precioUnitario} onChange={(e) => setPrecioUnitario(e.target.value)} />,
             )}
             {campo(
               "Total",
@@ -305,7 +305,7 @@ export const FilaProducto = ({
       <TableCell className="py-2.5 text-right text-muted-foreground tabular-nums whitespace-nowrap">
         <div className="flex items-center justify-end gap-1.5">
           {hasAnomaly && <AyudaPopover etiqueta="Anomalía de precio" icono={<AlertCircle className="h-4 w-4 text-orange-500" aria-hidden="true" />}>Más del doble de lo que suele cobrar este proveedor (media {formatImporte(avgPrice ?? null)})</AyudaPopover>}
-          <span>{formatImporte(p.precio_unitario ?? null)}</span>
+          <span>{formatPrecioUnitario(p.precio_unitario ?? null)}</span>
         </div>
       </TableCell>
       <TableCell className="py-2.5 text-right font-semibold tabular-nums whitespace-nowrap text-foreground">
