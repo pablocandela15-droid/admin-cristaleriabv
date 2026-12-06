@@ -617,6 +617,18 @@ export interface Descuadre {
 const RATIO_LINEA_MAX = 1.02;   // total/(precio x cantidad) por encima => descuadre
 const RATIO_LINEA_MIN = 0.40;   // por debajo => descuadre (un dto del 15% es normal)
 const ABS_LINEA_MIN = 0.05;     // por debajo de 5 centimos de diferencia, da igual
+/**
+ * Lo que puede descuadrar una linea solo por el REDONDEO del precio impreso:
+ * media unidad de su ultimo decimal por unidad, mas 1 centimo (0,13 impreso
+ * x 20 = 2,60 frente a 2,68: el precio real era 0,1338). Igual que en SQL.
+ */
+export function toleranciaRedondeoPrecio(precio: number, cantidad: number): number {
+  const texto = String(precio);
+  const decimales = /e-(\d+)$/.test(texto)
+    ? Number(/e-(\d+)$/.exec(texto)![1])
+    : (texto.split(".")[1] ?? "").length;
+  return Math.abs(cantidad) * 0.5 * Math.pow(10, -decimales) + 0.01;
+}
 // Tolerancia de `suma de lineas = subtotal`. El 2 % relativo que habia aqui
 // fallaba justo donde mas duele: el 2 % de 2.488,11 EUR son 49,76 EUR, asi que
 // en un documento de esa base se colo una linea entera de 34,05 EUR (2 x 34,05
@@ -853,6 +865,7 @@ export function comprobarCuadre(datos: DocumentoExtraido): Descuadre[] {
     if (regla === "peso_cuadra" || regla === "peso_con_descuento") return;
     const esperado = l.precio_unitario * l.cantidad;
     if (Math.abs(esperado - l.total) <= ABS_LINEA_MIN) return;
+    if (Math.abs(esperado - l.total) <= toleranciaRedondeoPrecio(l.precio_unitario, l.cantidad)) return;
     const ratio = l.total / esperado;
     if (ratio > RATIO_LINEA_MAX || ratio < RATIO_LINEA_MIN) {
       out.push({

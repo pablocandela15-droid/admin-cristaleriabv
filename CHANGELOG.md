@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.43.1] - 2026-12-06
+
+Objetivo: Precio unitario con todos sus decimales y sin falsos «Línea mal»
+
+### Cambiado
+- Facturas: el precio unitario se guarda y se enseña con todos sus decimales ([1d7d8d9](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/1d7d8d9fe814adbccf9a2a544d6732278d02f8fb))
+
 ## [1.43.0] - 2026-12-06
 
 Objetivo: Secciones del panel sin título, con más espacio
