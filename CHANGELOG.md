@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.42.2] - 2026-12-06
+
+Objetivo: Diciembre sin los dos documentos vacíos
+
+### Cambiado
+- Facturas: borrar los dos documentos sin importe de diciembre ([affaf9a](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/affaf9ac1b8465a6df055b054bce4265ce015607))
+
 ## [1.42.1] - 2026-12-06
 
 Objetivo: Diciembre deja de mostrar listados de facturas de otros años
