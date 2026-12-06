@@ -1,4 +1,4 @@
-// Fotos del catálogo sin la marca en el nombre (supabase/migrations/20261206180000_fotos_catalogo_sin_marca.sql) y su
+// Fotos del catálogo sin la marca en el nombre (supabase/migrations/20261206190000_fotos_catalogo_sin_marca.sql) y su
 // vuelta atrás, contra un Postgres en memoria (PGlite) con las columnas que tocan. Nunca toca Supabase. Va dentro de
 // `npm run test:nucleo:db`.
 //
@@ -9,8 +9,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
-const MIGRACION = await readFile("supabase/migrations/20261206180000_fotos_catalogo_sin_marca.sql", "utf8");
-const ROLLBACK = await readFile("supabase/rollbacks/20261206180000_fotos_catalogo_sin_marca_ROLLBACK.sql", "utf8");
+const MIGRACION = await readFile("supabase/migrations/20261206190000_fotos_catalogo_sin_marca.sql", "utf8");
+const ROLLBACK = await readFile("supabase/rollbacks/20261206190000_fotos_catalogo_sin_marca_ROLLBACK.sql", "utf8");
 const CAT = "profiltek--catalogo-seleccion-2026-27";
 
 let comprobaciones = 0;

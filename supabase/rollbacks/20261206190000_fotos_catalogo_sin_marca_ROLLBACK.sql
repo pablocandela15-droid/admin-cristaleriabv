@@ -1,4 +1,4 @@
--- Vuelta atrás de 20261206180000_fotos_catalogo_sin_marca.sql: vuelve a los nombres con la marca.
+-- Vuelta atrás de 20261206190000_fotos_catalogo_sin_marca.sql: vuelve a los nombres con la marca.
 -- (La web redirige las rutas antiguas a las nuevas: si se vuelve atrás aquí, las fotos se siguen viendo.)
 
 update public.chat_fotos_conocimiento
