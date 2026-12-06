@@ -1,3 +1,4 @@
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { useEffect, useState } from "react";
 import { CalendarDays, Repeat, Settings2 } from "lucide-react";
 import { toast } from "sonner";
@@ -56,7 +57,7 @@ export default function Visitas() {
   return (
     <DashboardLayout>
       <div className="flex flex-col gap-2">
-        <h1 className="text-xl font-semibold">Visitas técnicas</h1>
+        <CabeceraPagina titulo="Visitas técnicas" />
         {!cargandoConfig && config === null ? (
           <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
             Falta aplicar la migración de Visitas técnicas en la base de datos (20261130140000_visitas_tecnicas).

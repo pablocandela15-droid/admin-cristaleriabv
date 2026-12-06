@@ -1,6 +1,7 @@
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { RefreshCw, Ticket } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { Button } from "@/components/ui/button";
 import { EstadoErrorCarga } from "@/components/EstadoErrorCarga";
@@ -31,18 +32,14 @@ export default function SuperAdminTickets() {
   return (
     <SuperAdminLayout>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-4" data-testid="tickets">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Ticket className="h-6 w-6 shrink-0 text-destructive sm:h-8 sm:w-8" aria-hidden="true" />
-            <div>
-              <h1 className="text-2xl font-bold">Tickets</h1>
-              <p className="text-sm text-muted-foreground">Peticiones de los usuarios del panel, analizadas por la IA.</p>
-            </div>
-          </div>
-          <Button variant="outline" className="h-11 gap-2" onClick={() => void tickets.refetch()} disabled={tickets.isFetching}>
-            <RefreshCw className={tickets.isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden="true" /> Actualizar
-          </Button>
-        </header>
+        <CabeceraPagina
+          titulo="Tickets"
+          acciones={
+            <Button variant="outline" className="h-11 gap-2" onClick={() => void tickets.refetch()} disabled={tickets.isFetching}>
+              <RefreshCw className={tickets.isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden="true" /> Actualizar
+            </Button>
+          }
+        />
 
         {tickets.error ? (
           <EstadoErrorCarga titulo="los tickets" error={tickets.error} onReintentar={() => void tickets.refetch()} />

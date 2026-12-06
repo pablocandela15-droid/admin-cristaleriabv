@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BarChart3, Mail, Send, Settings2, Users } from "lucide-react";
+import { BarChart3, Send, Settings2, Users } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
@@ -45,13 +45,7 @@ export default function Newsletter() {
   return (
     <DashboardLayout>
       <div ref={setRaiz} className="flex flex-col gap-2" style={alto ? { height: alto } : undefined}>
-        <CabeceraPagina
-          icono={<Mail />}
-          titulo="Newsletter"
-          descripcion="Correos a los clientes suscritos: crear, enviar y ver cómo funcionan."
-          acciones={<BotonAyuda seccion="newsletter" />}
-          className="mb-2"
-        />
+        <CabeceraPagina titulo="Newsletter" />
         <Tabs value={visible} onValueChange={(v) => setPestana(v as Pestana)} className="flex min-h-0 flex-1 flex-col gap-2 sm:gap-3">
           <PestanasPagina
             pestanas={[
@@ -60,7 +54,7 @@ export default function Newsletter() {
               { valor: "estadisticas", etiqueta: "Estadísticas", icono: <BarChart3 />, tour: "newsletter-pestana-estadisticas" },
               { valor: "configuracion", etiqueta: "Configuración", etiquetaCorta: "Ajustes", icono: <Settings2 />, tour: "newsletter-pestana-configuracion" },
             ]}
-            acciones={soloLectura ? <EtiquetaSoloLectura /> : undefined}
+            acciones={<>{soloLectura && <EtiquetaSoloLectura />}<BotonAyuda seccion="newsletter" /></>}
           />
           {puedeEditar && (
             <TabsContent value="crear" className={`${CONTENIDO_PESTANA} lg:flex lg:flex-col lg:overflow-hidden`}>
