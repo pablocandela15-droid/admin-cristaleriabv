@@ -35,7 +35,8 @@ export function filasCatalogo(cat) {
       modelo: m.nombre,
       atributos,
       palabras_clave: palabrasClave(m, f),
-      imagen: `/conocimiento/${cat.proveedor.toLowerCase()}/${f.id}.webp`,
+      // Por categoría, sin la marca del fabricante (no se le enseña al cliente, ni en la ruta de la foto).
+      imagen: `/conocimiento/${cat.categoria}/${f.id}.webp`,
       ancho: f.ancho ?? null,
       alto: f.alto ?? null,
       pagina: f.pagina ?? null,

@@ -28,7 +28,8 @@ describe("base de conocimiento", () => {
     expect(FOTOS.length).toBe(CATALOGO.fotos.length);
     for (const f of FOTOS) {
       expect(f.categoria).toBe("mamparas");
-      expect(f.url).toMatch(/^\/conocimiento\/profiltek\/[a-z0-9-]+\.webp$/);
+      expect(f.url).toMatch(/^\/conocimiento\/mamparas\/[a-z0-9-]+\.webp$/);
+      expect(f.url + f.id).not.toMatch(/profiltek/i);
       expect(f.apertura, f.id).toBeTruthy();
       expect(f.configuracion, f.id).toBeTruthy();
       expect(f.color, f.id).toBeTruthy();
