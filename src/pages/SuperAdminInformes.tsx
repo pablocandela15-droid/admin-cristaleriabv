@@ -321,13 +321,7 @@ export default function SuperAdminInformes() {
 
   return (
     <SuperAdminLayout>
-      <CabeceraPagina
-        tono="superadmin"
-        icono={<FileBarChart2 />}
-        titulo="Informes"
-        descripcion="Todos los informes del panel. Elige uno y su periodo para verlo y descargarlo."
-        className={cn("mb-3", elegido && "max-lg:hidden")}
-      />
+      <CabeceraPagina titulo="Informes" />
       <div ref={setRaiz} className="flex min-h-0 flex-col gap-3 lg:flex-row lg:gap-4" style={alto ? { height: alto } : undefined}>
         <aside
           aria-label="Lista de informes"

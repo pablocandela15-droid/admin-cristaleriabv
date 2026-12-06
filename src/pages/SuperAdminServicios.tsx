@@ -1,3 +1,4 @@
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -284,12 +285,9 @@ export default function SuperAdminServicios() {
   return (
     <SuperAdminLayout>
       <div ref={setRaiz} data-testid="servicios" className="flex min-w-0 flex-col gap-3" style={alto ? { height: alto } : undefined}>
-        <header className="flex min-w-0 shrink-0 flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <Server className="h-6 w-6 shrink-0 text-destructive sm:h-8 sm:w-8" aria-hidden="true" />
-            <h1 className="min-w-0 text-2xl font-bold text-foreground">Servicios</h1>
-          </div>
-          {disponible && (
+        <CabeceraPagina
+          titulo="Servicios"
+          acciones={disponible && (
             <Button
               type="button"
               variant="outline"
@@ -302,7 +300,7 @@ export default function SuperAdminServicios() {
               Actualizar
             </Button>
           )}
-        </header>
+        />
 
         {lecturas.data?.errorFuncion && (
           <p role="alert" className="flex shrink-0 items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">

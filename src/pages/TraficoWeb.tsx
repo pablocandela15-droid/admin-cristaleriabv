@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { format, subDays } from "date-fns";
-import { Activity, BarChart3 } from "lucide-react";
+import { BarChart3 } from "lucide-react";
 import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -128,10 +128,10 @@ export default function TraficoWeb() {
   return (
     <SuperAdminLayout>
       <div ref={setRaiz} className="flex flex-col gap-3" style={alto ? { height: alto } : undefined}>
-        {/* Título con el «?» del tour (como las demás secciones del Admin Panel); debajo, el periodo a la izquierda y
-            «Pesos por página» a la derecha, en una sola fila. El origen de los datos (Vercel Web Analytics, con
+        {/* Sin título visible (06/12/2026): el periodo a la izquierda y «Pesos por página» con el «?» del tour a la
+            derecha, en una sola fila. El origen de los datos (Vercel Web Analytics, con
             estimación de la transferencia) y la hora del último sync van en la línea discreta de debajo de las cifras. */}
-        <CabeceraPagina tono="superadmin" icono={<Activity />} titulo="Tráfico web" descripcion="Cuánta gente entra en la web y qué hace: páginas, origen y contactos." acciones={<BotonAyuda seccion="trafico_web" />} />
+        <CabeceraPagina titulo="Tráfico web" />
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div data-tour="trafico-filtros">
             <FiltrosTrafico proyecto={proyecto} onProyectoChange={setProyecto} dias={dias} onDiasChange={setDias} />
@@ -139,6 +139,7 @@ export default function TraficoWeb() {
           {/* `flex-wrap` (Fase 3): a 320 px «Pesos por página» se salía de la pantalla. */}
           <div className="flex flex-wrap items-center gap-2" data-tour="trafico-pesos">
             <EditorPesoPaginas puedeEditar={puedeEditar} />
+            <BotonAyuda seccion="trafico_web" />
           </div>
         </div>
 

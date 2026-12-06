@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Bot, Calculator, Clock, FileText, Globe, ImageUp, Images, Inbox } from "lucide-react";
+import { Bot, Calculator, Clock, FileText, ImageUp, Images, Inbox } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
@@ -50,7 +50,7 @@ const Web = () => {
 
   return (
     <DashboardLayout>
-      <CabeceraPagina icono={<Globe />} titulo="Web" descripcion="Fotos, tarifas, textos, asistente, simulador y presupuestos de la web de la cristalería." className="mb-3" />
+      <CabeceraPagina titulo="Web" />
       <Tabs value={activa} onValueChange={cambiar} className="flex flex-col">
         <PestanasPagina
           scrollEnMovil
