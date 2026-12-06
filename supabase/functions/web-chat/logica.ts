@@ -26,7 +26,7 @@
 //  así OpenAI lo reutiliza de su caché y responde antes.
 //
 //  Defensas: límites en la base (por huella de IP y hora, por día y gasto al
-//  mes: web_asistente_reservar), historial recortado (10 mensajes, 1200
+//  mes: web_asistente_reservar), historial recortado (20 mensajes, 1200
 //  caracteres; la pregunta, 600), reglas fijas que el panel no puede quitar y
 //  datos del negocio separados de las instrucciones. No guarda el texto de la
 //  conversación; el gasto va a ia_uso (función «web-chat»).
@@ -41,7 +41,7 @@ import {
 
 export const FUNCION = "web-chat";
 export const MODELO_POR_DEFECTO = "gpt-5.4-mini";
-export const MAX_HISTORIAL = 10;
+export const MAX_HISTORIAL = 20;
 export const MAX_MENSAJE = 1200;
 export const MAX_PREGUNTA = 600;
 export const MAX_INSTRUCCIONES = 4000;
