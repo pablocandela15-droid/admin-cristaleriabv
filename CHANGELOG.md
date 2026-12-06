@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.41.7] - 2026-12-06
+
+Objetivo: Diciembre deja de mostrar listados de facturas de otros años
+
+### Cambiado
+- Facturas: quitar de diciembre los listados que no eran facturas de ese mes ([a1348db](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/a1348dbce6a036bfc204b6ce2f4c80b1977a37d4))
+
 ## [1.41.5] - 2026-12-06
 
 Objetivo: Los listados de varias facturas ya no se cargan como una factura
