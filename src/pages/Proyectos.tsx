@@ -59,7 +59,7 @@ export default function Proyectos() {
   return (
     <DashboardLayout>
       <div className="flex flex-col gap-2">
-        <CabeceraPagina icono={<Briefcase />} titulo="Proyectos" descripcion="Obras con su cliente, presupuesto, facturas y beneficio." className="mb-2" />
+        <CabeceraPagina titulo="Proyectos" />
         {!cargandoConfig && config === null ? (
           <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
             Falta aplicar la migración de Proyectos en la base de datos (20261201100000_proyectos).
