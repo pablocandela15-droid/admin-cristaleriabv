@@ -3,7 +3,7 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { ConceptoOrdenable } from "./ConceptoOrdenable";
-import { Plus, Save, Download, Eye, RefreshCw, FilePlus2, CalendarPlus, Wallet } from "lucide-react";
+import { Plus, Save, Download, Eye, RefreshCw, FilePlus2, CalendarPlus } from "lucide-react";
 import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -254,11 +254,10 @@ export function EditorFacturacion() {
     </AlertDialog>
     <VistaPreviaPdf recibo={previa} cerrar={()=>setPrevia(null)} />
     <CabeceraPagina
-      tono="superadmin"
-      icono={<Wallet />}
       titulo="Gestor Gasto · OficiosOsIA"
-      descripcion={<>Recibos de licencias y pagos mensuales · {dirty ? "Cambios sin guardar" : actual ? facturaModificada ? "Borrador guardado · recibo pendiente de actualizar" : "Recibo guardado" : q.data?.config ? "Borrador guardado" : "Nuevo borrador"}</>}
-      acciones={<div className="flex flex-wrap gap-2">
+      acciones={<div className="flex w-full flex-wrap items-center gap-2">
+        {/* Sin título visible (06/12/2026): queda el estado del recibo, discreto, a la izquierda de los botones. */}
+        <p className="mr-auto min-w-0 text-sm text-muted-foreground">{dirty ? "Cambios sin guardar" : actual ? facturaModificada ? "Borrador guardado · recibo pendiente de actualizar" : "Recibo guardado" : q.data?.config ? "Borrador guardado" : "Nuevo borrador"}</p>
         {/* En el móvil, nombres cortos: los tres botones caben en una fila y dejan alto para el recibo. */}
         <Button variant="outline" aria-label="Nueva licencia" onClick={() => void nuevo("licencia")} disabled={busy || q.isLoading}><FilePlus2 className="mr-2 h-4 w-4" /><span className="sm:hidden">Licencia</span><span className="hidden sm:inline">Nueva licencia</span></Button>
         <Button variant="outline" aria-label="Nuevo pago mensual" onClick={() => void nuevo("mensual")} disabled={busy || q.isLoading}><CalendarPlus className="mr-2 h-4 w-4" /><span className="sm:hidden">Pago mensual</span><span className="hidden sm:inline">Nuevo pago mensual</span></Button>

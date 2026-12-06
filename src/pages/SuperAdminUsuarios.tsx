@@ -1,3 +1,4 @@
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { useState } from "react";
 import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,7 +17,7 @@ import { useAlturaDisponible } from "@/hooks/useAlturaDisponible";
 import { useAuth } from "@/hooks/useAuth";
 import { DialogoCambiarContrasena } from "@/components/cuenta/DialogoCambiarContrasena";
 import { nombreVisible } from "@/lib/usuario-actual";
-import { KeyRound, UserPlus, Users } from "lucide-react";
+import { KeyRound, UserPlus } from "lucide-react";
 
 /**
  * Suelo (px) del alto de la página: por debajo (ventanas muy bajas, teclado abierto en el
@@ -44,23 +45,10 @@ export default function SuperAdminUsuarios() {
   return (
     <SuperAdminLayout>
       <div ref={setRaiz} className="flex min-w-0 flex-col gap-3 sm:gap-5" style={alto ? { height: alto } : undefined}>
-        <header className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-3 sm:gap-4">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive sm:size-12"
-            >
-              <Users className="h-6 w-6" />
-            </span>
-            <div className="min-w-0">
-              <h1 className="text-2xl font-bold leading-tight text-foreground">Usuarios</h1>
-              {/* En el teléfono, sin subtítulo: el alto es para la lista. */}
-              <p className="hidden text-sm text-muted-foreground sm:block">
-                Las cuentas del panel: qué puede ver y editar cada persona, su contraseña y su acceso.
-              </p>
-            </div>
-          </div>
-          {/* En el móvil, los dos botones en una fila (no se come el alto de la lista). */}
+        <CabeceraPagina
+          titulo="Usuarios"
+          acciones={
+            // En el móvil, los dos botones en una fila (no se come el alto de la lista).
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:justify-end">
             <Button
               variant="outline"
@@ -96,7 +84,8 @@ export default function SuperAdminUsuarios() {
               </DialogContent>
             </Dialog>
           </div>
-        </header>
+          }
+        />
 
         <Card className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl max-md:overflow-visible max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:shadow-none">
           <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col p-0">

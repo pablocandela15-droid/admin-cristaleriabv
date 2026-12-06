@@ -1,5 +1,6 @@
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { useEffect, useMemo, useState } from "react";
-import { CircleCheck, CircleOff, Info, LayoutDashboard, Loader2, Lock } from "lucide-react";
+import { CircleCheck, CircleOff, Info, Loader2, Lock } from "lucide-react";
 import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -165,20 +166,9 @@ export default function SuperAdminPanel() {
         className="flex min-w-0 flex-col gap-5 overflow-y-auto overscroll-contain"
         style={alto ? { height: alto } : undefined}
       >
-        <header className="flex min-w-0 flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive sm:size-12"
-            >
-              <LayoutDashboard className="h-6 w-6" />
-            </span>
-            <div className="min-w-0">
-              <h1 className="text-2xl font-bold leading-tight text-foreground">Control del Panel</h1>
-              <p className="text-sm text-muted-foreground">Qué módulos del Admin Panel puede usar el equipo.</p>
-            </div>
-          </div>
-          {!loading && (
+        <CabeceraPagina
+          titulo="Control del Panel"
+          acciones={!loading && (
             <TiraCifras
               data-testid="resumen-control"
               className="w-full sm:w-auto"
@@ -189,7 +179,7 @@ export default function SuperAdminPanel() {
               ]}
             />
           )}
-        </header>
+        />
 
         {/* 2026-10-10: la tarjeta «Funcionalidades exclusivas de Super Admin» (9 enlaces) se quitó: repetía el menú
             lateral, que ya lleva a todas esas páginas. */}
