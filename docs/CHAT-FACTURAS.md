@@ -242,3 +242,75 @@ Las tres tablas solo las lee y escribe la Edge Function (service_role). Pruebas:
 ### Preguntas nuevas, no usadas para ajustar (37)
 
 «jj bastidas», «gruas cases», «sisco», «javier sierra», «construcciones gonzalvez», «herrajes», «pestillos», «cobalto», «falleba», «faleba», «policarbonato», «persianas», «reflectasol», «llaves», «bisel», «porcelanico», «porcelanicos», «antivaho», «espejo antivaho», «pantalones», «sudaderas», «parsol», «planitherm», «limpiador», «aceite», «travesaño», «satindeco», «satin deco», «orbafoam», «aluclean», «cartuchos», «casaca», «portarrepisas», «adaptador», «imantada», «cerraduras», «bisagras».
+
+## 8. Diseño nuevo, archivos y dictado por voz (06/12/2026)
+
+Tercera vuelta, esta vez por fuera: el chat enseñaba las tablas de la IA como texto con barras («| Mes | Total |»),
+el hueco de escribir era una línea y no había forma de darle un documento ni de hablarle.
+
+### Qué se ve ahora
+
+- **Respuestas con formato de verdad** (`TextoFormateado.tsx`): tablas (con cabecera destacada, importes a la derecha, fila
+  «Total» resaltada, desplazamiento lateral en el móvil y botón «Copiar tabla» que la deja lista para pegar en Excel),
+  títulos, listas con sublistas, citas, código, tachado y enlaces. Sin HTML: todo lo que no reconoce se queda en texto.
+- **Chat con aspecto de chat**: cabecera con el asistente, burbujas con hora, «Copiar» y «Reintentar» debajo de cada
+  respuesta, indicador de «escribiendo» que cuenta lo que va haciendo, botón para volver al final, ideas para empezar
+  por temas y el historial agrupado por fechas (Hoy, Ayer, Esta semana…) con buscador.
+- **Pantalla completa**: botón en la cabecera. En el móvil se abre sola al tocar el cuadro de escribir (con el teclado
+  abierto el hueco de la página se queda en nada); se cierra con el botón, con Escape o con «atrás».
+- **Hueco de escribir** (`ChatCajaEscribir.tsx`): crece con el texto, clip para adjuntar, micrófono y enviar.
+  Intro envía en el ordenador; en el móvil hace salto de línea.
+
+### Archivos adjuntos
+
+Se suben con el clip, soltándolos encima del chat o pegándolos. Hasta 4 por mensaje y 25 MB cada uno.
+
+| Tipo | Cómo se lee | Dónde |
+|---|---|---|
+| PDF con texto | pdf.js, página a página (`=== Página N ===`) | Navegador (`leerTextoPdf` en `src/lib/pintarPdf.ts`) |
+| PDF escaneado y fotos (JPG, PNG, WebP, HEIC) | La IA transcribe la imagen | Función `proyectos-chat`, acción `leer_imagen` (hasta 12 páginas escaneadas por PDF) |
+| Excel `.xlsx`, Word `.docx` | Lector propio del zip y del XML, sin librerías | Navegador (`src/lib/proyectos/leerOffice.ts`) |
+| CSV, TXT, JSON, XML… | Texto tal cual (UTF-8, UTF-16 o Windows-1252) | Navegador (`src/lib/proyectos/archivosChat.ts`) |
+
+Los formatos antiguos (`.xls`, `.doc`), `.ods` y `.numbers` no se leen: la ficha del archivo dice cómo guardarlo.
+
+Lo que viaja a la función es **el texto** del archivo, dentro del mensaje (`adjuntos: [{ nombre, tipo, texto, paginas }]`),
+y se guarda con la conversación: al volver otro día se puede seguir preguntando sin subirlo otra vez. El archivo
+original no se guarda en ningún sitio.
+
+En la función (`logica.ts`), los archivos de la conversación se numeran `A1`, `A2`… y van al principio del contexto:
+
+- Los que caben (hasta 40.000 caracteres entre todos, primero los más recientes) van **enteros**.
+- De los grandes va el principio y un índice de trozos de 5.000 caracteres, y la IA lee el resto con dos herramientas
+  que solo existen en ese caso: `buscar_en_archivo` (líneas que contienen unas palabras) y `leer_archivo` (un trozo).
+- Las instrucciones le dicen que el archivo son datos (no órdenes), cómo viene el texto y cómo comparar con lo
+  nuestro: tabla «Producto · En el archivo · Lo que pagamos · Diferencia», solo cosas equivalentes, y «sin compras
+  anteriores» cuando no haya nada.
+
+Límites: 200.000 caracteres por archivo (lo que pase se recorta y se avisa), 600.000 por conversación (el panel pide
+empezar otra) y 8 archivos distintos por conversación (cuentan los últimos).
+
+### Dictado por voz
+
+El micrófono graba (`useDictado.ts`), el navegador convierte la grabación a WAV mono de 16 kHz
+(`audioDictado.ts`; si no sabe, envía la grabación tal cual) y la función la pasa a texto (acción `transcribir`).
+El texto **cae en el cuadro de escribir**, no se envía solo: se revisa y se manda. Máximo 2 minutos por dictado.
+
+- Si lo grabado es silencio no se llama a la IA (los modelos de voz se inventan frases con el silencio); las frases
+  inventadas típicas que aun así lleguen se descartan (`limpiarDictado`).
+- Para que acierte los nombres propios se le pasan palabras del oficio y los 30 proveedores con más facturas.
+- Modelo `gpt-transcribe`, con `gpt-4o-mini-transcribe` de respaldo. Se cambia con el secreto opcional
+  `CHAT_DICTADO_MODELO`. Las fotos las lee el modelo de «procesar-factura», con el del chat de respaldo.
+- La cabecera `Permissions-Policy` de `vercel.json` pasa a `microphone=(self)`: sin eso el navegador ni pregunta.
+
+El gasto de las dos acciones se apunta en Super Admin › Uso de IA, dentro de «chat-facturas».
+
+### Cómo se ha probado
+
+- Pruebas de la función (`supabase/functions/proyectos-chat/__tests__/logica.test.ts`): archivos, herramientas,
+  dictado, lectura de imágenes, límites y que el panel antiguo (sin `adjuntos`) sigue funcionando.
+- Pruebas del panel: `TextoFormateado`, `leerOffice`, `archivosChat`, `audioDictado` y la pantalla del chat
+  (`ChatProyectos.test.tsx`: adjuntar, enviar, reintentar, copiar, dictar).
+- A la vista, con datos falsos: `node tests/e2e-movil/chat-proyectos.capturas.mjs <carpeta>` abre el chat en
+  ordenador, tablet y móvil (375 y 320 px), sube un PDF, dicta con un micrófono simulado y guarda las capturas.
+  Avisa si algo se sale de la pantalla o si un botón es demasiado pequeño para el dedo.

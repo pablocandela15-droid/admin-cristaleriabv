@@ -18,6 +18,19 @@ export function tituloConversacion(pregunta: string): string {
   return linea.length > 80 ? `${linea.slice(0, 79).trimEnd()}…` : linea;
 }
 
+const DIA = 86_400_000;
+/** En qué grupo del historial cae una conversación: Hoy, Ayer, Esta semana, Este mes o Anteriores. */
+export function grupoDeFecha(iso: string, ahora = new Date()): string {
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "Anteriores";
+  const hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()).getTime();
+  if (t >= hoy) return "Hoy";
+  if (t >= hoy - DIA) return "Ayer";
+  if (t >= hoy - 6 * DIA) return "Esta semana";
+  if (t >= hoy - 30 * DIA) return "Este mes";
+  return "Anteriores";
+}
+
 export async function listarConversaciones(): Promise<ResumenConversacion[]> {
   const { data, error } = await sb.from(TABLA).select("id, titulo, actualizado_en").order("actualizado_en", { ascending: false }).limit(MAX_LISTA);
   if (error) throw error;
