@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.43.2] - 2026-12-06
+
+Objetivo: Arreglar la migración de los decimales del precio unitario, que falló en producción por el trigger de avisos
+
+### Cambiado
+- Facturas: la migración del precio con decimales quita y repone el trigger de avisos ([70ad1f8](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/70ad1f820360f1d10944d88d7c2d3df6e195317b))
+
 ## [1.43.1] - 2026-12-06
 
 Objetivo: Precio unitario con todos sus decimales y sin falsos «Línea mal»

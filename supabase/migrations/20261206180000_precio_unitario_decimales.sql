@@ -10,7 +10,16 @@
 --      decimales, cuyo precio original no se conserva).
 --   3. Se recalculan los avisos de las facturas que tenían «descuadre_linea».
 -- ============================================================================
+-- El trigger que recalcula los avisos nombra la columna: hay que quitarlo para
+-- cambiar el tipo y volver a crearlo igual.
+drop trigger if exists trg_productos_factura_recalcular_alertas on public.productos_factura;
 alter table public.productos_factura alter column precio_unitario type numeric(14,6);
+create trigger trg_productos_factura_recalcular_alertas
+  after update of cantidad, precio_unitario, total, factura_id on public.productos_factura
+  for each row
+  when (old.cantidad is distinct from new.cantidad or old.precio_unitario is distinct from new.precio_unitario
+        or old.total is distinct from new.total or old.factura_id is distinct from new.factura_id)
+  execute function public.productos_factura_recalcular_alertas();
 
 create or replace function public.validar_cordura_factura(p_factura_id bigint)
  RETURNS jsonb
