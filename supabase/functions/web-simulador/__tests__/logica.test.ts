@@ -32,17 +32,17 @@ describe("catálogo", () => {
   it("todas las fotos del catálogo real se entienden, con su modelo", () => {
     expect(FOTOS.every(Boolean)).toBe(true);
     expect(FOTOS.length).toBe(CATALOGO.fotos.length);
-    const f = foto("profiltek-hp307-negro");
+    const f = foto("hp307-negro");
     expect(f.modelo.perfileria).toBe("minima");
     expect(f.modelo.acabados).toContain("negro");
-    expect(f.url).toBe("/conocimiento/profiltek/profiltek-hp307-negro.webp");
+    expect(f.url).toBe("/conocimiento/mamparas/hp307-negro.webp");
   });
 
   it("la web recibe un elemento por modelo con todas sus fotos y sin precios", () => {
     const modelos = catalogoParaWeb(FOTOS);
     expect(modelos.length).toBe(new Set(CATALOGO.fotos.map((f: { modelo: string }) => f.modelo)).size);
-    const ec226 = modelos.find((m) => m.id.endsWith(":ecus-ec226") || m.fotos.some((x) => x.id === "profiltek-ec226-plata-2"))!;
-    expect(ec226.fotos.map((x) => x.id)).toEqual(expect.arrayContaining(["profiltek-ec226-plata", "profiltek-ec226-plata-2"]));
+    const ec226 = modelos.find((m) => m.id.endsWith(":ecus-ec226") || m.fotos.some((x) => x.id === "ec226-plata-2"))!;
+    expect(ec226.fotos.map((x) => x.id)).toEqual(expect.arrayContaining(["ec226-plata", "ec226-plata-2"]));
     expect(JSON.stringify(modelos)).not.toMatch(/€|precio|tarifa/i);
   });
 
@@ -53,7 +53,7 @@ describe("catálogo", () => {
 });
 
 describe("validarGenerar", () => {
-  const base = { foto: FOTO_CLIENTE, ancho: 1500, alto: 2000, foto_id: "profiltek-hp307-negro" };
+  const base = { foto: FOTO_CLIENTE, ancho: 1500, alto: 2000, foto_id: "hp307-negro" };
   it("acepta una petición correcta y limpia la nota", () => {
     const r = validarGenerar({ ...base, acabado: "oro", nota: "  a la\nizquierda  " });
     expect(r.ok && r.e).toMatchObject({ acabado: "oro", vidrio: null, nota: "a la izquierda", prueba: false, modelo: null });
@@ -86,7 +86,7 @@ describe("tamaño de salida", () => {
 });
 
 describe("veredicto de la foto", () => {
-  const ducha = foto("profiltek-hp307-negro").modelo;
+  const ducha = foto("hp307-negro").modelo;
   const banera = FOTOS.find((f) => f.modelo.ubicacion === "banera")!.modelo;
   const angular = FOTOS.find((f) => f.modelo.configuracion === "angular")!.modelo;
   it("rechaza lo que no es un baño, con personas o sin ducha", () => {
@@ -111,7 +111,7 @@ describe("veredicto de la foto", () => {
 });
 
 describe("prompt", () => {
-  const m = foto("profiltek-hp307-negro").modelo;
+  const m = foto("hp307-negro").modelo;
   it("lleva la ficha exacta del modelo, el acabado y el vidrio elegidos", () => {
     const ficha = fichaProducto(m, "oro", "satinado");
     expect(ficha).toContain(m.nombre);
@@ -185,7 +185,7 @@ function preparar(opciones: { activo?: boolean; reserva?: Reserva; escena?: Esce
 const pedir = (cuerpo: unknown, cabeceras: Record<string, string> = {}) =>
   new Request("https://x/functions/v1/web-simulador", { method: "POST", body: JSON.stringify(cuerpo), headers: cabeceras });
 const generar = (extra: Record<string, unknown> = {}) =>
-  pedir({ accion: "generar", foto: FOTO_CLIENTE, ancho: 3024, alto: 4032, foto_id: "profiltek-hp307-negro", ...extra });
+  pedir({ accion: "generar", foto: FOTO_CLIENTE, ancho: 3024, alto: 4032, foto_id: "hp307-negro", ...extra });
 
 describe("manejarSimulador", () => {
   it("catálogo: apagado no enseña modelos; encendido, sí", async () => {
@@ -210,7 +210,7 @@ describe("manejarSimulador", () => {
     expect((edicion.images as { image_url: string }[])[0].image_url).toBe(FOTO_CLIENTE);
     expect((edicion.images as unknown[]).length).toBeGreaterThan(1);
     expect(String(edicion.prompt)).toContain(ESCENA_OK.ubicacion);
-    expect(llamadas.some((l) => l.url === "https://web.example/conocimiento/profiltek/profiltek-hp307-negro.webp")).toBe(true);
+    expect(llamadas.some((l) => l.url === "https://web.example/conocimiento/mamparas/hp307-negro.webp")).toBe(true);
     expect(marcar).not.toHaveBeenCalled();
     const usos = (registrar.mock.calls[0] as unknown[])[0] as { modelo: string; prompt: number; completion: number }[];
     expect(usos.map((u) => [u.modelo, u.prompt, u.completion])).toEqual([["gpt-5.4-mini", 900, 200], [MODELO_IMAGEN_POR_DEFECTO, 3000, 6000]]);
@@ -262,7 +262,7 @@ describe("manejarSimulador", () => {
     const res = await manejarSimulador(generar({ prueba: true, calidad: "medium" }), { ...deps });
     expect(res.status).toBe(401);
     const ok = await manejarSimulador(
-      new Request("https://x", { method: "POST", headers: { authorization: "Bearer bueno" }, body: JSON.stringify({ accion: "generar", foto: FOTO_CLIENTE, ancho: 2000, alto: 1500, foto_id: "profiltek-hp307-negro", prueba: true, calidad: "medium" }) }),
+      new Request("https://x", { method: "POST", headers: { authorization: "Bearer bueno" }, body: JSON.stringify({ accion: "generar", foto: FOTO_CLIENTE, ancho: 2000, alto: 1500, foto_id: "hp307-negro", prueba: true, calidad: "medium" }) }),
       deps,
     );
     const datos = await ok.json();
@@ -290,7 +290,7 @@ describe("vistas por color", () => {
 
   it("faltan los acabados de cada modelo que no tienen foto real ni vista hecha", () => {
     const pend = vistasPendientes(FOTOS, []);
-    const sa310 = modeloDe("profiltek-sa310-negro");
+    const sa310 = modeloDe("sa310-negro");
     const colores = pend.filter((p) => p.modelo.id === sa310.id).map((p) => p.color);
     expect(colores).toEqual(["plata"]);
     const hecha: VistaColor = { modelo_id: sa310.id, color: "plata", estado: "ok", url: "https://sb/a.jpg", ancho: 1024, alto: 1536 };
@@ -300,7 +300,7 @@ describe("vistas por color", () => {
   });
 
   it("el catálogo de la web lleva las vistas hechas, no las que fallaron ni las de colores con foto real", () => {
-    const sa310 = modeloDe("profiltek-sa310-negro");
+    const sa310 = modeloDe("sa310-negro");
     const vistas: VistaColor[] = [
       { modelo_id: sa310.id, color: "plata", estado: "ok", url: "https://sb/plata.jpg", ancho: 1024, alto: 1536 },
       { modelo_id: sa310.id, color: "negro", estado: "ok", url: "https://sb/negro.jpg", ancho: 1024, alto: 1536 },
@@ -312,7 +312,7 @@ describe("vistas por color", () => {
   });
 
   it("el prompt cambia solo el metal de la mampara", () => {
-    const p = promptAcabado(modeloDe("profiltek-sa310-negro"), "negro", "plata");
+    const p = promptAcabado(modeloDe("sa310-negro"), "negro", "plata");
     expect(p).toMatch(/Current finish of the metal: Negro mate/);
     expect(p).toMatch(/New finish: Plata/);
     expect(p).toMatch(/pixel-identical/);
