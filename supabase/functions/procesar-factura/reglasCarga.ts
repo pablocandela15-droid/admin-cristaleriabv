@@ -56,8 +56,27 @@ export interface NoCompra {
  * Manda la clase que da el modelo; además, si el emisor es la propia
  * empresa (su nombre y su CIF) y el destinatario es otro, es una venta.
  */
+/**
+ * ¿Es un LISTADO o RESUMEN de varias facturas (una fila por factura: «Factura
+ * 2024/B-000203 - 19/01/24», «Abono FR-210146»…) y no una factura? Esos
+ * listados no traen fecha propia, se guardaban con la de subida y repetían en
+ * ese mes el importe de facturas de otros años (diciembre de 2026: dos
+ * listados de Hierros Játiva y un resumen de Cerviglas). Hacen falta al menos
+ * 3 filas y que 4 de cada 5 sean una referencia a otra factura o abono.
+ */
+const FILA_REFERENCIA_FACTURA = /^\s*(factura|fra\.?|fact\.?|abono|rectificativa|n\.?\s*abono)\s*(n[ºo°.]?\s*)?[A-Z]{0,4}[-/ ]?\d[\w/-]*\d/i;
+export function esListadoDeFacturas(productos: unknown): boolean {
+  if (!Array.isArray(productos)) return false;
+  const nombres = productos
+    .map((p) => (p && typeof p === "object" ? (p as Record<string, unknown>).nombre ?? (p as Record<string, unknown>).producto_nombre : null))
+    .filter((n): n is string => typeof n === "string" && n.trim() !== "");
+  if (nombres.length < 3) return false;
+  const referencias = nombres.filter((n) => FILA_REFERENCIA_FACTURA.test(n)).length;
+  return referencias / nombres.length >= 0.8;
+}
+
 export function documentoNoCompra(
-  d: { clase_documento?: unknown; cif?: unknown; proveedor?: unknown; cliente?: unknown },
+  d: { clase_documento?: unknown; cif?: unknown; proveedor?: unknown; cliente?: unknown; productos?: unknown },
   esCifCliente: (c: string) => boolean,
   esNombreCliente: (n: string) => boolean,
 ): NoCompra | null {
@@ -69,6 +88,14 @@ export function documentoNoCompra(
       (typeof d.proveedor === "string" && esNombreCliente(d.proveedor));
     const cliente = typeof d.cliente === "string" ? d.cliente.trim() : "";
     if (emiteLaEmpresa && cliente && !esNombreCliente(cliente)) clase = "venta_emitida";
+  }
+  if (clase === "compra" && esListadoDeFacturas(d.productos)) {
+    return {
+      clase: "otro_no_compra",
+      mensaje: "No es una factura: es un listado o resumen de varias facturas (una fila por factura). " +
+        "No se guarda como gasto para no contar dos veces lo que ya está cargado. " +
+        "Sube las facturas una a una; si de verdad es una compra, créala a mano en Facturas.",
+    };
   }
   if (clase === "compra") return null;
   return {

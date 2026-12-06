@@ -4,6 +4,7 @@ import {
   aplicarSignoAbono,
   avisoFechaFueraDeAnio,
   documentoNoCompra,
+  esListadoDeFacturas,
   esOtraFacturaConNumeroDistinto,
 } from "./reglasCarga";
 import { esCifCliente, esNombreCliente, normalizarDatos } from "./extraccion";
@@ -92,6 +93,22 @@ describe("7/11. lo que no es compra", () => {
   });
   it("normalizarDatos lo marca para que guardado no lo guarde", () => {
     expect(normalizarDatos(doc({ clase_documento: "cuota_leasing_prestamo" }), HOY).no_es_compra?.clase).toBe("cuota_leasing_prestamo");
+  });
+  it("un listado o resumen de varias facturas no es una factura (diciembre 2026: Hierros Játiva, Cerviglas)", () => {
+    const filas = (n: string[]) => n.map((nombre) => ({ nombre, cantidad: 1, total: 100 }));
+    const hierros = filas(["Factura 2024/B-000029 - 05/01/24", "Factura 2024/B-000107 - 12/01/24", "Abono 2024/Z-000106 - 22/05/24", "Factura 2024/I-000445 - 16/02/24"]);
+    const cerviglas = filas(["Factura F-210040", "Factura F-210109", "Factura F-210124", "Abono FR-210146"]);
+    expect(esListadoDeFacturas(hierros)).toBe(true);
+    expect(esListadoDeFacturas(cerviglas)).toBe(true);
+    expect(nc({ productos: hierros })?.mensaje).toMatch(/listado o resumen de varias facturas/);
+    expect(nc({ clase_documento: "compra", productos: cerviglas })?.clase).toBe("otro_no_compra");
+  });
+  it("una factura normal, aunque cite su albarán o tenga pocas filas, sí es compra", () => {
+    const filas = (n: string[]) => n.map((nombre) => ({ nombre }));
+    expect(esListadoDeFacturas(filas(["LAMINAR 4+4 INCOLORO", "CANTO PULIDO", "Albarán 2635700 de fecha 26/11/2026", "PORTES"]))).toBe(false);
+    expect(esListadoDeFacturas(filas(["Factura 2024/B-1", "Factura 2024/B-2"]))).toBe(false);
+    expect(esListadoDeFacturas(filas(["Facturación servicio mantenimiento", "Factura electrónica cuota mensual", "Tornillos 4x40"]))).toBe(false);
+    expect(nc({ productos: filas(["Silicona neutra", "Perfil U 20x20", "Factura 2024/B-3"]) })).toBeNull();
   });
 });
 

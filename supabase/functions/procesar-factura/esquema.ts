@@ -88,7 +88,7 @@ export const DESCRIPCION_CLASE_DOCUMENTO =
   "portes, asesoria). Lo que NO es compra: 'adeudo_bancario' (adeudo/recibo SEPA, justificante de cargo o " +
   "transferencia), 'comision_tpv' (liquidacion o comision del datafono), 'comision_bancaria' (custodia, " +
   "mantenimiento o comisiones del banco), 'cuota_leasing_prestamo', 'venta_emitida' (factura o presupuesto " +
-  "que EMITE la propia Cristaleria Baix Vinalopo a un cliente), 'otro_no_compra' (extracto, nomina). En la " +
+  "que EMITE la propia Cristaleria Baix Vinalopo a un cliente), 'otro_no_compra' (extracto, nomina, o un LISTADO o RESUMEN de varias facturas con una fila por factura). En la " +
   "duda, 'compra'.";
 export const DESCRIPCION_CLIENTE =
   "Destinatario/cliente tal como aparece: nombre, CIF y la DIRECCION de entrega o de la obra si se ve " +

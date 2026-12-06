@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.41.5] - 2026-12-06
+
+Objetivo: Los listados de varias facturas ya no se cargan como una factura
+
+### Cambiado
+- Facturas: un listado de varias facturas ya no entra como factura ([58353a7](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/58353a781fb3c8451a813e91a68ebff83968df29))
+
 ## [1.41.4] - 2026-12-05
 
 Objetivo: Reservas web: centro de la población con CartoCiudad
