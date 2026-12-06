@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Factura, ProductoFactura } from "@/hooks/useFacturas";
 import {
   avisosDocumento,
+  formatPrecioUnitario as formatPrecio,
   claveProveedor,
   esLineaDeServicio,
   formatCantidadLinea,
@@ -268,5 +269,16 @@ describe("formatCurrency y formatImporte (miles con punto también con 4 cifras)
   it("los abonos llevan el signo menos tipográfico", () => {
     expect(formatImporte(-1234.5).replace(/\s/g, " ")).toBe("−1.234,50 €");
     expect(formatImporte(12).replace(/\s/g, " ")).toBe("12,00 €");
+  });
+});
+
+describe("formatPrecioUnitario", () => {
+  it("enseña los decimales que trae el precio, de 2 a 4", () => {
+    const formatPrecioUnitario = (v: number | null) => formatPrecio(v).replace(/\u00a0/g, " ");
+    expect(formatPrecioUnitario(0.1338)).toBe("0,1338 €");
+    expect(formatPrecioUnitario(6.6518)).toBe("6,6518 €");
+    expect(formatPrecioUnitario(0.065)).toBe("0,065 €");
+    expect(formatPrecioUnitario(2.5)).toBe("2,50 €");
+    expect(formatPrecioUnitario(null)).toBe("-");
   });
 });

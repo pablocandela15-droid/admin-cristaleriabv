@@ -3,7 +3,7 @@ import { Pencil, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { GraficoSeriePrecio } from "@/components/facturas/GraficoSeriePrecio";
-import { formatDateCorta, formatImporte, formatNumero, plural } from "@/components/facturas/shared/formatters";
+import { formatDateCorta, formatImporte, formatNumero, plural, formatPrecioUnitario } from "@/components/facturas/shared/formatters";
 import { DetalleProductoDialog } from "@/components/facturas/productos/DetalleProductoDialog";
 import { EstadoError, FOCO, Hueso, Marca, TITULO_SECCION, filaEstado } from "./estilo";
 import { useCanAccessSection } from "@/hooks/useUserRole";
@@ -205,7 +205,7 @@ export function FichaProducto({
               const resumen = d.lineas
                 .map((l) => {
                   const cant = l.cantidad !== null ? `${formatNumero(l.cantidad)}${l.unidad ? ` ${l.unidad}` : ""}` : null;
-                  const precio = l.precio_unitario !== null ? formatImporte(l.precio_unitario) : null;
+                  const precio = l.precio_unitario !== null ? formatPrecioUnitario(l.precio_unitario) : null;
                   return [cant, precio].filter(Boolean).join(" × ");
                 })
                 .filter(Boolean)

@@ -1,5 +1,5 @@
 import { Checkbox } from "@/components/ui/checkbox";
-import { formatImporte, formatDateCorta, formatNumero } from "@/components/facturas/shared/formatters";
+import { formatImporte, formatDateCorta, formatNumero, formatPrecioUnitario } from "@/components/facturas/shared/formatters";
 import type { LineaProducto } from "@/hooks/useProductosCatalogo";
 
 /** Líneas de factura con su documento; con casillas si se pueden mover. */
@@ -38,7 +38,7 @@ export function ListaLineas({
             <p className="font-semibold">{l.total === null ? "—" : formatImporte(l.total)}</p>
             <p className="text-xs text-muted-foreground">
               {l.cantidad === null ? "—" : formatNumero(l.cantidad)} {l.unidad ?? ""}
-              {l.precio_unitario !== null && ` × ${formatImporte(l.precio_unitario)}`}
+              {l.precio_unitario !== null && ` × ${formatPrecioUnitario(l.precio_unitario)}`}
             </p>
           </div>
         </li>

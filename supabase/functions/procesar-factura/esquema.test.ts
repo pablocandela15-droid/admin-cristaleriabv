@@ -494,6 +494,19 @@ describe("comprobarCuadre — documentos correctos no generan ruido", () => {
     expect(codigos(d)).not.toContain("descuadre_linea");
   });
 
+  it("un precio impreso redondeado (0,13 por 0,1338) no es un descuadre de linea (Herrajes Elche 202605271)", () => {
+    const d = doc({
+      productos: [linea({ nombre: "CONTERA CUADRADA 20X20 BLANCO", cantidad: 20, precio_unitario: 0.13, total: 2.68 })],
+      subtotal: 2.68, iva: 0.56, total: 3.24,
+    });
+    expect(codigos(d)).not.toContain("descuadre_linea");
+    const exacto = doc({
+      productos: [linea({ nombre: "CONTERA CUADRADA 20X20 BLANCO", cantidad: 20, precio_unitario: 0.1338, total: 2.68 })],
+      subtotal: 2.68, iva: 0.56, total: 3.24,
+    });
+    expect(codigos(exacto)).not.toContain("descuadre_linea");
+  });
+
   it("el redondeo a centimos no dispara el cuadre del IVA", () => {
     const d = doc({ subtotal: 100.005, iva: 10.001, total: 110.0 });
     expect(codigos(d)).not.toContain("iva_incoherente");
