@@ -13,8 +13,8 @@
 //
 //  Cómo elige (todo determinista, para que se pueda probar):
 //    1. ¿Toca enseñar fotos? (`hayQueEnsenar`): se habla de mamparas en la
-//       pregunta (o en las 2 anteriores si la pregunta sigue el hilo, «¿y en
-//       blanco?») y el cliente pide verlas, dice que quiere/busca una o da algún
+//       pregunta (o antes en la conversación si la pregunta sigue el hilo,
+//       «¿y en blanco?», hasta que se habló de otra cosa) y el cliente pide verlas, dice que quiere/busca una o da algún
 //       detalle (color, apertura, perfilería, medidas…). «¿Cuánto cuesta una
 //       mampara?» o «¿cómo se limpia?» no enseñan nada.
 //    2. Qué pide (`extraerFiltros`): color del perfil, perfilería (mínima,
@@ -271,7 +271,7 @@ export function tieneDetalles(f: Filtros): boolean {
 type MensajeLike = { role: "user" | "assistant"; content: string };
 
 /**
- * Lo que pide el cliente juntando la pregunta con las 2 anteriores: lo que dice ahora manda («¿y en blanco?» cambia
+ * Lo que pide el cliente juntando la pregunta con todo lo que ha dicho antes sobre mamparas: lo último manda («¿y en blanco?» cambia
  * el color y conserva lo demás). Devuelve null si no toca enseñar fotos.
  */
 export function hayQueEnsenar(mensajes: MensajeLike[]): Filtros | null {
@@ -282,7 +282,14 @@ export function hayQueEnsenar(mensajes: MensajeLike[]): Filtros | null {
   if (RE_NO_FOTOS.test(t)) return null;
   const actual = extraerFiltros(ultima);
   if (actual.categoria === "otra") return null;
-  const anteriores = delCliente.slice(-3, -1).map(extraerFiltros);
+  // Toda la conversación de mamparas hacia atrás (el color de hace cinco mensajes sigue valiendo), hasta que el
+  // cliente habló de otra cosa (espejos, ventanas…): lo de antes de eso ya no cuenta.
+  const anteriores: Filtros[] = [];
+  for (const m of delCliente.slice(0, -1).reverse()) {
+    const p = extraerFiltros(m);
+    if (p.categoria === "otra") break;
+    anteriores.unshift(p);
+  }
   const hilo = actual.categoria === "mamparas" || anteriores.some((f) => f.categoria === "mamparas");
   if (!hilo) return null;
   // Si la pregunta no dice «mampara» pero una anterior habló de otra cosa después, no es el hilo de mamparas.
@@ -444,7 +451,13 @@ export function elegirFotos(
 
   // Las que solo cumplen el color «a medias» (el modelo se hace en ese color pero la foto es de otro) van después de
   // las que lo cumplen de verdad, salvo que no haya ninguna.
-  const puntos = new Map(validas.map((v) => [v.id, puntuar(filtros, v, aflojado) - (vistas.has(v.id) ? 20 : 0)]));
+  // Si ha pedido un color, las fotos de ese color van siempre delante, aunque ya las haya visto: mejor repetir una
+  // dorada que enseñarle negras de un modelo que «también se hace en dorado».
+  const colorFijo = filtros.colores.length > 0 && !aflojado.includes("color");
+  const puntos = new Map(validas.map((v) => [
+    v.id,
+    puntuar(filtros, v, aflojado) - (vistas.has(v.id) ? 20 : 0) + (colorFijo && encajeColor(filtros, v) === "exacto" ? 100 : 0),
+  ]));
   const elegidas: FotoConocimiento[] = [];
   const grupos = new Set<string>();
   const series = new Map<string, number>();

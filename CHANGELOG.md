@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.41.6] - 2026-12-06
+
+Objetivo: El chat de la web recuerda lo pedido en toda la conversación
+
+### Cambiado
+- Web-chat: el chat recuerda lo pedido en toda la conversación ([eb7b3a6](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/eb7b3a6d4389eabc69f75ef4b1821fe5094fa914))
+
 ## [1.41.5] - 2026-12-06
 
 Objetivo: Los listados de varias facturas ya no se cargan como una factura
