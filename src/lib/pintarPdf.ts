@@ -166,3 +166,127 @@ export async function pintarHojaRemota(
     void tarea.destroy();
   }
 }
+
+// ─── Texto de un PDF (archivos que se suben al chat de Proyectos, 06/12/2026) ───
+
+/** Una hoja con menos letras que estas se toma por escaneada (una foto del papel): hay que leerla con IA. */
+export const MIN_LETRAS_HOJA = 40;
+
+interface TrozoTexto { str: string; transform: number[]; width: number; height: number }
+
+/**
+ * Líneas de una hoja a partir de los trozos sueltos de pdf.js: se agrupan por altura (misma línea), se ordenan de
+ * izquierda a derecha y los huecos grandes (columnas de una tabla) quedan como tres espacios.
+ */
+export function lineasDeHoja(trozos: TrozoTexto[]): string[] {
+  const utiles = trozos.filter((t) => t.str && t.str.trim());
+  if (!utiles.length) return [];
+  const filas: Array<{ y: number; alto: number; trozos: TrozoTexto[] }> = [];
+  for (const t of [...utiles].sort((a, b) => b.transform[5] - a.transform[5] || a.transform[4] - b.transform[4])) {
+    const y = t.transform[5];
+    const alto = Math.abs(t.height) || Math.abs(t.transform[3]) || 10;
+    const fila = filas.find((f) => Math.abs(f.y - y) <= Math.max(2, Math.min(f.alto, alto) * 0.45));
+    if (fila) fila.trozos.push(t);
+    else filas.push({ y, alto, trozos: [t] });
+  }
+  return filas.map((f) => {
+    const enOrden = f.trozos.sort((a, b) => a.transform[4] - b.transform[4]);
+    let linea = "";
+    let fin = 0;
+    for (const t of enOrden) {
+      const x = t.transform[4];
+      if (linea) {
+        const hueco = x - fin;
+        if (hueco > Math.max(14, f.alto * 1.6)) linea += "   ";
+        else if (hueco > f.alto * 0.18 && !linea.endsWith(" ") && !t.str.startsWith(" ")) linea += " ";
+      }
+      linea += t.str;
+      fin = x + (t.width || 0);
+    }
+    return linea.replace(/[ \t]+$/g, "");
+  }).filter((l) => l.trim());
+}
+
+export interface TextoPdf {
+  /** Hojas que tiene el PDF. */
+  total: number;
+  /** Texto de cada hoja leída, en orden (vacío si es una hoja escaneada que no se ha podido leer). */
+  hojas: Array<{ n: number; texto: string; conIA: boolean }>;
+  /** Hojas escaneadas que se han quedado sin leer (pasaban del tope o falló la lectura). */
+  sinLeer: number[];
+  /** Se dejó de leer antes del final (tope de hojas o de letras). */
+  recortado: boolean;
+}
+
+/**
+ * Saca el texto de un PDF hoja a hoja. Las hojas sin texto (escaneadas) se pintan en JPEG y se pasan a
+ * `leerEscaneada`, que las lee con IA; como mucho `maxEscaneadas`. Para al llegar a `maxLetras`.
+ */
+export async function leerTextoPdf(
+  datos: ArrayBuffer,
+  opciones: {
+    maxHojas?: number;
+    maxLetras?: number;
+    maxEscaneadas?: number;
+    leerEscaneada?: (jpeg: Blob, hoja: number, total: number) => Promise<string>;
+    alAvance?: (hoja: number, total: number, conIA: boolean) => void;
+    cancelado?: () => boolean;
+  } = {},
+): Promise<TextoPdf> {
+  const { maxHojas = 400, maxLetras = 200_000, maxEscaneadas = 12 } = opciones;
+  const tarea = getDocument({ data: new Uint8Array(datos), BinaryDataFactory: FicherosEmpaquetados, useWorkerFetch: false, enableXfa: false });
+  try {
+    const pdf = await tarea.promise;
+    const total = pdf.numPages;
+    const hojas: TextoPdf["hojas"] = [];
+    const sinLeer: number[] = [];
+    let letras = 0;
+    let escaneadas = 0;
+    let recortado = false;
+    for (let n = 1; n <= total; n++) {
+      if (opciones.cancelado?.()) break;
+      if (n > maxHojas || letras >= maxLetras) {
+        recortado = true;
+        break;
+      }
+      const pagina = await pdf.getPage(n);
+      const contenido = await pagina.getTextContent();
+      let texto = lineasDeHoja((contenido.items as unknown[]).filter((i): i is TrozoTexto => typeof (i as TrozoTexto).str === "string")).join("\n");
+      let conIA = false;
+      if (texto.replace(/\s/g, "").length < MIN_LETRAS_HOJA) {
+        // Hoja escaneada: se pinta y la lee la IA.
+        if (opciones.leerEscaneada && escaneadas < maxEscaneadas) {
+          escaneadas++;
+          opciones.alAvance?.(n, total, true);
+          const base = pagina.getViewport({ scale: 1 });
+          const vista = pagina.getViewport({ scale: Math.min(3, Math.max(0.5, 1500 / base.width)) });
+          const lienzo = document.createElement("canvas");
+          lienzo.width = Math.floor(vista.width);
+          lienzo.height = Math.floor(vista.height);
+          await pagina.render({ canvas: lienzo, viewport: vista, background: "#ffffff" }).promise;
+          const jpeg = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, "image/jpeg", 0.82));
+          lienzo.width = 0;
+          lienzo.height = 0;
+          try {
+            if (!jpeg) throw new Error("sin imagen");
+            texto = (await opciones.leerEscaneada(jpeg, n, total)).trim();
+            conIA = true;
+          } catch (e) {
+            // Si la primera hoja escaneada ya falla (sin clave, sin conexión), el error se enseña tal cual.
+            if (!hojas.some((h) => h.conIA)) throw e;
+            sinLeer.push(n);
+          }
+        } else {
+          sinLeer.push(n);
+        }
+      }
+      pagina.cleanup();
+      letras += texto.length;
+      hojas.push({ n, texto, conIA });
+      opciones.alAvance?.(n, total, false);
+    }
+    return { total, hojas, sinLeer, recortado };
+  } finally {
+    void tarea.destroy();
+  }
+}

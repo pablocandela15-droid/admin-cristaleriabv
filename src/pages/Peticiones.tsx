@@ -42,18 +42,14 @@ export default function Peticiones() {
   return (
     <DashboardLayout>
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-8">
-        <CabeceraPagina
-          icono={<MessageSquarePlus />}
-          titulo="Peticiones"
-          descripcion="¿Algo no funciona, te falta algo o tienes una duda? Cuéntalo aquí y lo revisamos."
-          acciones={<BotonAyuda seccion="peticiones" />}
-        />
+        <CabeceraPagina titulo="Peticiones" />
         <Tabs value={pestana} onValueChange={cambiar} className="flex flex-col gap-4">
           <PestanasPagina
             pestanas={[
               { valor: "nueva", etiqueta: "Nueva petición", etiquetaCorta: "Nueva", icono: <MessageSquarePlus />, tour: "peticiones-pestana-nueva" },
               { valor: "mias", etiqueta: "Mis peticiones", icono: <ListChecks />, contador: abiertas, etiquetaContador: `${abiertas} abiertas`, tour: "peticiones-pestana-mias" },
             ]}
+            acciones={<BotonAyuda seccion="peticiones" />}
           />
           <TabsContent value="nueva" className="mt-0">
             <FormularioPeticion ruta={ruta} onEnviada={() => cambiar("mias")} />

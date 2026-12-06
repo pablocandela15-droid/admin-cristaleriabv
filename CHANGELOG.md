@@ -2,6 +2,48 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.43.2] - 2026-12-06
+
+Objetivo: Arreglar la migración de los decimales del precio unitario, que falló en producción por el trigger de avisos
+
+### Cambiado
+- Facturas: la migración del precio con decimales quita y repone el trigger de avisos ([70ad1f8](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/70ad1f820360f1d10944d88d7c2d3df6e195317b))
+
+## [1.43.1] - 2026-12-06
+
+Objetivo: Precio unitario con todos sus decimales y sin falsos «Línea mal»
+
+### Cambiado
+- Facturas: el precio unitario se guarda y se enseña con todos sus decimales ([1d7d8d9](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/1d7d8d9fe814adbccf9a2a544d6732278d02f8fb))
+
+## [1.43.0] - 2026-12-06
+
+Objetivo: Secciones del panel sin título, con más espacio
+
+### Añadido
+- Panel: quitar los títulos de las secciones para ganar alto ([8a11265](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/8a112656049f8cb4e8bf0d622b134eaa765745d9))
+
+## [1.42.2] - 2026-12-06
+
+Objetivo: Diciembre sin los dos documentos vacíos
+
+### Cambiado
+- Facturas: borrar los dos documentos sin importe de diciembre ([affaf9a](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/affaf9ac1b8465a6df055b054bce4265ce015607))
+
+## [1.42.1] - 2026-12-06
+
+Objetivo: Diciembre deja de mostrar listados de facturas de otros años
+
+### Cambiado
+- Facturas: quitar de diciembre los listados que no eran facturas de ese mes ([a1348db](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/a1348dbce6a036bfc204b6ce2f4c80b1977a37d4))
+
+## [1.42.0] - 2026-12-06
+
+Objetivo: Chat de facturas: diseño nuevo, tablas de verdad, archivos adjuntos y dictado por voz
+
+### Añadido
+- Chat: rediseño del chat de facturas, con archivos adjuntos y dictado por voz ([50ecd91](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/50ecd9108fe2fa863047872562b90bb127ed4037))
+
 ## [1.41.6] - 2026-12-06
 
 Objetivo: El chat de la web recuerda lo pedido en toda la conversación

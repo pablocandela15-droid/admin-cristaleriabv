@@ -1,11 +1,12 @@
 // proyectos-chat: chat interno de facturas y proyectos (Proyectos › Chat). Lógica en ./logica.ts.
 // Auth: verify_jwt + «Ver» en Proyectos o en Facturas. Secreto: OPENAI_API_KEY_CHAT (o OPENAI_API_KEY).
+// Opcionales: CHAT_DICTADO_MODELO (modelo del dictado por voz) y OCR_MODELO (el de leer fotos, como en Facturas).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
 import { exigirPermiso } from "../_shared/autorizacion.ts";
 import { claveOpenAI } from "../_shared/clave-openai.ts";
-import { configModeloFuncion } from "../_shared/modelo-funcion.ts";
+import { configModeloFuncion, esNombreDeModelo } from "../_shared/modelo-funcion.ts";
 import { registrarUso } from "../_shared/registrar-uso-ia.ts";
-import { CORS, FUNCION, MODELO_POR_DEFECTO, manejarChat, type PaginaCatalogo } from "./logica.ts";
+import { CORS, FUNCION, MODELO_DICTADO, MODELO_LECTURA, MODELO_POR_DEFECTO, RESPALDO_DICTADO, manejarChat, type PaginaCatalogo } from "./logica.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -48,5 +49,18 @@ Deno.serve((req: Request) =>
     buscarProveedores: (texto) => rpc("chat_buscar_proveedores", { p_texto: texto ?? null, p_n: 10 }),
     buscarProyectos: (texto) => rpc("chat_buscar_proyectos", { p_texto: texto ?? null, p_n: 15 }),
     registrar: (uso, opciones) => registrarUso(uso, { ...opciones, cliente: admin }),
+    modeloDictado: () => {
+      const pedido = (Deno.env.get("CHAT_DICTADO_MODELO") ?? "").trim();
+      return { modelo: esNombreDeModelo(pedido) ? pedido : MODELO_DICTADO, respaldo: RESPALDO_DICTADO };
+    },
+    // Las fotos y páginas escaneadas las lee el mismo modelo que lee las facturas (Super Admin › Servicios › Modelos,
+    // «procesar-factura»; si no, el secreto OCR_MODELO; si no, el de por defecto).
+    modeloLectura: async () => {
+      const secreto = (Deno.env.get("OCR_MODELO") ?? "").trim();
+      const e = await configModeloFuncion("procesar-factura", esNombreDeModelo(secreto) ? secreto : MODELO_LECTURA, { cliente: admin });
+      return { modelo: e.modelo, respaldo: e.respaldo };
+    },
+    // Proveedores con más facturas: nombres propios que el dictado acierta mejor si los conoce.
+    vocabulario: async () => (await rpc<{ proveedor: string | null }>("chat_buscar_proveedores", { p_texto: null, p_n: 30 })).map((p) => p.proveedor ?? "").filter(Boolean),
   }),
 );

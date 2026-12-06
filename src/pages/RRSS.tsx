@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { BarChart3, CalendarDays, Lightbulb, Link2, ListChecks, PenSquare, Share2 } from "lucide-react";
+import { BarChart3, CalendarDays, Lightbulb, Link2, ListChecks, PenSquare } from "lucide-react";
 import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
@@ -54,7 +54,7 @@ export default function RRSS() {
   return (
     <SuperAdminLayout>
       <div ref={setRaiz} className="flex flex-col gap-2" style={alto ? { height: alto } : undefined}>
-        <CabeceraPagina tono="superadmin" icono={<Share2 />} titulo="RRSS" descripcion="Instagram y Facebook: publicar, programar, ideas y métricas." acciones={<BotonAyuda seccion="rrss" />} />
+        <CabeceraPagina titulo="RRSS" />
         <Tabs value={visible} onValueChange={(v) => setPestana(v as Pestana)} className="flex min-h-0 flex-1 flex-col gap-2 sm:gap-3">
           <PestanasPagina
             soloIconosEnMovil
@@ -68,7 +68,7 @@ export default function RRSS() {
                 contador: conexion && !conexion.conectada ? 1 : conexion?.caducidad.nivel === "aviso" || conexion?.caducidad.nivel === "caducado" ? 1 : undefined,
                 tonoContador: "crema" as const, etiquetaContador: "Falta conectar o renovar" },
             ]}
-            acciones={soloLectura ? <EtiquetaSoloLectura /> : undefined}
+            acciones={<>{soloLectura && <EtiquetaSoloLectura />}<BotonAyuda seccion="rrss" /></>}
           />
           {puedeEditar && (
             <TabsContent value="crear" className={CONTENIDO_PESTANA}>

@@ -1,6 +1,7 @@
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertOctagon, BarChart3, FileSearch, MousePointerClick, RefreshCw, Settings2 } from "lucide-react";
+import { AlertOctagon, BarChart3, MousePointerClick, RefreshCw, Settings2 } from "lucide-react";
 import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -89,12 +90,9 @@ export default function SuperAdminLogs() {
   return (
     <SuperAdminLayout>
       <div ref={setRaiz} className="flex min-w-0 flex-col gap-3" style={alto ? { height: alto } : undefined} data-testid="logs-web">
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <FileSearch className="h-6 w-6 shrink-0 text-destructive sm:h-8 sm:w-8" aria-hidden />
-            <h1 className="text-2xl font-bold">Logs</h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <CabeceraPagina
+          titulo="Logs"
+          acciones={<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Select value={entorno ?? undefined} onValueChange={(v) => setEntorno(v as Entorno)}>
               <SelectTrigger aria-label="Entorno" className="h-11 w-[150px]"><SelectValue placeholder="Entorno" /></SelectTrigger>
               <SelectContent>
@@ -107,8 +105,8 @@ export default function SuperAdminLogs() {
               <SelectorSubrayado aria-label="Periodo" valor={periodo} onCambio={(v) => setPeriodo(v as Periodo)} opciones={PERIODOS.map((p) => ({ valor: p.valor, etiqueta: p.etiqueta }))} />
             )}
             <Interruptor id="logs-auto" etiqueta={<span className="inline-flex items-center gap-1"><RefreshCw className={auto ? "h-3.5 w-3.5 animate-spin [animation-duration:3s]" : "h-3.5 w-3.5"} /> Auto (30 s)</span>} valor={auto} onCambio={setAuto} />
-          </div>
-        </header>
+          </div>}
+        />
 
         {sinMigracion ? (
           <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">

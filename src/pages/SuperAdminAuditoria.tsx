@@ -1,3 +1,4 @@
+import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { useMemo, useState } from "react";
 import { ChipsSubnivel } from "@/components/panel/ChipsSubnivel";
 import { FiltrosAuditoria } from "@/components/auditoria/FiltrosAuditoria";
@@ -5,7 +6,7 @@ import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { ScrollText, Loader2, Cog } from "lucide-react";
+import { Loader2, Cog } from "lucide-react";
 import {
   useAuditLog,
   agruparEntradas,
@@ -157,17 +158,7 @@ export default function SuperAdminAuditoria() {
         className="flex min-w-0 flex-col gap-3 lg:gap-4"
         style={alto ? { height: alto } : undefined}
       >
-        <div className="flex shrink-0 items-center gap-3">
-          <ScrollText className="h-6 w-6 shrink-0 text-destructive sm:h-8 sm:w-8" />
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">
-              Auditoría
-            </h1>
-            <p className="hidden text-sm text-muted-foreground sm:block">
-              Accesos, intentos y acciones de todas las personas y dispositivos.
-            </p>
-          </div>
-        </div>
+        <CabeceraPagina titulo="Auditoría" />
 
         {accesosActivos === false && (
           <p

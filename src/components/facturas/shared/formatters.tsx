@@ -19,6 +19,23 @@ export const formatCurrency = (value: number | null): string => {
 /** Importe con el signo menos tipográfico («−12,00 €»): abonos y descuentos. */
 export const formatImporte = (value: number | null): string => formatCurrency(value).replace(/^-/, "−");
 
+/**
+ * Precio unitario con los decimales que trae (mínimo 2, hasta 4): «0,1338 €»,
+ * «6,6518 €», «2,50 €». Con 2 fijos un 0,1338 salía «0,13 €» y no cuadraba
+ * con el importe de la línea.
+ */
+const FORMATO_PRECIO = new Intl.NumberFormat("es-ES", {
+  style: "currency",
+  currency: "EUR",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+  useGrouping: "always",
+} as unknown as Intl.NumberFormatOptions);
+export const formatPrecioUnitario = (value: number | null): string => {
+  if (value === null || value === undefined) return "-";
+  return FORMATO_PRECIO.format(value).replace(/^-/, "−");
+};
+
 /** Cantidad con coma decimal y hasta 3 decimales (los kilos van al gramo): 75,48 · 24 · 1,5. */
 export const formatNumero = (value: number): string =>
   new Intl.NumberFormat("es-ES", { maximumFractionDigits: 3 }).format(value);

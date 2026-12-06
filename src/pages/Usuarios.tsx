@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { Shield } from "lucide-react";
+
 import { Card, CardContent } from "@/components/ui/card";
 import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
 import { ListaUsuarios } from "@/components/usuarios/ListaUsuarios";
@@ -23,13 +23,8 @@ export default function Usuarios() {
   return (
     <DashboardLayout>
       <div ref={setRaiz} className="flex flex-col gap-4" style={alto ? { height: alto } : undefined}>
-        {/* Cabecera común (04/12/2026): el dueño eligió la misma en todas las secciones (antes, desde 2026-09-25, sin título). */}
-        <CabeceraPagina
-          icono={<Shield />}
-          titulo="Usuarios"
-          descripcion="Quién entra al panel y qué puede ver o cambiar cada uno."
-          acciones={<BotonAyuda seccion="usuarios" />}
-        />
+        {/* Sin título visible (06/12/2026, para ganar alto): solo el «?» de la ayuda, a la derecha. */}
+        <CabeceraPagina titulo="Usuarios" acciones={<BotonAyuda seccion="usuarios" />} />
         <Card className="flex min-h-0 min-w-0 flex-col">
           <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col px-3 py-3 sm:p-6">
             <ListaUsuarios />
