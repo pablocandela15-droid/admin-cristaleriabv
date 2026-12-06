@@ -2,6 +2,14 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.43.3] - 2026-12-06
+
+Objetivo: Fotos del catálogo de mamparas sin la marca en el nombre
+
+### Cambiado
+- Fotos: las fotos del catálogo de mamparas sin la marca en el nombre ([e05e274](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/e05e274011cda3798c6087dfc86eaf3fdcf88a35))
+- Fotos: la migración de las fotos sin marca con versión propia ([a716ebb](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/a716ebb534b33ee8c464dfa3bd83473e09b89b92))
+
 ## [1.43.2] - 2026-12-06
 
 Objetivo: Arreglar la migración de los decimales del precio unitario, que falló en producción por el trigger de avisos

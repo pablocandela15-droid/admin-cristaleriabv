@@ -1597,7 +1597,7 @@
   ],
   "fotos": [
     {
-      "id": "profiltek-fado-oro",
+      "id": "fado-oro",
       "modelo": "fado",
       "pagina": 9,
       "origen": "i-009-049.jpg",
@@ -1607,7 +1607,7 @@
       "alto": 394
     },
     {
-      "id": "profiltek-fado-negro-wavy",
+      "id": "fado-negro-wavy",
       "modelo": "fado",
       "pagina": 10,
       "origen": "i-010-056.jpg",
@@ -1617,7 +1617,7 @@
       "alto": 394
     },
     {
-      "id": "profiltek-salma-corredera-oro",
+      "id": "salma-corredera-oro",
       "modelo": "salma-sa310",
       "pagina": 11,
       "origen": "i-011-060.jpg",
@@ -1627,7 +1627,7 @@
       "alto": 641
     },
     {
-      "id": "profiltek-sa310-negro",
+      "id": "sa310-negro",
       "modelo": "salma-sa310",
       "pagina": 13,
       "origen": "i-013-064.jpg",
@@ -1637,7 +1637,7 @@
       "alto": 394
     },
     {
-      "id": "profiltek-sa310-lateral-plata",
+      "id": "sa310-lateral-plata",
       "modelo": "salma-sa310-lateral",
       "pagina": 13,
       "origen": "i-013-068.jpg",
@@ -1647,7 +1647,7 @@
       "alto": 252
     },
     {
-      "id": "profiltek-sa325-plata",
+      "id": "sa325-plata",
       "modelo": "salma-sa325",
       "pagina": 15,
       "origen": "i-015-069.jpg",
@@ -1657,7 +1657,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-sa320-negro",
+      "id": "sa320-negro",
       "modelo": "salma-sa320",
       "pagina": 16,
       "origen": "i-016-073.jpg",
@@ -1667,7 +1667,7 @@
       "alto": 394
     },
     {
-      "id": "profiltek-sa810-negro",
+      "id": "sa810-negro",
       "modelo": "salma-plus-sa810",
       "pagina": 17,
       "origen": "i-017-077.jpg",
@@ -1677,7 +1677,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-sa810-lateral-plata",
+      "id": "sa810-lateral-plata",
       "modelo": "salma-plus-sa810-lateral",
       "pagina": 17,
       "origen": "i-017-080.jpg",
@@ -1687,7 +1687,7 @@
       "alto": 252
     },
     {
-      "id": "profiltek-sa825-negro",
+      "id": "sa825-negro",
       "modelo": "salma-plus-sa825",
       "pagina": 19,
       "origen": "i-019-083.jpg",
@@ -1697,7 +1697,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-sa820-plata",
+      "id": "sa820-plata",
       "modelo": "salma-plus-sa820",
       "pagina": 20,
       "origen": "i-020-086.jpg",
@@ -1707,7 +1707,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-el210-negro",
+      "id": "el210-negro",
       "modelo": "elma-el210",
       "pagina": 21,
       "origen": "i-021-089.jpg",
@@ -1717,7 +1717,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-el225-plata-satinado",
+      "id": "el225-plata-satinado",
       "modelo": "elma-el225",
       "pagina": 22,
       "origen": "i-022-094.jpg",
@@ -1727,7 +1727,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-el216-negro",
+      "id": "el216-negro",
       "modelo": "elma-el216",
       "pagina": 23,
       "origen": "i-023-099.jpg",
@@ -1737,7 +1737,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-el220-plata",
+      "id": "el220-plata",
       "modelo": "elma-el220",
       "pagina": 24,
       "origen": "i-024-104.jpg",
@@ -1747,7 +1747,7 @@
       "alto": 393
     },
     {
-      "id": "profiltek-hada-plata",
+      "id": "hada-plata",
       "modelo": "hada-plus-hp310",
       "pagina": 25,
       "origen": "i-025-109.jpg",
@@ -1757,7 +1757,7 @@
       "alto": 642
     },
     {
-      "id": "profiltek-hp310-oro",
+      "id": "hp310-oro",
       "modelo": "hada-plus-hp310",
       "pagina": 27,
       "origen": "i-027-113.jpg",
@@ -1767,7 +1767,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-hp310-lateral-negro",
+      "id": "hp310-lateral-negro",
       "modelo": "hada-plus-hp310-lateral",
       "pagina": 28,
       "origen": "i-028-117.jpg",
@@ -1777,7 +1777,7 @@
       "alto": 394
     },
     {
-      "id": "profiltek-hp307-negro",
+      "id": "hp307-negro",
       "modelo": "hada-plus-hp307",
       "pagina": 29,
       "origen": "i-029-121.jpg",
@@ -1787,7 +1787,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-hp307-lateral-negro",
+      "id": "hp307-lateral-negro",
       "modelo": "hada-plus-hp307-lateral",
       "pagina": 30,
       "origen": "i-030-125.jpg",
@@ -1797,7 +1797,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-hp110-negro",
+      "id": "hp110-negro",
       "modelo": "hada-plus-hp110",
       "pagina": 31,
       "origen": "i-031-129.jpg",
@@ -1807,7 +1807,7 @@
       "alto": 394
     },
     {
-      "id": "profiltek-hp106-plata",
+      "id": "hp106-plata",
       "modelo": "hada-plus-hp106",
       "pagina": 32,
       "origen": "i-032-133.jpg",
@@ -1817,7 +1817,7 @@
       "alto": 394
     },
     {
-      "id": "profiltek-hp240-plata-satinado",
+      "id": "hp240-plata-satinado",
       "modelo": "hada-plus-hp240",
       "pagina": 33,
       "origen": "i-033-137.jpg",
@@ -1827,7 +1827,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-deflector-oro",
+      "id": "deflector-oro",
       "modelo": "deflector",
       "pagina": 34,
       "origen": "i-034-144.jpg",
@@ -1837,7 +1837,7 @@
       "alto": 394
     },
     {
-      "id": "profiltek-serena-plata",
+      "id": "serena-plata",
       "modelo": "serena-se310",
       "pagina": 35,
       "origen": "i-035-145.jpg",
@@ -1847,7 +1847,7 @@
       "alto": 641
     },
     {
-      "id": "profiltek-se310-plata",
+      "id": "se310-plata",
       "modelo": "serena-se310",
       "pagina": 37,
       "origen": "i-037-150.jpg",
@@ -1857,7 +1857,7 @@
       "alto": 394
     },
     {
-      "id": "profiltek-se310-lateral-plata",
+      "id": "se310-lateral-plata",
       "modelo": "serena-se310-lateral",
       "pagina": 38,
       "origen": "i-038-153.jpg",
@@ -1867,7 +1867,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-royal-negro",
+      "id": "royal-negro",
       "modelo": "royal-ro310",
       "pagina": 39,
       "origen": "i-039-156.jpg",
@@ -1877,7 +1877,7 @@
       "alto": 641
     },
     {
-      "id": "profiltek-ro310-negro",
+      "id": "ro310-negro",
       "modelo": "royal-ro310",
       "pagina": 41,
       "origen": "i-041-160.jpg",
@@ -1887,7 +1887,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-ro306-negro",
+      "id": "ro306-negro",
       "modelo": "royal-ro306",
       "pagina": 43,
       "origen": "i-043-164.jpg",
@@ -1897,7 +1897,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-spg310-negro",
+      "id": "spg310-negro",
       "modelo": "spring-spg310",
       "pagina": 47,
       "origen": "i-047-173.jpg",
@@ -1907,7 +1907,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-spg310-lateral-plata",
+      "id": "spg310-lateral-plata",
       "modelo": "spring-spg310-lateral",
       "pagina": 48,
       "origen": "i-048-177.jpg",
@@ -1917,7 +1917,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-spg320-plata-satinado",
+      "id": "spg320-plata-satinado",
       "modelo": "spring-spg320",
       "pagina": 49,
       "origen": "i-049-181.jpg",
@@ -1927,7 +1927,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-sum310-negro",
+      "id": "sum310-negro",
       "modelo": "summer-sum310",
       "pagina": 51,
       "origen": "i-051-186.jpg",
@@ -1937,7 +1937,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-sum310-lateral-plata-satinado",
+      "id": "sum310-lateral-plata-satinado",
       "modelo": "summer-sum310-lateral",
       "pagina": 51,
       "origen": "i-051-190.jpg",
@@ -1947,7 +1947,7 @@
       "alto": 269
     },
     {
-      "id": "profiltek-sum325-blanco",
+      "id": "sum325-blanco",
       "modelo": "summer-sum325",
       "pagina": 53,
       "origen": "i-053-191.jpg",
@@ -1957,7 +1957,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-sum320-negro",
+      "id": "sum320-negro",
       "modelo": "summer-sum320",
       "pagina": 54,
       "origen": "i-054-195.jpg",
@@ -1967,7 +1967,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-ne210-plata",
+      "id": "ne210-plata",
       "modelo": "nell-ne210",
       "pagina": 55,
       "origen": "i-055-199.jpg",
@@ -1977,7 +1977,7 @@
       "alto": 394
     },
     {
-      "id": "profiltek-ne216-plata",
+      "id": "ne216-plata",
       "modelo": "nell-ne216",
       "pagina": 56,
       "origen": "i-056-201.jpg",
@@ -1987,7 +1987,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-ed210-plata-satinado",
+      "id": "ed210-plata-satinado",
       "modelo": "eddy-ed210",
       "pagina": 57,
       "origen": "i-057-203.jpg",
@@ -1997,7 +1997,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-ed210-lateral-plata",
+      "id": "ed210-lateral-plata",
       "modelo": "eddy-ed210-lateral",
       "pagina": 58,
       "origen": "i-058-206.jpg",
@@ -2007,7 +2007,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-ec210-plata",
+      "id": "ec210-plata",
       "modelo": "ecodux-ec210",
       "pagina": 59,
       "origen": "i-059-209.jpg",
@@ -2017,7 +2017,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-ec216-plata",
+      "id": "ec216-plata",
       "modelo": "ecodux-ec216",
       "pagina": 60,
       "origen": "i-060-213.jpg",
@@ -2027,7 +2027,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-ec211-blanco",
+      "id": "ec211-blanco",
       "modelo": "ecodux-ec211",
       "pagina": 61,
       "origen": "i-061-217.jpg",
@@ -2037,7 +2037,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-ec217-blanco",
+      "id": "ec217-blanco",
       "modelo": "ecodux-ec217",
       "pagina": 62,
       "origen": "i-062-221.jpg",
@@ -2047,7 +2047,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-ec225-plata",
+      "id": "ec225-plata",
       "modelo": "ecodux-ec225",
       "pagina": 63,
       "origen": "i-063-225.jpg",
@@ -2057,7 +2057,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-ec220-plata",
+      "id": "ec220-plata",
       "modelo": "ecodux-ec220",
       "pagina": 64,
       "origen": "i-064-228.jpg",
@@ -2067,7 +2067,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-ec226-plata",
+      "id": "ec226-plata",
       "modelo": "ecodux-ec226",
       "pagina": 65,
       "origen": "i-065-232.jpg",
@@ -2077,7 +2077,7 @@
       "alto": 394
     },
     {
-      "id": "profiltek-ec227-plata",
+      "id": "ec227-plata",
       "modelo": "ecodux-ec227",
       "pagina": 66,
       "origen": "i-066-236.jpg",
@@ -2087,7 +2087,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-ec260-cromo",
+      "id": "ec260-cromo",
       "modelo": "ecodux-ec260",
       "pagina": 67,
       "origen": "i-067-240.jpg",
@@ -2097,7 +2097,7 @@
       "alto": 394
     },
     {
-      "id": "profiltek-ec211-cromo",
+      "id": "ec211-cromo",
       "modelo": "ecodux-ec211",
       "pagina": 68,
       "origen": "i-068-243.jpg",
@@ -2107,7 +2107,7 @@
       "alto": 371
     },
     {
-      "id": "profiltek-ec226-plata-2",
+      "id": "ec226-plata-2",
       "modelo": "ecodux-ec226",
       "pagina": 68,
       "origen": "i-068-244.jpg",
@@ -2117,7 +2117,7 @@
       "alto": 371
     },
     {
-      "id": "profiltek-ec227-plata-2",
+      "id": "ec227-plata-2",
       "modelo": "ecodux-ec227",
       "pagina": 68,
       "origen": "i-068-245.jpg",
@@ -2127,7 +2127,7 @@
       "alto": 371
     },
     {
-      "id": "profiltek-aurum-plata-acrilico",
+      "id": "aurum-plata-acrilico",
       "modelo": "aurum",
       "pagina": 69,
       "origen": "i-069-246.jpg",
@@ -2137,7 +2137,7 @@
       "alto": 380
     },
     {
-      "id": "profiltek-cumus-plata",
+      "id": "cumus-plata",
       "modelo": "cumus",
       "pagina": 70,
       "origen": "i-070-249.jpg",
@@ -2147,7 +2147,7 @@
       "alto": 382
     },
     {
-      "id": "profiltek-du211-plata",
+      "id": "du211-plata",
       "modelo": "duna-du211",
       "pagina": 71,
       "origen": "i-071-254.jpg",
@@ -2157,7 +2157,7 @@
       "alto": 376
     },
     {
-      "id": "profiltek-du219-plata",
+      "id": "du219-plata",
       "modelo": "duna-du219",
       "pagina": 72,
       "origen": "i-072-255.jpg",
@@ -2167,7 +2167,7 @@
       "alto": 374
     },
     {
-      "id": "profiltek-du221-plata",
+      "id": "du221-plata",
       "modelo": "duna-du221",
       "pagina": 73,
       "origen": "i-073-258.jpg",
@@ -2177,7 +2177,7 @@
       "alto": 394
     },
     {
-      "id": "profiltek-du212-plata",
+      "id": "du212-plata",
       "modelo": "duna-du212",
       "pagina": 74,
       "origen": "i-074-261.jpg",
@@ -2187,7 +2187,7 @@
       "alto": 394
     },
     {
-      "id": "profiltek-de210-blanco-acrilico",
+      "id": "de210-blanco-acrilico",
       "modelo": "demi-de210",
       "pagina": 75,
       "origen": "i-075-264.jpg",
@@ -2197,7 +2197,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-de210-lateral-blanco",
+      "id": "de210-lateral-blanco",
       "modelo": "demi-de210-lateral",
       "pagina": 75,
       "origen": "i-075-266.jpg",
@@ -2207,7 +2207,7 @@
       "alto": 251
     },
     {
-      "id": "profiltek-ba110-blanco",
+      "id": "ba110-blanco",
       "modelo": "baco-ba110",
       "pagina": 77,
       "origen": "i-077-267.jpg",
@@ -2217,7 +2217,7 @@
       "alto": 392
     },
     {
-      "id": "profiltek-ba110-lateral-blanco",
+      "id": "ba110-lateral-blanco",
       "modelo": "baco-ba110-lateral",
       "pagina": 78,
       "origen": "i-078-269.jpg",
