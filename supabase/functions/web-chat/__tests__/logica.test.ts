@@ -114,7 +114,7 @@ describe("validarEntrada", () => {
     const muchos = Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `m${i}` }));
     muchos.push({ role: "user", content: "última" });
     const r = validarEntrada({ messages: muchos });
-    expect(r.ok && r.mensajes.length).toBeLessThanOrEqual(10);
+    expect(r.ok && r.mensajes.length).toBeLessThanOrEqual(20);
   });
 
   it("solo acepta modelo e instrucciones en la prueba del panel", () => {

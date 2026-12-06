@@ -192,6 +192,25 @@ describe("qué fotos salen", () => {
     expect(segunda[0]).not.toBe(primera[0]);
   });
 
+  it("recuerda el color aunque ya haya visto las fotos de ese color: no enseña negras", () => {
+    const primera = elegir("quiero una mampara dorada")!;
+    for (const f of primera.fotos) expect(f.color).toBe("oro");
+    const vistas = primera.fotos.map((f) => f.id);
+    for (const siguiente of ["enséñame más", "¿y correderas?", "¿tenéis más modelos?"]) {
+      const e = elegirFotos(conv("quiero una mampara dorada", "Te enseño algunas.", siguiente), FOTOS, { vistas })!;
+      expect(e.filtros.colores, siguiente).toEqual(["oro"]);
+      expect(e.fotos.length, siguiente).toBeGreaterThan(0);
+      for (const f of e.fotos) expect(porId.get(f.id)!.color, siguiente).toBe("oro");
+    }
+  });
+
+  it("recuerda lo dicho muchos mensajes atrás, hasta que se habla de otra cosa", () => {
+    const largo = conv("busco una mampara dorada", "Mira estas.", "¿cómo se limpian?", "Con agua y jabón.", "¿la visita es gratis?", "Sí, en Crevillente.", "vale, ¿y correderas?");
+    expect(hayQueEnsenar(largo)).toMatchObject({ colores: ["oro"], apertura: "corredera" });
+    const otroTema = conv("busco una mampara dorada", "Mira estas.", "¿y espejos para el baño?", "Sí, a medida.", "vale, ¿y mamparas correderas?");
+    expect(hayQueEnsenar(otroTema)).toMatchObject({ colores: [], apertura: "corredera" });
+  });
+
   it("sin pregunta de mamparas no sale nada", () => {
     expect(elegir("¿cuánto cuesta una mampara?")).toBeNull();
   });
