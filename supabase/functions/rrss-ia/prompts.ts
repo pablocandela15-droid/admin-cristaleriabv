@@ -45,7 +45,7 @@ export const NOMBRE_SERVICIO: Record<string, string> = {
   aluminio: "ventanas y puertas de aluminio",
   barandillas: "barandillas de vidrio",
   armarios: "frentes de armario",
-  domino: "sistema Dominó",
+  domino: "Sistema DM",
   otros: "otros trabajos de vidrio",
 };
 
