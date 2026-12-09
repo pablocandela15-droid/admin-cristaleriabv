@@ -1,6 +1,7 @@
 // Dashboard › «Hoy en la cristalería» (01/12/2026): una tarjeta por módulo con lo que hay que mirar hoy
 // (visitas, solicitudes de la web, proyectos y gasto en facturas). Cada una lleva a su sección y solo sale si
 // el usuario ve ese módulo y está activado. Cálculos en lib/dashboard/resumen.ts; datos en useResumenDashboard.
+import { RUTA_FACTURAS } from "@/lib/facturas/rutas";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Briefcase, CalendarClock, FileText, Receipt } from "lucide-react";
@@ -118,7 +119,7 @@ export function ResumenDashboard() {
           </Tarjeta>
         )}
         {f !== "oculta" && (
-          <Tarjeta id="facturas" ruta={rutaDe("facturas")} titulo="Gasto en facturas" icono={Receipt}
+          <Tarjeta id="facturas" ruta={RUTA_FACTURAS} titulo="Gasto en facturas" icono={Receipt}
             cifra={f === "cargando" ? "…" : eurosRedondos(f.mes)}>
             {f !== "cargando" && (
               <>

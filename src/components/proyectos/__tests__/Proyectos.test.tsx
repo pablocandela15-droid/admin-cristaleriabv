@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
   },
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: h.invoke } } }));
+vi.mock("@/hooks/useSuperAdmin", () => ({ useSuperAdmin: () => ({ isSuperAdmin: true, loading: false }) }));
 vi.mock("@/lib/proyectos/conversaciones", async () => ({
   tituloConversacion: (await vi.importActual<typeof import("@/lib/proyectos/conversaciones")>("@/lib/proyectos/conversaciones")).tituloConversacion,
   grupoDeFecha: (await vi.importActual<typeof import("@/lib/proyectos/conversaciones")>("@/lib/proyectos/conversaciones")).grupoDeFecha,

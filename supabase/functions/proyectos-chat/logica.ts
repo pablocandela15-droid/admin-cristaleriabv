@@ -134,7 +134,11 @@ export interface FiltroResumen {
 export interface DependenciasChat {
   clave: string;
   fetch?: typeof fetch;
-  autorizar: (req: Request) => Promise<{ ok: true; userId: string } | { ok: false; response: Response }>;
+  /**
+   * Quién pregunta. `conFacturas: false` (todos menos el super admin desde el 09/12/2026): el chat no busca en las
+   * facturas de proveedores, solo en catálogos y proyectos. Sin el campo, con facturas (como antes).
+   */
+  autorizar: (req: Request) => Promise<{ ok: true; userId: string; conFacturas?: boolean } | { ok: false; response: Response }>;
   modelo: () => Promise<{ modelo: string; respaldo: string | null }>;
   buscarCatalogos: (texto: string) => Promise<PaginaCatalogo[]>;
   /** Páginas de catálogo que contienen un código de artículo exacto (sin mayúsculas ni separadores). */
@@ -296,8 +300,17 @@ export function bloqueArchivos(archivos: Archivo[]): string {
 }
 
 /** Reglas que se añaden a las instrucciones cuando la conversación tiene archivos. */
-export function reglasArchivos(archivos: Archivo[]): string {
+export function reglasArchivos(archivos: Archivo[], conFacturas = true): string {
   const grandes = archivos.some((a) => !a.enLinea);
+  // Sin facturas (no super admin): se compara con los catálogos y tarifas, no con lo que se ha pagado.
+  const sinFacturas = (l: string | null) =>
+    conFacturas || l === null
+      ? l
+      : /buscar_documentos/.test(l)
+        ? null
+        : l.startsWith("- Si piden comparar")
+          ? "- Si piden comparar el archivo con lo que tenemos: saca del archivo cada producto con su precio y unidad, búscalo en los catálogos y tarifas (buscar_catalogos o buscar_referencia) y enseña una tabla: Producto · En el archivo · En la tarifa (proveedor y página) · Diferencia. Compara solo cosas equivalentes y avisa cuando no lo sean. Las facturas (lo que se ha pagado) no las ves: solo las consulta el super admin."
+          : l.replace("y qué «de nuestras facturas»", "y qué «de los catálogos»");
   return [
     "Archivos subidos por el usuario:",
     `- El primer mensaje de la conversación trae los archivos que ha subido (${archivos.map((a) => `${a.id} «${a.nombre}»`).join(", ")}). Cuando diga «el archivo», «el PDF», «el Excel», «esto» o «lo que te he pasado», se refiere a ellos (al último, si no dice cuál). En su mensaje verás «[Adjunta A1…]» donde lo subió.`,
@@ -309,7 +322,7 @@ export function reglasArchivos(archivos: Archivo[]): string {
     "- Para preguntas sobre el archivo, contesta con lo que pone y di de qué página u hoja sale. No lo confundas con nuestros datos: deja claro qué viene «del archivo» y qué «de nuestras facturas».",
     "- Si piden comparar el archivo con lo que tenemos (precios, importes, un presupuesto o una tarifa nueva frente a lo que pagamos): saca del archivo cada producto con su precio y unidad, busca cada uno en las facturas con buscar_facturas (orden «reciente», límite pequeño) o resumen_facturas agrupado por producto, lanzando varias búsquedas a la vez, y enseña una tabla: Producto · En el archivo · Lo que pagamos (último precio, proveedor y fecha) · Diferencia en € y en %. Compara solo cosas equivalentes (misma unidad: m², ml, ud; con o sin IVA) y avisa cuando no lo sean. Si son muchos productos, empieza por los 10-15 de más importe y dilo. Lo que no aparezca en nuestras facturas, márcalo como «sin compras anteriores», no te lo inventes. Acaba con una conclusión de una o dos líneas (más caro, más barato, en qué).",
     "- Si es una factura o un albarán, puedes comprobar si ya está en el panel con buscar_documentos (número, proveedor, importe o fecha).",
-  ].filter(Boolean).join("\n");
+  ].map(sinFacturas).filter(Boolean).join("\n");
 }
 
 const sinAcentos = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -374,7 +387,33 @@ export function calendario(hoy: string): string {
   ].join("\n");
 }
 
-export function sistema(hoy: string): string {
+/** Líneas del sistema que solo valen con las herramientas de facturas. */
+const SOLO_CON_FACTURAS = /usa el parámetro patron|resumen_facturas|buscar_facturas|buscar_documentos|buscar_proveedores|^- Importes: en las facturas|^- Usa las herramientas antes|^- Al dar un dato di de dónde sale/;
+
+/**
+ * Instrucciones del chat. Sin facturas (`conFacturas: false`, todo el que no es super admin desde el 09/12/2026) se
+ * quitan las reglas de las herramientas de facturas y se le dice que eso solo lo consulta el super admin.
+ */
+export function sistema(hoy: string, conFacturas = true): string {
+  const lineas = sistemaCompleto(hoy);
+  if (conFacturas) return lineas.join("\n");
+  return lineas
+    .filter((l) => !SOLO_CON_FACTURAS.test(l))
+    .map((l) =>
+      l
+        .replace("como un compañero que conoce bien las compras y las facturas", "como un compañero que conoce bien los productos y los proveedores")
+        .replace(/^Tienes herramientas para buscar en: .*$/, "Tienes herramientas para buscar en: los catálogos y tarifas de los proveedores (VBH, Profiltek, Aramar, Manillons, PersiLevante, Dubaño, GME, Glaser…; las tarifas de Aramar y PersiLevante traen código y precio de cada artículo) y los proyectos de la cristalería.")
+        .replace("busca ese código exacto en los catálogos y en las facturas", "busca ese código exacto en los catálogos")
+        .replace("tal como aparece en el catálogo o en la factura", "tal como aparece en el catálogo"),
+    )
+    .concat([
+      "- Usa las herramientas antes de responder sobre productos, precios de tarifa o proyectos. No inventes referencias, medidas, importes ni fechas: si no aparece, dilo y explica qué has buscado.",
+      "- No tienes acceso a las facturas de proveedores (qué se compró, a quién, cuánto se pagó, gastos, IVA): eso solo lo consulta el super admin. Si te preguntan por ello, dilo en una frase y, si sirve, ofrece buscar el precio de tarifa en los catálogos.",
+    ])
+    .join("\n");
+}
+
+function sistemaCompleto(hoy: string): string[] {
   return [
     "Eres el asistente interno de Cristalería Baix Vinalopó (cristalería y aluminio en Elche y alrededores). Hablas con el equipo, en español de España, claro y breve, como un compañero que conoce bien las compras y las facturas.",
     calendario(hoy),
@@ -402,7 +441,7 @@ export function sistema(hoy: string): string {
     "- Da formato a las respuestas: empieza por la respuesta directa en una frase; listas con «-», **negrita** para nombres de producto y cifras clave, y títulos cortos con «###» solo si hay varios bloques. Para comparar varias filas (meses, proveedores, productos, facturas) usa una tabla en Markdown con cabeceras cortas, como mucho 6 columnas, los importes con su € y, si suma, una última fila «**Total**». No metas tablas dentro de listas ni uses HTML.",
     "- Si un catálogo está marcado como uso interno, recuérdalo: no se puede enseñar a clientes finales.",
     "- Si la pregunta es ambigua, haz la búsqueda más razonable, responde y di en una línea cómo lo has entendido.",
-  ].join("\n");
+  ];
 }
 
 export const HERRAMIENTAS = [
@@ -521,6 +560,13 @@ export const HERRAMIENTAS = [
 ] as const;
 
 /** Solo se ofrecen cuando algún archivo de la conversación no cabe entero en el contexto. */
+/** Herramientas que leen las facturas de proveedores: solo para el super admin desde el 09/12/2026. */
+export const HERRAMIENTAS_DE_FACTURAS: ReadonlySet<string> = new Set(["buscar_facturas", "buscar_documentos", "resumen_facturas", "buscar_proveedores"]);
+
+/** Las herramientas que se ofrecen a la IA: sin las de facturas para quien no es super admin. */
+export const herramientasDelChat = (conFacturas: boolean) =>
+  conFacturas ? HERRAMIENTAS : HERRAMIENTAS.filter((h) => !HERRAMIENTAS_DE_FACTURAS.has(h.function.name));
+
 export const HERRAMIENTAS_ARCHIVO = [
   {
     type: "function",
@@ -585,7 +631,9 @@ function conMarcas(paginas: PaginaCatalogo[], fuentes: Map<string, Fuente>) {
 }
 
 /** Ejecuta una herramienta; devuelve el JSON para la IA y apunta las fuentes de catálogo. */
-export async function ejecutarHerramienta(nombre: string, argumentos: string, deps: DependenciasChat, fuentes: Map<string, Fuente>, archivos: Archivo[] = []): Promise<string> {
+export async function ejecutarHerramienta(nombre: string, argumentos: string, deps: DependenciasChat, fuentes: Map<string, Fuente>, archivos: Archivo[] = [], conFacturas = true): Promise<string> {
+  // Aunque la IA la pida, sin permiso no se busca en las facturas (la herramienta ni se le ofrece).
+  if (!conFacturas && HERRAMIENTAS_DE_FACTURAS.has(nombre)) return JSON.stringify({ error: "Las facturas solo las puede consultar el super admin." });
   let a: Record<string, unknown> = {};
   try {
     a = JSON.parse(argumentos || "{}");
@@ -620,7 +668,11 @@ export async function ejecutarHerramienta(nombre: string, argumentos: string, de
     if (nombre === "buscar_referencia") {
       const referencia = texto(a.referencia, 60);
       if (!referencia || referencia.replace(/[^\p{L}\p{N}]/gu, "").length < 3) return JSON.stringify({ error: "La referencia necesita al menos 3 letras o cifras." });
-      const [paginas, facturas] = await Promise.all([deps.buscarReferencia(referencia), deps.buscarLineas({ texto: referencia, orden: "reciente", limite: 15 })]);
+      const [paginas, facturas] = await Promise.all([
+        deps.buscarReferencia(referencia),
+        conFacturas ? deps.buscarLineas({ texto: referencia, orden: "reciente", limite: 15 }) : Promise.resolve([] as unknown[]),
+      ]);
+      if (!conFacturas) return JSON.stringify(paginas.length ? { catalogos: conMarcas(paginas, fuentes) } : { resultado: `La referencia «${referencia}» no aparece en los catálogos.` });
       if (!paginas.length && !facturas.length) return JSON.stringify({ resultado: `La referencia «${referencia}» no aparece en los catálogos ni en las facturas.` });
       return JSON.stringify({ catalogos: conMarcas(paginas, fuentes), facturas: facturas.slice(0, 15) });
     }
@@ -681,6 +733,7 @@ export async function manejarChat(req: Request, deps: DependenciasChat): Promise
   if (req.method !== "POST") return responder(405, { error: "Método no permitido." });
   const auth = await deps.autorizar(req);
   if (!auth.ok) return auth.response;
+  const conFacturas = auth.conFacturas !== false;
 
   let cuerpo: unknown;
   let largo = 0;
@@ -714,13 +767,13 @@ export async function manejarChat(req: Request, deps: DependenciasChat): Promise
     return `${m.texto}\n[Adjunta ${marcas.join(", ")}]`;
   };
   const base: MensajeOpenAI[] = [
-    { role: "system", content: archivos.length ? `${sistema(hoy)}\n${reglasArchivos(archivos)}` : sistema(hoy) },
+    { role: "system", content: archivos.length ? `${sistema(hoy, conFacturas)}\n${reglasArchivos(archivos, conFacturas)}` : sistema(hoy, conFacturas) },
     // Los archivos van en un mensaje del usuario (son datos suyos, no instrucciones) y al principio: es lo mismo
     // en cada paso y en cada pregunta de la conversación, así que OpenAI lo cachea.
     ...(archivos.length ? [{ role: "user", content: bloqueArchivos(archivos) }] : []),
     ...entrada.mensajes.map((m) => ({ role: m.rol === "usuario" ? "user" : "assistant", content: m.rol === "usuario" ? conAdjuntos(m) : m.texto })),
   ];
-  const herramientas = archivos.some((a) => !a.enLinea) ? [...HERRAMIENTAS, ...HERRAMIENTAS_ARCHIVO] : HERRAMIENTAS;
+  const herramientas = archivos.some((a) => !a.enLinea) ? [...herramientasDelChat(conFacturas), ...HERRAMIENTAS_ARCHIVO] : herramientasDelChat(conFacturas);
   const maxTokens = archivos.length ? MAX_TOKENS_ARCHIVOS : MAX_TOKENS;
   const esperaMs = archivos.length ? 75_000 : 45_000;
   const usos: AcumuladorUso[] = [];
@@ -772,7 +825,7 @@ export async function manejarChat(req: Request, deps: DependenciasChat): Promise
         if (msg.tool_calls?.length && !ultimo) {
           mensajes.push({ role: "assistant", content: msg.content ?? null, tool_calls: msg.tool_calls });
           for (const t of msg.tool_calls) {
-            mensajes.push({ role: "tool", tool_call_id: t.id, content: await ejecutarHerramienta(t.function?.name ?? "", t.function?.arguments ?? "", deps, fuentes, archivos) });
+            mensajes.push({ role: "tool", tool_call_id: t.id, content: await ejecutarHerramienta(t.function?.name ?? "", t.function?.arguments ?? "", deps, fuentes, archivos, conFacturas) });
           }
           continue;
         }

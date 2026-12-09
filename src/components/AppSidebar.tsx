@@ -68,8 +68,7 @@ export function AppSidebar() {
     // todo pase lo que pase en la tabla de permisos.
     return tienePermisoModulo(modulo, permissions, isSuperAdmin);
   })
-    // Facturas es una pestaña de Proyectos: si ve Proyectos, no sale aparte (quien solo tiene Facturas, sí).
-    .filter((modulo, _i, lista) => modulo.clave !== "facturas" || !lista.some((m) => m.clave === "proyectos" && moduloActivo(m, isEnabled)))
+    // Facturas ya no está en el menú del equipo: vive en Super Admin › Facturas (09/12/2026).
     .map((modulo) => ({
     title: modulo.nombre,
     url: modulo.rutas[0],

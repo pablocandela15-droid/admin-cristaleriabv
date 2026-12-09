@@ -36,7 +36,7 @@ describe("catálogo completo: cada ruta de App.tsx está en un módulo o fuera c
   it("lee las rutas de App.tsx (si cambia la forma de escribirlas, hay que cambiar esta prueba)", () => {
     expect(App).toBeTypeOf("function");
     expect(rutasApp.length).toBeGreaterThan(10);
-    expect(paginasEquipo).toEqual(["/", "/dashboard", "/proyectos", "/facturas", "/web", "/visitas", "/newsletter", "/usuarios", "/avisos", "/ayuda", "/peticiones"]);
+    expect(paginasEquipo).toEqual(["/", "/dashboard", "/proyectos", "/web", "/visitas", "/newsletter", "/usuarios", "/avisos", "/ayuda", "/peticiones"]);
   });
 
   it.each(rutasApp)("%s", (ruta) => {
@@ -96,7 +96,7 @@ describe("forma del catálogo", () => {
     }
   });
 
-  it("los módulos del restaurante ya no están en el catálogo (Facturas sí, sin albaranes)", () => {
+  it("los módulos del restaurante ya no están en el catálogo (ni albaranes)", () => {
     // RRSS volvió el 25/11/2026 como módulo de la cristalería (Instagram y Facebook, sin nada de restaurante).
     for (const clave of ["reservas", "gestion_web", "marketing", "cheques", "tienda", "albaranes"]) {
       expect(moduloPorClave(clave), clave).toBeUndefined();
@@ -114,14 +114,17 @@ describe("forma del catálogo", () => {
   });
 
   it("el menú lateral, en el orden de siempre", () => {
-    expect(MODULOS_MENU.map((m) => m.nombre)).toEqual(["Dashboard", "Proyectos", "Facturas", "Web", "Visitas técnicas", "Newsletter", "Usuarios", "Nueva petición", "Ayuda"]);
+    expect(MODULOS_MENU.map((m) => m.nombre)).toEqual(["Dashboard", "Proyectos", "Web", "Visitas técnicas", "Newsletter", "Usuarios", "Nueva petición", "Ayuda"]);
   });
 
-  it("Facturas: se puede apagar y sale con «Ver» en Facturas o con solo «Facturas · Subida»", () => {
-    const f = moduloPorClave("facturas")!;
-    expect(f).toMatchObject({ rutas: ["/facturas"], desactivable: true, enMenu: true, grupo: "compras" });
-    expect(tienePermisoModulo(f, [{ section_key: "facturas_subida", can_view: true }], false)).toBe(true);
-    expect(tienePermisoModulo(f, [{ section_key: "dashboard", can_view: true }], false)).toBe(false);
+  it("Facturas es del Super Admin (09/12/2026): fuera del catálogo; /facturas redirige a /super-admin/facturas", () => {
+    expect(moduloPorClave("facturas")).toBeUndefined();
+    for (const ruta of ["/facturas", "/super-admin/facturas"]) {
+      expect(moduloDeRuta(ruta), ruta).toBeUndefined();
+      expect(rutaFueraDelCatalogo(ruta), ruta).toEqual(expect.any(String));
+    }
+    expect(fuenteApp).toMatch(/path="\/super-admin\/facturas" element=\{paginaSuperAdmin\(<Facturas \/>\)\}/);
+    expect(fuenteApp).toMatch(/path="\/facturas" element=\{<RedirigirConConsulta a="\/super-admin\/facturas" \/>\}/);
   });
 
   it("Web: se puede apagar y sale con cualquiera de sus secciones (Fotos, Tarifas, Contenido, Presupuestos)", () => {
@@ -185,7 +188,6 @@ describe("moduloDeRuta", () => {
     ["/usuarios", "usuarios"],
     ["/usuarios/", "usuarios"],
     ["/proyectos", "proyectos"],
-    ["/facturas", "facturas"],
     ["/web", "web"],
     ["/visitas", "visitas"],
     ["/newsletter", "newsletter"],

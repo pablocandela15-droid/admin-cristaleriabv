@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useCanAccessSection } from "@/hooks/useUserRole";
 import { leerTrabajosOcrEnCurso } from "@/hooks/useTrabajoOcr";
 import { ColaSubidaContext, type ContextoColaSubida, RUTA_CARGAR } from "@/hooks/useColaSubida";
+import { RUTA_FACTURAS, rutaDocumentoFactura } from "@/lib/facturas/rutas";
 import { invalidarTrasDocumento, type AlertaValidacion } from "@/hooks/useFacturas";
 import {
   alertasRelevantes,
@@ -48,7 +49,7 @@ export const CLAVE_PENDIENTES = "ocr_pendientes_decidir";
 
 /** «Ver» de un documento: abre ESE documento en Compras › Documentos (sin id, la pestaña Cargar). */
 const rutaVerDocumento = (id: number | undefined) =>
-  id ? `/facturas?tab=compras&modo=documentos&doc=${id}` : RUTA_CARGAR;
+  id ? rutaDocumentoFactura(id) : RUTA_CARGAR;
 
 interface Props {
   children: ReactNode;
@@ -200,7 +201,7 @@ export function ColaSubidaProvider({ children, deps }: Props) {
           titulo: `Subida de facturas terminada (${r.total} documento${r.total === 1 ? "" : "s"})`,
           mensaje: textoResumenTanda(r),
           referencia_tipo: "facturas_cargar",
-          datos: { enlace: "/facturas?tab=cargar" },
+          datos: { enlace: RUTA_CARGAR },
         })
         .then(({ error }) => {
           if (error) console.info("[cola-subida] sin aviso en la campana:", error.message);
@@ -329,7 +330,7 @@ export function ColaSubidaProvider({ children, deps }: Props) {
   // Menú en panel deslizante (< 1024 px): su pie no se ve, así que el
   // indicador flota abajo mientras haya algo en marcha y no se esté en «Cargar».
   const navCompacta = useIsCompactNav();
-  const enCargar = location.pathname === "/facturas" && new URLSearchParams(location.search).get("tab") === "cargar";
+  const enCargar = location.pathname === RUTA_FACTURAS && new URLSearchParams(location.search).get("tab") === "cargar";
   const flotante = navCompacta && !enCargar && valor.activos > 0;
 
   const aviso = avisos[0];
@@ -344,7 +345,7 @@ export function ColaSubidaProvider({ children, deps }: Props) {
           onCerrar={() => setAvisos((prev) => prev.slice(1))}
           onVerFicha={(id) => {
             setAvisos((prev) => prev.slice(1));
-            navigate(`/facturas?tab=compras&modo=documentos&doc=${id}`);
+            navigate(rutaDocumentoFactura(id));
           }}
           onDecidir={() => {
             setAvisos((prev) => prev.slice(1));

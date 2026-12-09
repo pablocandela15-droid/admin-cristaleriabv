@@ -11,6 +11,7 @@ import {
   Ticket,
   Activity,
   Share2,
+  Receipt,
 } from "lucide-react";
 import { useEffect, type ComponentType, type SVGProps } from "react";
 import { NavLink } from "@/components/NavLink";
@@ -80,6 +81,13 @@ const gruposMenuSuperAdmin: { etiqueta: string; items: ItemMenu[] }[] = [
     items: [
       // RRSS (30/11/2026): Instagram y Facebook, antes en Marketing del Admin Panel; ahora solo del super admin.
       { title: "RRSS", url: "/super-admin/rrss", icon: Share2 },
+    ],
+  },
+  {
+    etiqueta: "Compras",
+    items: [
+      // Facturas (09/12/2026): Compras, Cargar y Correo y Drive; antes era del Admin Panel, ahora solo del super admin.
+      { title: "Facturas", url: "/super-admin/facturas", icon: Receipt },
     ],
   },
 ];

@@ -15,12 +15,11 @@ import { rutaServicios } from "@/components/servicios/pestanas";
 import { PanelLayout, CargandoContenido } from "@/components/PanelLayout";
 import { CARGADORES_SECCION } from "@/lib/precargaSecciones";
 import { ColaSubidaProvider } from "@/components/facturas/ColaSubidaProvider";
-import { RutaFacturas } from "@/components/facturas/RutaFacturas";
 import Auth from "./pages/Auth";
 const Dashboard = lazy(CARGADORES_SECCION["/dashboard"]);
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Usuarios = lazy(CARGADORES_SECCION["/usuarios"]);
-const Facturas = lazy(CARGADORES_SECCION["/facturas"]);
+const Facturas = lazy(() => import("./pages/Facturas"));
 const Web = lazy(CARGADORES_SECCION["/web"]);
 const Visitas = lazy(CARGADORES_SECCION["/visitas"]);
 const Proyectos = lazy(CARGADORES_SECCION["/proyectos"]);
@@ -158,10 +157,8 @@ const App = () => (
                   <Route element={marcoPanel}>
                     <Route path="/" element={pagina(<Dashboard />)} />
                     <Route path="/dashboard" element={pagina(<Dashboard />)} />
-                    {/* Con solo «Facturas · Subida» se entra a la pestaña Cargar. */}
                     {/* Proyectos (clientes, presupuesto al cliente, facturas asignadas y beneficio): «Ver» consulta, «Editar» todo. */}
                     <Route path="/proyectos" element={pagina(<Proyectos />, "proyectos")} />
-                    <Route path="/facturas" element={pagina(<RutaFacturas><Facturas /></RutaFacturas>, ["facturas", "facturas_subida"])} />
                     {/* La web: una pestaña por sección (Fotos, Tarifas, Contenido). */}
                     <Route path="/web" element={pagina(<Web />, ["web_fotos", "web_tarifas", "web_contenido", "presupuestos"])} />
                     {/* Visitas técnicas (reservas de la web, Google Calendar y rutas): «Ver» consulta, «Editar» todo. */}
@@ -193,9 +190,13 @@ const App = () => (
                   <Route path="/super-admin/trafico-web" element={paginaSuperAdmin(<TraficoWeb />)} />
                   {/* RRSS: Instagram, Facebook, programador, IA y métricas. */}
                   <Route path="/super-admin/rrss" element={paginaSuperAdmin(<RRSS />)} />
+                  {/* Facturas (09/12/2026): Compras, Cargar y Correo y Drive; antes del Admin Panel, ahora solo del super admin. */}
+                  <Route path="/super-admin/facturas" element={paginaSuperAdmin(<Facturas />)} />
                   {/* Direcciones de antes (vuelta de Meta, avisos, marcadores): llevan al Super Admin. */}
                   <Route path="/trafico-web" element={<RedirigirConConsulta a="/super-admin/trafico-web" />} />
                   <Route path="/rrss" element={<RedirigirConConsulta a="/super-admin/rrss" />} />
+                  {/* Facturas (avisos de la campana, cola de subida, marcadores): `?tab=cargar`, `&doc=…` se conservan. */}
+                  <Route path="/facturas" element={<RedirigirConConsulta a="/super-admin/facturas" />} />
                   {/* Presupuestos pasó a ser una pestaña de Web el 01/12/2026 (avisos viejos y marcadores). */}
                   <Route path="/presupuestos" element={<Navigate to="/web?tab=presupuestos" replace />} />
                   <Route path="*" element={bajoDemanda(<NotFound />)} />

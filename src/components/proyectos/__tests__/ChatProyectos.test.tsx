@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
+  esSuperAdmin: true,
   invoke: vi.fn(),
   prepararAudio: vi.fn(),
   conv: {
@@ -24,6 +25,8 @@ vi.mock("@/lib/proyectos/conversaciones", async () => ({
   guardarConversacion: h.conv.guardar,
   borrarConversacion: h.conv.borrar,
 }));
+// Las facturas solo las consulta el super admin (09/12/2026): por defecto, como super admin.
+vi.mock("@/hooks/useSuperAdmin", () => ({ useSuperAdmin: () => ({ isSuperAdmin: h.esSuperAdmin, loading: false }) }));
 vi.mock("@/lib/proyectos/audioDictado", async () => ({
   ...(await vi.importActual<typeof import("@/lib/proyectos/audioDictado")>("@/lib/proyectos/audioDictado")),
   prepararAudio: h.prepararAudio,
@@ -179,6 +182,19 @@ describe("respuestas", () => {
     expect(await screen.findByText("Tres facturas.")).toBeTruthy();
     expect(cuerpo().mensajes).toEqual([{ rol: "usuario", texto: "Facturas de más de 3.000 € sin verificar" }]);
     expect(screen.queryByRole("list", { name: "Ideas para empezar" })).toBeNull();
+  });
+
+  it("sin ser super admin, el chat es de catálogos y proyectos: ninguna idea de facturas (09/12/2026)", () => {
+    h.esSuperAdmin = false;
+    try {
+      render(<ChatProyectos />);
+      const ideas = within(screen.getByRole("list", { name: "Ideas para empezar" })).getAllByRole("button").map((b) => b.textContent ?? "");
+      expect(ideas).toHaveLength(4);
+      expect(ideas.join(" ")).not.toMatch(/factura|pagado|gastado|pagamos/i);
+      expect(screen.getByText("Busco en los catálogos de los proveedores y en los proyectos.")).toBeTruthy();
+    } finally {
+      h.esSuperAdmin = true;
+    }
   });
 
   it("el botón de ampliar pone el chat a toda la pantalla y Escape lo devuelve a su sitio", () => {

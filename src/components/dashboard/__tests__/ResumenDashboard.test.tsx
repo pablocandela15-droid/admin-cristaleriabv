@@ -81,23 +81,29 @@ describe("ResumenDashboard", () => {
     expect(await within(presupuestos).findByText("1 por revisar")).toBeInTheDocument();
     expect(within(presupuestos).getByText(/1 enviado sin respuesta/)).toBeInTheDocument();
 
-    const facturas = screen.getByTestId("resumen-facturas");
-    expect(facturas).toHaveAttribute("href", "/facturas");
-    expect(await within(facturas).findByText(/1\.750\s€/)).toBeInTheDocument();
-    expect(within(facturas).getByText(/2 facturas de/)).toBeInTheDocument();
-
+    // Gasto en facturas: solo el super admin (09/12/2026), aunque quede el permiso guardado.
+    expect(screen.queryByTestId("resumen-facturas")).toBeNull();
     expect(screen.queryByTestId("resumen-proyectos")).toBeNull();
     expect(screen.queryByTestId("resumen-visitas")).toBeNull();
   });
 
   it("un módulo apagado en Control del Panel no sale aunque haya permiso (ni para el super admin)", async () => {
     h.superAdmin = true;
-    h.apagados = new Set(["visitas", "facturas"]);
+    h.apagados = new Set(["visitas"]);
     montar();
     expect(await screen.findByTestId("resumen-proyectos")).toBeInTheDocument();
     expect(screen.getByTestId("resumen-presupuestos")).toBeInTheDocument();
     expect(screen.queryByTestId("resumen-visitas")).toBeNull();
-    expect(screen.queryByTestId("resumen-facturas")).toBeNull();
+  });
+
+  it("el gasto en facturas lo ve el super admin y lleva a Super Admin › Facturas", async () => {
+    h.superAdmin = true;
+    h.datos.facturas = { data: [{ fecha: hoy, total: 1500 }, { fecha: hoy, total: 250.4 }], error: null };
+    montar();
+    const facturas = await screen.findByTestId("resumen-facturas");
+    expect(facturas).toHaveAttribute("href", "/super-admin/facturas");
+    expect(await within(facturas).findByText(/1\.750\s€/)).toBeInTheDocument();
+    expect(within(facturas).getByText(/2 facturas de/)).toBeInTheDocument();
   });
 
   it("visitas: las de hoy y la siguiente; si la tabla no existe (falta la migración), la tarjeta desaparece", async () => {
