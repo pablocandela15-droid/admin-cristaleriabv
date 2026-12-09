@@ -76,7 +76,7 @@ export const SECTIONS = [
  * 20261130110000_trafico_rrss_solo_super_admin) y en el panel viven en /super-admin/*.
  */
 // Facturas y Facturas · Subida, también desde el 09/12/2026 («Quita lo de la info de facturas, el chatbot de facturas
-// y lo del correo y muévelo al superadmin»; migración 20261209120000_facturas_solo_super_admin): la página está en
+// y lo del correo y muévelo al superadmin»; migración 20261209210000_facturas_solo_super_admin): la página está en
 // /super-admin/facturas y el chat de Proyectos solo busca en facturas para el super admin.
 export const SECCIONES_SOLO_SUPER_ADMIN = ["trafico_web", "rrss", "facturas", "facturas_subida"] as const satisfies readonly SectionKey[];
 export type SeccionSoloSuperAdmin = (typeof SECCIONES_SOLO_SUPER_ADMIN)[number];
