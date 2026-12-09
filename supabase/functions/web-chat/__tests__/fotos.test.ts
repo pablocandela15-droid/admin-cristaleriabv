@@ -110,6 +110,11 @@ describe("cuándo enseña fotos", () => {
     ["fotos de mamparas"],
     ["tenéis mamparas de esquina 90x90?"],
     ["busco mampara para el plato de ducha"],
+    // Erratas al escribir deprisa (09/12/2026: «maparas» no enseñaba fotos).
+    ["que me de fotos de maparas con perfileria minima"],
+    ["fotos de manparas negras"],
+    ["quiero ver mamaparas correderas"],
+    ["enséñame mampras de esquina"],
   ])("sí: «%s»", (texto) => {
     expect(hayQueEnsenar(conv(texto))).not.toBeNull();
   });
@@ -121,6 +126,7 @@ describe("cuándo enseña fotos", () => {
     ["hola, ¿qué horario tenéis?"],
     ["no me enseñes fotos de mamparas, solo dime el plazo"],
     ["correderas en blanco"], // sin decir mampara puede ser una ventana
+    ["¿me mandáis el mapa para llegar?"],
   ])("no: «%s»", (texto) => {
     expect(hayQueEnsenar(conv(texto))).toBeNull();
   });

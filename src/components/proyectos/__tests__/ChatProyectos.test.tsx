@@ -169,28 +169,28 @@ describe("respuestas", () => {
     }
   });
 
-  it("las ideas para empezar preguntan al pulsarlas; la de archivos abre el selector", async () => {
-    h.invoke.mockResolvedValue({ data: { respuesta: "Tres facturas.", fuentes: [] }, error: null });
+  it("las ideas para empezar preguntan al pulsarlas; la de archivos abre el selector; ninguna es de facturas", async () => {
+    h.invoke.mockResolvedValue({ data: { respuesta: "Tres manillas.", fuentes: [] }, error: null });
     render(<ChatProyectos />);
     const ideas = screen.getByRole("list", { name: "Ideas para empezar" });
-    expect(within(ideas).getAllByRole("button")).toHaveLength(6);
+    const botones = within(ideas).getAllByRole("button");
+    expect(botones).toHaveLength(4);
+    // Sin preguntas de facturas, tampoco para el super admin (09/12/2026).
+    expect(botones.map((b) => b.textContent ?? "").join(" ")).not.toMatch(/factura|pagado|gastado|pagamos/i);
     const selector = vi.spyOn(screen.getByLabelText("Archivo para adjuntar") as HTMLInputElement, "click").mockImplementation(() => {});
     fireEvent.click(within(ideas).getByRole("button", { name: /Sube un presupuesto o una tarifa/ }));
     expect(selector).toHaveBeenCalledOnce();
     expect(h.invoke).not.toHaveBeenCalled();
-    fireEvent.click(within(ideas).getByRole("button", { name: /Facturas de más de 3\.000 € sin verificar/ }));
-    expect(await screen.findByText("Tres facturas.")).toBeTruthy();
-    expect(cuerpo().mensajes).toEqual([{ rol: "usuario", texto: "Facturas de más de 3.000 € sin verificar" }]);
+    fireEvent.click(within(ideas).getByRole("button", { name: /manillas oscilobatientes/ }));
+    expect(await screen.findByText("Tres manillas.")).toBeTruthy();
+    expect(cuerpo().mensajes).toEqual([{ rol: "usuario", texto: "¿Qué manillas oscilobatientes con llave tiene VBH?" }]);
     expect(screen.queryByRole("list", { name: "Ideas para empezar" })).toBeNull();
   });
 
-  it("sin ser super admin, el chat es de catálogos y proyectos: ninguna idea de facturas (09/12/2026)", () => {
+  it("sin ser super admin, el chat dice que busca en catálogos y proyectos (09/12/2026)", () => {
     h.esSuperAdmin = false;
     try {
       render(<ChatProyectos />);
-      const ideas = within(screen.getByRole("list", { name: "Ideas para empezar" })).getAllByRole("button").map((b) => b.textContent ?? "");
-      expect(ideas).toHaveLength(4);
-      expect(ideas.join(" ")).not.toMatch(/factura|pagado|gastado|pagamos/i);
       expect(screen.getByText("Busco en los catálogos de los proveedores y en los proyectos.")).toBeTruthy();
     } finally {
       h.esSuperAdmin = true;
