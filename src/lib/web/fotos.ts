@@ -25,7 +25,7 @@ export const SERVICIOS_WEB = [
   { slug: "aluminio", nombre: "Aluminio" },
   { slug: "barandillas", nombre: "Barandillas" },
   { slug: "armarios", nombre: "Armarios" },
-  { slug: "domino", nombre: "Dominó" },
+  { slug: "domino", nombre: "Sistema DM" },
   { slug: "otros", nombre: "Otros trabajos" },
 ] as const;
 export type SlugServicioWeb = (typeof SERVICIOS_WEB)[number]["slug"];

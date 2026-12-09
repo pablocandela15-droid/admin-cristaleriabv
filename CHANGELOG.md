@@ -9,6 +9,13 @@ Objetivo: Facturas, su correo y el chat de facturas pasan al Super Admin
 ### Añadido
 - Super-admin: Facturas pasa al Super Admin y el chat solo busca en facturas para el super admin ([7f6d754](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/7f6d754c69f2088387b3e2e76b254b00038e38c3))
 
+## [1.43.4] - 2026-12-09
+
+Objetivo: Dominó pasa a llamarse Sistema DM
+
+### Cambiado
+- Web: «Dominó» pasa a llamarse «Sistema DM» ([15ce94f](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/15ce94f9387996e77731dbed3e8189775a49b319))
+
 ## [1.43.3] - 2026-12-06
 
 Objetivo: Fotos del catálogo de mamparas sin la marca en el nombre
