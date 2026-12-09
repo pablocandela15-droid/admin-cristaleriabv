@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.44.1] - 2026-12-09
+
+Objetivo: Aplicar en producción la migración de Facturas solo para el super admin
+
+### Cambiado
+- Supabase: la migración de Facturas solo para el super admin, después de la última aplicada ([acbe730](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/acbe730588d3234135a9030f9f119422f22255ef))
+
 ## [1.44.0] - 2026-12-09
 
 Objetivo: Facturas, su correo y el chat de facturas pasan al Super Admin

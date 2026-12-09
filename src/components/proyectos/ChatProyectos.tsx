@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
-  AlertCircle, ArrowDown, BookOpen, Check, Copy, FolderKanban, History, Loader2, Maximize2, Minimize2, Paperclip, Plus, Receipt, RotateCcw, Search, ShieldCheck,
+  AlertCircle, ArrowDown, BookOpen, Check, Copy, FolderKanban, History, Loader2, Maximize2, Minimize2, Paperclip, Plus, RotateCcw, Search,
   Tag, Trash2, Upload, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -99,22 +99,16 @@ function RespuestaAsistente({ m }: { m: MensajeChat }) {
 }
 
 /**
- * Ideas para empezar, por tema. La última abre el selector de archivos en vez de preguntar. Las de facturas
- * (`facturas`) solo salen al super admin: desde el 09/12/2026 el chat solo busca en las facturas para él.
+ * Ideas para empezar, por tema. La última abre el selector de archivos en vez de preguntar. Sin preguntas de
+ * facturas (dueño, 09/12/2026: «Quita las preguntas de facturas de los accesos rápidos del chat del catálogo»),
+ * tampoco para el super admin, aunque a él el chat sí le busque en las facturas.
  */
-const SUGERENCIAS: Array<{ tema: string; icono: typeof Receipt; texto: string; adjuntar?: boolean; facturas?: boolean }> = [
-  { tema: "Facturas", icono: Receipt, texto: "¿Cuánto llevamos gastado en Hierros Játiva este año, mes a mes?", facturas: true },
-  { tema: "Precios", icono: Tag, texto: "¿A cuánto hemos pagado el laminado 4+4 este año?", facturas: true },
+const SUGERENCIAS: Array<{ tema: string; icono: typeof BookOpen; texto: string; adjuntar?: boolean }> = [
   { tema: "Catálogos", icono: BookOpen, texto: "¿Qué manillas oscilobatientes con llave tiene VBH?" },
-  { tema: "Revisión", icono: ShieldCheck, texto: "Facturas de más de 3.000 € sin verificar", facturas: true },
-  { tema: "Referencias", icono: Tag, texto: "¿Qué precio tiene en la tarifa de Aramar la pinza de mampara?", facturas: false },
+  { tema: "Referencias", icono: Tag, texto: "¿Qué precio tiene en la tarifa de Aramar la pinza de mampara?" },
   { tema: "Proyectos", icono: FolderKanban, texto: "Resume el proyecto de Sant Antoni del Plà" },
-  { tema: "Archivos", icono: Paperclip, texto: "Sube un presupuesto o una tarifa (PDF, Excel o foto) y compáralo con lo que pagamos", adjuntar: true, facturas: true },
-  { tema: "Archivos", icono: Paperclip, texto: "Sube un presupuesto o una tarifa (PDF, Excel o foto) y compáralo con los catálogos", adjuntar: true, facturas: false },
+  { tema: "Archivos", icono: Paperclip, texto: "Sube un presupuesto o una tarifa (PDF, Excel o foto) y compáralo con los catálogos", adjuntar: true },
 ];
-
-/** Las ideas que tocan a quien pregunta: con facturas (super admin; `facturas: false` es solo para los demás) o sin ellas. */
-const sugerenciasChat = (conFacturas: boolean) => SUGERENCIAS.filter((s) => (conFacturas ? s.facturas !== false : !s.facturas));
 
 /** Lee el mensaje de error que devuelve la función (cuerpo { error }) o uno genérico. */
 async function mensajeError(error: unknown): Promise<string> {
@@ -643,7 +637,7 @@ export function ChatProyectos() {
                     </p>
                   </div>
                   <ul className="grid w-full gap-2 text-left sm:grid-cols-2" aria-label="Ideas para empezar">
-                    {sugerenciasChat(conFacturas).map((s) => (
+                    {SUGERENCIAS.map((s) => (
                       <li key={s.texto} className="min-w-0">
                         <button
                           type="button"

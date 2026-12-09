@@ -1,4 +1,4 @@
--- Vuelta atrás de 20261209120000_facturas_solo_super_admin.sql: has_section_permission() vuelve a dar
+-- Vuelta atrás de 20261209210000_facturas_solo_super_admin.sql: has_section_permission() vuelve a dar
 -- 'facturas' y 'facturas_subida' a quien tenga el permiso en user_permissions (los permisos no se borraron).
 -- Las secciones de inicio que se quitaron no se recuperan. 'trafico_web' y 'rrss' siguen solo del super admin.
 begin;
