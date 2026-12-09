@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.44.0] - 2026-12-09
+
+Objetivo: Facturas, su correo y el chat de facturas pasan al Super Admin
+
+### Añadido
+- Super-admin: Facturas pasa al Super Admin y el chat solo busca en facturas para el super admin ([7f6d754](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/7f6d754c69f2088387b3e2e76b254b00038e38c3))
+
 ## [1.43.3] - 2026-12-06
 
 Objetivo: Fotos del catálogo de mamparas sin la marca en el nombre
