@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.43.4] - 2026-12-09
+
+Objetivo: Dominó pasa a llamarse Sistema DM
+
+### Cambiado
+- Web: «Dominó» pasa a llamarse «Sistema DM» ([15ce94f](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/15ce94f9387996e77731dbed3e8189775a49b319))
+
 ## [1.43.3] - 2026-12-06
 
 Objetivo: Fotos del catálogo de mamparas sin la marca en el nombre
