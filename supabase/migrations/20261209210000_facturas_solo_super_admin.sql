@@ -19,7 +19,7 @@
 --     cual); solo deja de abrir Facturas al entrar quien la tenía de inicio.
 --
 -- Se puede aplicar dos veces. Vuelta atrás:
--- supabase/rollbacks/20261209120000_facturas_solo_super_admin_ROLLBACK.sql
+-- supabase/rollbacks/20261209210000_facturas_solo_super_admin_ROLLBACK.sql
 -- ============================================================================
 begin;
 
@@ -46,7 +46,7 @@ AS $function$
 $function$;
 
 comment on function public.has_section_permission(uuid, text, text) is
-  'true si el usuario puede ver/editar la sección. Super admin siempre; trafico_web, rrss (20261130110000), facturas y facturas_subida (20261209120000) solo super admin.';
+  'true si el usuario puede ver/editar la sección. Super admin siempre; trafico_web, rrss (20261130110000), facturas y facturas_subida (20261209210000) solo super admin.';
 
 update public.user_roles set seccion_inicio = null where seccion_inicio = 'facturas';
 

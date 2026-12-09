@@ -1,4 +1,4 @@
-// Facturas solo para el super admin (supabase/migrations/20261209120000_facturas_solo_super_admin.sql) y su vuelta
+// Facturas solo para el super admin (supabase/migrations/20261209210000_facturas_solo_super_admin.sql) y su vuelta
 // atrás, encima del núcleo y de Facturas, contra un Postgres en memoria (PGlite). Nunca toca Supabase. Va dentro de
 // `npm run test:nucleo:db`.
 //
@@ -17,8 +17,8 @@ const leer = (r) => readFile(r, "utf8");
 const NUCLEO = await leer("supabase/migrations/20261118120000_nucleo_panel.sql");
 const FACTURAS = await leer("supabase/migrations/20261121100000_facturas.sql");
 const TRAFICO_RRSS = await leer("supabase/migrations/20261130110000_trafico_rrss_solo_super_admin.sql");
-const MIGRACION = await leer("supabase/migrations/20261209120000_facturas_solo_super_admin.sql");
-const ROLLBACK = await leer("supabase/rollbacks/20261209120000_facturas_solo_super_admin_ROLLBACK.sql");
+const MIGRACION = await leer("supabase/migrations/20261209210000_facturas_solo_super_admin.sql");
+const ROLLBACK = await leer("supabase/rollbacks/20261209210000_facturas_solo_super_admin_ROLLBACK.sql");
 
 let comprobaciones = 0;
 const ok = (v, msg) => { assert.ok(v, msg); comprobaciones++; };
