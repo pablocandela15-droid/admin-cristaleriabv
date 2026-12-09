@@ -68,7 +68,7 @@ export const SERVICIOS_RRSS = [
   { slug: "aluminio", nombre: "Aluminio" },
   { slug: "barandillas", nombre: "Barandillas" },
   { slug: "armarios", nombre: "Armarios" },
-  { slug: "domino", nombre: "Dominó" },
+  { slug: "domino", nombre: "Sistema DM" },
   { slug: "otros", nombre: "Otros trabajos" },
 ] as const;
 export type ServicioRrss = (typeof SERVICIOS_RRSS)[number]["slug"];

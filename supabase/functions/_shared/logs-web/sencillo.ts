@@ -50,7 +50,7 @@ const PAGINAS: Array<[RegExp, string]> = [
   [/^\/servicios\/aluminio/, "la página de aluminio"],
   [/^\/servicios\/barandillas/, "la página de barandillas"],
   [/^\/servicios\/armarios/, "la página de armarios"],
-  [/^\/servicios\/domino/, "la página de paneles Dominó"],
+  [/^\/servicios\/domino/, "la página de Sistema DM"],
   [/^\/servicios\/otros/, "la página de otros trabajos"],
   [/^\/servicios\/?$/, "la lista de servicios"],
   [/^\/servicios\/[^/]+/, "la página de un servicio"],

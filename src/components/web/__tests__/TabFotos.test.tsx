@@ -96,7 +96,7 @@ describe("Web › Fotos por tipo de trabajo", () => {
     expect(tipos.map((t) => t.dataset.testid)).toEqual(
       ["mamparas", "espejos", "cerramientos", "aluminio", "barandillas", "armarios", "domino", "otros"].map((s) => `tipo-${s}`),
     );
-    expect(within(tipos[6]).getByText("Dominó")).toBeInTheDocument();
+    expect(within(tipos[6]).getByText("Sistema DM")).toBeInTheDocument();
     expect(within(tipos[7]).getByText("Otros trabajos")).toBeInTheDocument();
     expect(screen.getAllByText("Sin fotos: la web enseña las de ejemplo")).toHaveLength(8);
     expect(screen.getByText(/Espacios que se llenan de luz/)).toBeInTheDocument();
