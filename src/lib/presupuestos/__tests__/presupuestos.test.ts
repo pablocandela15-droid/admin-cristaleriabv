@@ -205,10 +205,10 @@ describe("líneas desde la calculadora", () => {
     expect(l.detalle).toMatch(/Desglose:\n· /);
   });
 
-  it("con nombre de la pieza (Dominó) la descripción lo lleva", () => {
+  it("con nombre de la pieza (Sistema DM) la descripción lo lleva", () => {
     const valores = { ...categorias.domino.defaults, nombrePieza: "Puerta del salón", ancho: 80, alto: 200 };
     const l = lineaDesdeCalculadora(categorias.domino, valores, categorias.domino.quote(valores, precios));
-    expect(l.descripcion).toBe("Cristal Dominó · Puerta del salón");
+    expect(l.descripcion).toBe("Sistema DM · Puerta del salón");
   });
 
   it("precio con las tarifas de hoy y recalcular (respeta una descripción cambiada a mano)", () => {

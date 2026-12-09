@@ -41,7 +41,7 @@ describe("asegurarAlbumTipo", () => {
     expect(pedido[1]).toEqual({
       tipo: "alta",
       tabla: "web_albumes",
-      datos: { slug: "trabajos-domino", titulo: "Dominó", servicio: "domino", publicado: true, orden: 5 },
+      datos: { slug: "trabajos-domino", titulo: "Sistema DM", servicio: "domino", publicado: true, orden: 5 },
     });
     expect(pedido).toHaveLength(2);
   });
