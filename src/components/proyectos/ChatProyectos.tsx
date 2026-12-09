@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Logotipo } from "@/components/marca/Logotipo";
 import { supabase } from "@/integrations/supabase/client";
 import { useAlturaDisponible } from "@/hooks/useAlturaDisponible";
+import { useSuperAdmin } from "@/hooks/useSuperAdmin";
 import { cn } from "@/lib/utils";
 import { TextoFormateado } from "./TextoFormateado";
 import { FotoCatalogo } from "./FotoCatalogo";
@@ -97,15 +98,23 @@ function RespuestaAsistente({ m }: { m: MensajeChat }) {
   );
 }
 
-/** Ideas para empezar, por tema. La última abre el selector de archivos en vez de preguntar. */
-const SUGERENCIAS: Array<{ tema: string; icono: typeof Receipt; texto: string; adjuntar?: boolean }> = [
-  { tema: "Facturas", icono: Receipt, texto: "¿Cuánto llevamos gastado en Hierros Játiva este año, mes a mes?" },
-  { tema: "Precios", icono: Tag, texto: "¿A cuánto hemos pagado el laminado 4+4 este año?" },
+/**
+ * Ideas para empezar, por tema. La última abre el selector de archivos en vez de preguntar. Las de facturas
+ * (`facturas`) solo salen al super admin: desde el 09/12/2026 el chat solo busca en las facturas para él.
+ */
+const SUGERENCIAS: Array<{ tema: string; icono: typeof Receipt; texto: string; adjuntar?: boolean; facturas?: boolean }> = [
+  { tema: "Facturas", icono: Receipt, texto: "¿Cuánto llevamos gastado en Hierros Játiva este año, mes a mes?", facturas: true },
+  { tema: "Precios", icono: Tag, texto: "¿A cuánto hemos pagado el laminado 4+4 este año?", facturas: true },
   { tema: "Catálogos", icono: BookOpen, texto: "¿Qué manillas oscilobatientes con llave tiene VBH?" },
-  { tema: "Revisión", icono: ShieldCheck, texto: "Facturas de más de 3.000 € sin verificar" },
+  { tema: "Revisión", icono: ShieldCheck, texto: "Facturas de más de 3.000 € sin verificar", facturas: true },
+  { tema: "Referencias", icono: Tag, texto: "¿Qué precio tiene en la tarifa de Aramar la pinza de mampara?", facturas: false },
   { tema: "Proyectos", icono: FolderKanban, texto: "Resume el proyecto de Sant Antoni del Plà" },
-  { tema: "Archivos", icono: Paperclip, texto: "Sube un presupuesto o una tarifa (PDF, Excel o foto) y compáralo con lo que pagamos", adjuntar: true },
+  { tema: "Archivos", icono: Paperclip, texto: "Sube un presupuesto o una tarifa (PDF, Excel o foto) y compáralo con lo que pagamos", adjuntar: true, facturas: true },
+  { tema: "Archivos", icono: Paperclip, texto: "Sube un presupuesto o una tarifa (PDF, Excel o foto) y compáralo con los catálogos", adjuntar: true, facturas: false },
 ];
+
+/** Las ideas que tocan a quien pregunta: con facturas (super admin; `facturas: false` es solo para los demás) o sin ellas. */
+const sugerenciasChat = (conFacturas: boolean) => SUGERENCIAS.filter((s) => (conFacturas ? s.facturas !== false : !s.facturas));
 
 /** Lee el mensaje de error que devuelve la función (cuerpo { error }) o uno genérico. */
 async function mensajeError(error: unknown): Promise<string> {
@@ -228,13 +237,13 @@ function Historial({ lista, actual, cargando, onAbrir, onBorrar, onCerrar }: {
 
 const FRASES_ESPERA: Array<[number, string]> = [
   [0, "Pensando…"],
-  [3, "Buscando en facturas, catálogos y proyectos…"],
+  [3, "Buscando en catálogos y proyectos…"],
   [10, "Repasando los datos…"],
   [20, "Preparando la respuesta. Las preguntas con muchos datos tardan un poco más…"],
 ];
 
 /** Los tres puntos de «está escribiendo», con lo que va haciendo según pasan los segundos. */
-function Escribiendo({ conArchivos }: { conArchivos: boolean }) {
+function Escribiendo({ conArchivos, conFacturas }: { conArchivos: boolean; conFacturas: boolean }) {
   const [segundos, setSegundos] = useState(0);
   useEffect(() => {
     const inicio = Date.now();
@@ -243,6 +252,7 @@ function Escribiendo({ conArchivos }: { conArchivos: boolean }) {
   }, []);
   let frase = FRASES_ESPERA[0][1];
   for (const [desde, texto] of FRASES_ESPERA) if (segundos >= desde) frase = texto;
+  if (conFacturas && frase === FRASES_ESPERA[1][1]) frase = "Buscando en facturas, catálogos y proyectos…";
   if (conArchivos && segundos < 3) frase = "Leyendo el archivo…";
   return (
     <div className="flex items-start gap-2.5 sm:gap-3" role="status">
@@ -278,6 +288,8 @@ const letrasDe = (ms: MensajeChat[]) => ms.reduce((n, m) => n + (m.adjuntos ?? [
  * panel. Guarda cada conversación en el historial del usuario.
  */
 export function ChatProyectos() {
+  // Las facturas solo las consulta el super admin (09/12/2026); a los demás el chat les busca en catálogos y proyectos.
+  const { isSuperAdmin: conFacturas } = useSuperAdmin();
   const [mensajes, setMensajes] = useState<MensajeChat[]>([]);
   const [texto, setTexto] = useState("");
   const [pensando, setPensando] = useState(false);
@@ -561,8 +573,8 @@ export function ChatProyectos() {
               Asistente<span className="hidden xs:inline"> de Cristalería BV</span>
             </p>
             <p className="truncate text-[12px] leading-tight text-muted-foreground">
-              <span className="sm:hidden">Facturas, catálogos y proyectos</span>
-              <span className="hidden sm:inline">Pregunta por catálogos, facturas y proyectos</span>
+              <span className="sm:hidden">{conFacturas ? "Facturas, catálogos y proyectos" : "Catálogos y proyectos"}</span>
+              <span className="hidden sm:inline">{conFacturas ? "Pregunta por catálogos, facturas y proyectos" : "Pregunta por los catálogos de los proveedores y los proyectos"}</span>
             </p>
           </div>
         </div>
@@ -626,12 +638,12 @@ export function ChatProyectos() {
                   <div className="space-y-1">
                     <p className="font-titulo text-xl font-semibold tracking-tight sm:text-2xl" role="heading" aria-level={2}>¿En qué te ayudo?</p>
                     <p className="mx-auto max-w-xl text-sm leading-relaxed text-muted-foreground [text-wrap:balance]">
-                      Busco en las facturas, en los catálogos de los proveedores y en los proyectos.
+                      {conFacturas ? "Busco en las facturas, en los catálogos de los proveedores y en los proyectos." : "Busco en los catálogos de los proveedores y en los proyectos."}
                       <span className="hidden sm:inline"> También puedes dictarme la pregunta o subir un archivo para compararlo con lo que ya tenemos.</span>
                     </p>
                   </div>
                   <ul className="grid w-full gap-2 text-left sm:grid-cols-2" aria-label="Ideas para empezar">
-                    {SUGERENCIAS.map((s) => (
+                    {sugerenciasChat(conFacturas).map((s) => (
                       <li key={s.texto} className="min-w-0">
                         <button
                           type="button"
@@ -691,7 +703,7 @@ export function ChatProyectos() {
                   </div>
                 ),
               )}
-              {pensando && <Escribiendo conArchivos={hayArchivos} />}
+              {pensando && <Escribiendo conArchivos={hayArchivos} conFacturas={conFacturas} />}
             </div>
           </div>
 

@@ -39,6 +39,8 @@ function useTarjetasVisibles(): { visibles: Record<Tarjeta, boolean>; cargando: 
   const cargando = loading || superLoading || togglesLoading;
   const ve = (t: Tarjeta) => {
     if (cargando) return false;
+    // Gasto en facturas: solo el super admin (Facturas es del Super Admin desde el 09/12/2026).
+    if (t === "facturas") return isSuperAdmin;
     const modulo = moduloPorClave(t);
     if (modulo && !moduloActivo(modulo, isEnabled)) return false;
     return isSuperAdmin || permissions.some((p) => p.section_key === PERMISO[t] && p.can_view);

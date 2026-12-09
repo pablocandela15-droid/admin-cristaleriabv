@@ -1,3 +1,4 @@
+import { RUTA_FACTURAS } from "@/lib/facturas/rutas";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ const TITULO_RECHAZO: Record<CausaRechazo, string> = {
 };
 
 /** Dónde se ve el documento ya guardado (la pestaña Compras, en Documentos). */
-const RUTA_COMPRAS = "/facturas?tab=compras";
+const RUTA_COMPRAS = `${RUTA_FACTURAS}?tab=compras`;
 /** «Ver»: abre ESE documento en Compras › Documentos (sin id, solo Compras). */
 const rutaDocumento = (id: number | undefined) => (id ? `${RUTA_COMPRAS}&modo=documentos&doc=${id}` : RUTA_COMPRAS);
 

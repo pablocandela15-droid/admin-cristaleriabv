@@ -374,8 +374,8 @@ describe("textos", () => {
       tanda: 1, total: 5,
       porClase: { guardada: 2, sustituida: 0, avisos: 1, sin_original: 0, pendiente: 1, duplicada: 0, en_servidor: 0, fallida: 1 },
     })).toBe("2 guardadas · 1 con avisos · 1 por decidir (ya existían) · 1 fallida");
-    expect(debeAvisarEnCampana("/facturas", "?tab=cargar", false)).toBe(false);
-    expect(debeAvisarEnCampana("/facturas", "?tab=cargar", true)).toBe(true);
+    expect(debeAvisarEnCampana("/super-admin/facturas", "?tab=cargar", false)).toBe(false);
+    expect(debeAvisarEnCampana("/super-admin/facturas", "?tab=cargar", true)).toBe(true);
     expect(debeAvisarEnCampana("/usuarios", "", false)).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { BookOpen, Briefcase, Loader2, MessageSquare, Receipt, Settings2, Users } from "lucide-react";
+import { BookOpen, Briefcase, MessageSquare, Settings2, Users } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
@@ -14,22 +14,19 @@ import { ChatProyectos } from "@/components/proyectos/ChatProyectos";
 import { ConocimientoChat } from "@/components/proyectos/ConocimientoChat";
 import { Button } from "@/components/ui/button";
 import { useCanAccessSection } from "@/hooks/useUserRole";
-import { usePermisosFacturas } from "@/hooks/usePermisosFacturas";
 import { useConfigProyectos, useListaProyectos } from "@/hooks/useProyectos";
 
 // ---------------------------------------------------------------------------
 // Proyectos (/proyectos). Pestañas: «Proyectos» (tablero por estados: futuros, en curso, hechos y perdidos; al abrir
 // uno, su ficha con resumen, presupuesto al cliente, facturas y coste y beneficio), «Clientes» (fichas con descuento
 // por tipo de trabajo), «Chat» (pregunta a la IA por catálogos de proveedores, facturas y proyectos; con la vista
-// «Conocimiento»: proveedores y sus catálogos), «Facturas» (el mismo contenido que /facturas, si se tiene permiso) y «Ajustes» (mano de obra, desplazamiento, mínimo ×2, material general y cobro del
-// presupuesto). Sección de permisos «proyectos»: «Ver» consulta; «Editar» cambia. `?id=<uuid>` abre esa ficha.
+// «Conocimiento»: proveedores y sus catálogos; las facturas solo las consulta el super admin) y «Ajustes» (mano de obra,
+// desplazamiento, mínimo ×2, material general y cobro del presupuesto). La pestaña «Facturas» se fue al Super Admin
+// (/super-admin/facturas) el 09/12/2026. Sección de permisos «proyectos»: «Ver» consulta; «Editar» cambia. `?id=<uuid>` abre esa ficha.
 // ---------------------------------------------------------------------------
 
-const PESTANAS = ["proyectos", "clientes", "chat", "facturas", "ajustes"] as const;
+const PESTANAS = ["proyectos", "clientes", "chat", "ajustes"] as const;
 type Pestana = (typeof PESTANAS)[number];
-
-// Facturas es pesada: se carga al abrir su pestaña.
-const ContenidoFacturas = lazy(() => import("./Facturas").then((m) => ({ default: m.ContenidoFacturas })));
 
 export default function Proyectos() {
   const [params, setParams] = useSearchParams();
@@ -43,8 +40,6 @@ export default function Proyectos() {
   const { canAccess: puedeEditar, loading } = useCanAccessSection("proyectos", "edit");
   const { data: config, isLoading: cargandoConfig } = useConfigProyectos();
   const { data: proyectos = [] } = useListaProyectos();
-  const permisosFacturas = usePermisosFacturas();
-  const veFacturas = permisosFacturas.consultar || permisosFacturas.subir;
   const [vistaChat, setVistaChat] = useState<"chat" | "conocimiento">(params.get("vista") === "conocimiento" ? "conocimiento" : "chat");
   const enCurso = proyectos.filter((p) => ["esperando_material", "en_curso", "instalacion"].includes(p.estado)).length;
 
@@ -71,7 +66,6 @@ export default function Proyectos() {
                 { valor: "proyectos", etiqueta: "Proyectos", icono: <Briefcase />, contador: enCurso, etiquetaContador: `${enCurso} en curso` },
                 { valor: "clientes", etiqueta: "Clientes", icono: <Users /> },
                 { valor: "chat", etiqueta: "Chat", icono: <MessageSquare /> },
-                ...(veFacturas ? [{ valor: "facturas", etiqueta: "Facturas", icono: <Receipt /> }] : []),
                 { valor: "ajustes", etiqueta: "Ajustes", icono: <Settings2 /> },
               ]}
               acciones={
@@ -100,15 +94,6 @@ export default function Proyectos() {
               <div className={vistaChat === "chat" ? "" : "hidden"}><ChatProyectos /></div>
               {vistaChat === "conocimiento" && <ConocimientoChat puedeEditar={puedeEditar} />}
             </TabsContent>
-            {veFacturas && (
-              <TabsContent value="facturas" className="mt-0">
-                {pestana === "facturas" && (
-                  <Suspense fallback={<p className="flex items-center gap-1 p-3 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Cargando facturas…</p>}>
-                    <ContenidoFacturas />
-                  </Suspense>
-                )}
-              </TabsContent>
-            )}
             <TabsContent value="ajustes" className="mt-0">
               <AjustesProyectos puedeEditar={puedeEditar} />
             </TabsContent>

@@ -242,7 +242,7 @@ describe("IndicadorSubidasFacturas", () => {
     fireEvent.click(screen.getByRole("button", { name: /Enviar 1 documento/ }));
     fireEvent.click(screen.getByRole("link", { name: "Ir a Usuarios" }));
     fireEvent.click(await screen.findByRole("button", { name: /Facturas: 1 procesando/ }));
-    expect(screen.getByTestId("ubicacion").textContent).toBe("/facturas?tab=cargar");
+    expect(screen.getByTestId("ubicacion").textContent).toBe("/super-admin/facturas?tab=cargar");
     await act(async () => { d.resolver(guardada("c.pdf")); });
   });
 });

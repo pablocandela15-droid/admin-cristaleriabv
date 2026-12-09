@@ -7,6 +7,8 @@ import { useAsignarFactura, useBuscarFacturas, useFacturasProyecto, useMarcarSto
 import { euros } from "@/lib/proyectos/calculos";
 import type { FacturaBuscada, Proyecto } from "@/lib/proyectos/tipos";
 import { leerNumero } from "./comunes";
+import { rutaDocumentoFactura } from "@/lib/facturas/rutas";
+import { useSuperAdmin } from "@/hooks/useSuperAdmin";
 
 const fechaCorta = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("es-ES");
 
@@ -14,6 +16,8 @@ const fechaCorta = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateStri
 export function FacturasProyecto({ proyecto: p, puedeEditar }: { proyecto: Proyecto; puedeEditar: boolean }) {
   const { data: facturas = [], isLoading } = useFacturasProyecto(p.id);
   const quitar = useQuitarFactura();
+  // El documento se abre en Super Admin › Facturas: el enlace solo para el super admin (09/12/2026).
+  const { isSuperAdmin } = useSuperAdmin();
   const total = facturas.reduce((s, f) => s + f.importe_proyecto, 0);
 
   async function quitarAsignacion(id: string) {
@@ -47,7 +51,11 @@ export function FacturasProyecto({ proyecto: p, puedeEditar }: { proyecto: Proye
               <tr key={f.asignacion_id} className="border-t">
                 <td className="px-2 py-2 font-medium">{f.proveedor ?? "—"}</td>
                 <td className="px-2 py-2">
-                  <a className="text-primary underline-offset-2 hover:underline" href={`/facturas?tab=compras&modo=documentos&doc=${f.factura_id}`}>{f.numero_documento}</a>
+                  {isSuperAdmin ? (
+                    <a className="text-primary underline-offset-2 hover:underline" href={rutaDocumentoFactura(f.factura_id)}>{f.numero_documento}</a>
+                  ) : (
+                    <span>{f.numero_documento}</span>
+                  )}
                   {f.compartida && <span className="ml-1 text-xs text-muted-foreground">(repartida)</span>}
                 </td>
                 <td className="px-2 py-2">{fechaCorta(f.fecha)}</td>

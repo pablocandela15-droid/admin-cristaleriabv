@@ -75,7 +75,10 @@ export const SECTIONS = [
  * Usuarios: en la BD, has_section_permission() las niega a quien no es super admin (migración
  * 20261130110000_trafico_rrss_solo_super_admin) y en el panel viven en /super-admin/*.
  */
-export const SECCIONES_SOLO_SUPER_ADMIN = ["trafico_web", "rrss"] as const satisfies readonly SectionKey[];
+// Facturas y Facturas · Subida, también desde el 09/12/2026 («Quita lo de la info de facturas, el chatbot de facturas
+// y lo del correo y muévelo al superadmin»; migración 20261209120000_facturas_solo_super_admin): la página está en
+// /super-admin/facturas y el chat de Proyectos solo busca en facturas para el super admin.
+export const SECCIONES_SOLO_SUPER_ADMIN = ["trafico_web", "rrss", "facturas", "facturas_subida"] as const satisfies readonly SectionKey[];
 export type SeccionSoloSuperAdmin = (typeof SECCIONES_SOLO_SUPER_ADMIN)[number];
 
 /** ¿Es una sección que solo ve el super admin? */
@@ -319,7 +322,7 @@ export function useCanAccessSection(sectionKey: SectionKey, permissionType: "vie
   // único acceso incondicional es el de super admin (tabla super_admins),
   // igual que en has_section_permission() del lado de la base de datos.
   if (isSuperAdmin) return { canAccess: true, loading: false };
-  // Tráfico web y RRSS: solo el super admin, aunque quede un permiso guardado de antes.
+  // Tráfico web, RRSS y Facturas: solo el super admin, aunque quede un permiso guardado de antes.
   if (esSeccionSoloSuperAdmin(sectionKey)) return { canAccess: false, loading: false };
 
   const permission = permissions.find(p => p.section_key === sectionKey);

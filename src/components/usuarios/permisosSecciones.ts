@@ -25,7 +25,7 @@ export interface PermisoSeccion {
 }
 
 type Seccion = (typeof SECTIONS)[number];
-/** Las que se dan desde Usuarios: todas menos las del Super Admin (Tráfico web y RRSS, 30/11/2026). */
+/** Las que se dan desde Usuarios: todas menos las del Super Admin (Tráfico web y RRSS, 30/11/2026; Facturas, 09/12/2026). */
 type SeccionConfigurable = Exclude<Seccion, { key: SeccionSoloSuperAdmin }>;
 
 /**
@@ -45,10 +45,6 @@ export const AYUDA_EDICION: Record<SeccionConfigurable["key"], string> = {
   dashboard: "sin efecto aquí: con «Ver» se entra en la portada del panel.",
   proyectos:
     "crear y cambiar proyectos y clientes, el presupuesto al cliente, las horas, los viajes y las facturas asignadas, y los ajustes de precios (mano de obra, desplazamiento, mínimo ×2). Con solo «Ver» se consultan proyectos, clientes, costes y beneficio.",
-  facturas:
-    "modificar, verificar y borrar documentos, clasificar productos, cambiar los ajustes de Facturas y subir (pestaña Cargar). Con solo «Ver» se consulta Compras.",
-  facturas_subida:
-    "pestaña Cargar: subir facturas, decidir sobre las repetidas y corregir los datos leídos de lo que sube él mismo (no lo de otros). No necesita «Ver» en Facturas: sin él, solo ve Cargar.",
   web_fotos:
     "subir, ordenar, ocultar y borrar las fotos de cada tipo de trabajo de la web, elegir las del inicio (★) y gestionar los otros books. Con solo «Ver» se consultan.",
   web_tarifas:
@@ -71,8 +67,6 @@ export const AYUDA_EDICION: Record<SeccionConfigurable["key"], string> = {
  * de «Puede editar» queda vacía.
  */
 export const SECCIONES_UN_INTERRUPTOR: Partial<Record<SeccionConfigurable["key"], { etiqueta: string }>> = {
-  // Subir no se divide en ver/editar (en la BD, facturas_puede_subir()).
-  facturas_subida: { etiqueta: "Puede subir" },
   usuarios: { etiqueta: "Puede ver" },
 };
 
