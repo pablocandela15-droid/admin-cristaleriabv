@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
-vi.mock("@/components/DashboardLayout", () => ({ DashboardLayout: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
+vi.mock("@/components/SuperAdminLayout", () => ({ SuperAdminLayout: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock("@/components/facturas/compras/TabCompras", () => ({ TabCompras: () => <p data-testid="compras">Compras</p> }));
 vi.mock("@/components/facturas/SubidaFacturas", () => ({ SubidaFacturas: () => <p data-testid="subida">Subida</p> }));
 vi.mock("@/components/facturas/CosteLecturaMes", () => ({ CosteLecturaMes: () => <span data-testid="coste-lectura">coste</span> }));
@@ -53,7 +53,7 @@ function Ubicacion() {
   return null;
 }
 
-function montar(perfil: keyof typeof PERFILES | "superAdmin", ruta = "/facturas") {
+function montar(perfil: keyof typeof PERFILES | "superAdmin", ruta = "/super-admin/facturas") {
   h.superAdmin = perfil === "superAdmin";
   h.permisos = perfil === "superAdmin" ? {} : PERFILES[perfil];
   contador.opciones = [];
@@ -61,7 +61,7 @@ function montar(perfil: keyof typeof PERFILES | "superAdmin", ruta = "/facturas"
     <MemoryRouter initialEntries={[ruta]}>
       <Routes>
         <Route
-          path="/facturas"
+          path="/super-admin/facturas"
           element={
             <>
               <Facturas />
@@ -91,18 +91,18 @@ describe("Facturas · permisos", () => {
   });
 
   it("solo Subida: solo Cargar; un enlace a Compras lleva a Cargar (sin pedir el contador)", () => {
-    montar("soloSubida", "/facturas?tab=compras&doc=7");
+    montar("soloSubida", "/super-admin/facturas?tab=compras&doc=7");
     expect(pestanas()).toEqual(["Cargar"]);
     expect(screen.getByTestId("subida")).toBeInTheDocument();
     expect(screen.queryByTestId("compras")).toBeNull();
     expect(screen.queryByTestId("coste-lectura")).toBeNull();
-    expect(ubicacion.actual).toBe("/facturas?tab=cargar");
+    expect(ubicacion.actual).toBe("/super-admin/facturas?tab=cargar");
     expect(contador.opciones.every((o) => (o as { enabled?: boolean }).enabled === false)).toBe(true);
     expect(screen.queryByText("Solo lectura")).toBeNull();
   });
 
   it("Subida + «Ver»: las dos pestañas; en Cargar no sale «Solo lectura» y sí el coste de lectura", () => {
-    montar("subidaVer", "/facturas?tab=cargar");
+    montar("subidaVer", "/super-admin/facturas?tab=cargar");
     expect(pestanas()).toEqual(["Compras", "Cargar"]);
     expect(screen.getByTestId("subida")).toBeInTheDocument();
     expect(screen.getByTestId("coste-lectura")).toBeInTheDocument();

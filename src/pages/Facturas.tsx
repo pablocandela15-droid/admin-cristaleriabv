@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { Mail, ShoppingCart, Upload } from "lucide-react";
-import { DashboardLayout } from "@/components/DashboardLayout";
+import { SuperAdminLayout } from "@/components/SuperAdminLayout";
 import { SubidaFacturas } from "@/components/facturas/SubidaFacturas";
 import { TabCompras } from "@/components/facturas/compras/TabCompras";
 import { TabCorreo } from "@/components/facturas/correo/TabCorreo";
@@ -35,7 +35,7 @@ const pestanaDeUrl = (v: string | null): PestanaFacturas | null => {
 // (con solo Subida, es la única y los enlaces a Compras llevan a ella); «Editar», todo. Lo que no se puede
 // usar se OCULTA y arriba sale «Solo lectura».
 
-/** Contenido de Facturas sin el marco del panel: se usa en /facturas y en la pestaña Facturas de Proyectos. */
+/** Contenido de Facturas sin el marco del panel (Super Admin › Facturas). */
 export function ContenidoFacturas() {
   const permisos = usePermisosFacturas();
   const visibles = pestanasFacturas(permisos);
@@ -196,10 +196,12 @@ export function ContenidoFacturas() {
   );
 }
 
+// Super Admin › Facturas (/super-admin/facturas, 09/12/2026): solo el super admin (SuperAdminRoute y, en la BD,
+// has_section_permission niega «facturas» y «facturas_subida» a los demás).
 const Facturas = () => (
-  <DashboardLayout>
+  <SuperAdminLayout>
     <ContenidoFacturas />
-  </DashboardLayout>
+  </SuperAdminLayout>
 );
 
 export default Facturas;

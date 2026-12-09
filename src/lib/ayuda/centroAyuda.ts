@@ -113,7 +113,7 @@ export const FICHAS_AYUDA: FichaAyuda[] = [
   {
     seccion: "facturas",
     titulo: "Facturas",
-    ruta: "/facturas?tab=compras",
+    ruta: "/super-admin/facturas?tab=compras",
     queEs:
       "Aquí se guardan las facturas de los proveedores. Les haces una foto o subes el PDF, la aplicación las lee sola, comprueba que cuadren y luego puedes buscar qué compraste, a quién, cuándo y a qué precio.",
     grupos: [

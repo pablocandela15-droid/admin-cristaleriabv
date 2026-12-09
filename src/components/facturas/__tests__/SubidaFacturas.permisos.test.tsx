@@ -185,7 +185,7 @@ describe("Cargar · lo recién subido: «Ver» en Compras o «Corregir» aquí",
     montarSubida();
     await enviarUno("factura.pdf");
     const ver = await screen.findByRole("link", { name: "Ver factura.pdf" });
-    expect(ver).toHaveAttribute("href", "/facturas?tab=compras&modo=documentos&doc=77");
+    expect(ver).toHaveAttribute("href", "/super-admin/facturas?tab=compras&modo=documentos&doc=77");
     expect(screen.queryByRole("button", { name: "Corregir factura.pdf" })).toBeNull();
   });
 });

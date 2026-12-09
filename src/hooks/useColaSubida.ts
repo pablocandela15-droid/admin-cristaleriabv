@@ -1,3 +1,4 @@
+import { RUTA_FACTURAS } from "@/lib/facturas/rutas";
 import { createContext, useContext } from "react";
 import type { ColaSubida, EstadoCola } from "@/lib/facturas/colaSubida";
 import type { PendienteDecidir } from "@/lib/facturas/pendientesDecidir";
@@ -22,8 +23,9 @@ export interface ContextoColaSubida {
   anadirPagina: (a: Anadible, esperado?: Esperado) => Promise<void>;
 }
 
-/** Facturas → pestaña «Cargar» (indicador, toasts y campana llevan aquí). */
-export const RUTA_CARGAR = "/facturas?tab=cargar";
+/** Facturas (Super Admin) → pestaña «Cargar» (indicador, toasts y campana llevan aquí). */
+export const RUTA_CARGAR = `${RUTA_FACTURAS}?tab=cargar`;
+export { RUTA_FACTURAS };
 
 export const ColaSubidaContext = createContext<ContextoColaSubida | null>(null);
 

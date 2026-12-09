@@ -9,9 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-vi.mock("@/components/DashboardLayout", () => ({
-  DashboardLayout: ({ children }: { children: ReactNode }) => <main>{children}</main>,
-}));
+vi.mock("@/components/SuperAdminLayout", () => ({ SuperAdminLayout: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock("@/components/facturas/compras/TabCompras", () => ({
   TabCompras: ({ modoPedido }: { modoPedido?: { modo: string; doc?: number; mes?: string; prov?: number } }) => (
     <p data-testid="compras">
@@ -35,7 +33,7 @@ vi.mock("@/hooks/useUserRole", () => ({
 
 import Facturas from "@/pages/Facturas";
 
-const montar = (ruta = "/facturas") =>
+const montar = (ruta = "/super-admin/facturas") =>
   render(
     <MemoryRouter initialEntries={[ruta]}>
       <Facturas />
@@ -56,7 +54,7 @@ describe("Facturas", () => {
   });
 
   it("`?tab=cargar` abre Cargar con el coste de lectura; al tocar Compras, vuelve", () => {
-    montar("/facturas?tab=cargar");
+    montar("/super-admin/facturas?tab=cargar");
     expect(screen.getByText("Contenido de la subida")).toBeInTheDocument();
     expect(screen.getByTestId("coste-lectura")).toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Compras/ }));
@@ -65,11 +63,11 @@ describe("Facturas", () => {
 
   it("los enlaces abren Compras en su modo (campana, «Ver» de Cargar, un mes o un proveedor)", () => {
     const casos: [string, string][] = [
-      ["/facturas?tab=productos", "modo pedido: productos"],
-      ["/facturas?tab=compras&modo=documentos&doc=7", "modo pedido: documentos · doc 7"],
-      ["/facturas?mes=2026-07", "modo pedido: documentos · mes 2026-07"],
-      ["/facturas?prov=3", "modo pedido: proveedores · prov 3"],
-      ["/facturas?tab=documentos", "modo pedido: ninguno"],
+      ["/super-admin/facturas?tab=productos", "modo pedido: productos"],
+      ["/super-admin/facturas?tab=compras&modo=documentos&doc=7", "modo pedido: documentos · doc 7"],
+      ["/super-admin/facturas?mes=2026-07", "modo pedido: documentos · mes 2026-07"],
+      ["/super-admin/facturas?prov=3", "modo pedido: proveedores · prov 3"],
+      ["/super-admin/facturas?tab=documentos", "modo pedido: ninguno"],
     ];
     for (const [ruta, texto] of casos) {
       const { unmount } = montar(ruta);

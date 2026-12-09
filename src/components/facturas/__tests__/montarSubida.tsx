@@ -14,7 +14,7 @@ function Ubicacion() {
   return <output data-testid="ubicacion">{l.pathname + l.search}</output>;
 }
 
-export function montarSubida({ ruta = "/facturas?tab=cargar", deps }: { ruta?: string; deps?: Partial<DepsCola> } = {}) {
+export function montarSubida({ ruta = "/super-admin/facturas?tab=cargar", deps }: { ruta?: string; deps?: Partial<DepsCola> } = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -22,10 +22,10 @@ export function montarSubida({ ruta = "/facturas?tab=cargar", deps }: { ruta?: s
         <ColaSubidaProvider deps={deps}>
           <nav>
             <Link to="/usuarios">Ir a Usuarios</Link>
-            <Link to="/facturas?tab=cargar">Ir a Cargar</Link>
+            <Link to="/super-admin/facturas?tab=cargar">Ir a Cargar</Link>
           </nav>
           <Routes>
-            <Route path="/facturas" element={<SubidaFacturas />} />
+            <Route path="/super-admin/facturas" element={<SubidaFacturas />} />
             <Route path="/usuarios" element={<IndicadorSubidasFacturas variante="cabecera" />} />
           </Routes>
           <Ubicacion />
