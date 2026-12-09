@@ -118,7 +118,8 @@ export function normalizar(t: string): string {
 const hay = (t: string, re: RegExp) => re.test(t);
 
 // Categorías: de qué se habla.
-const RE_MAMPARA = /\bmampar|\bducha|\bba[nñ]era|\bwalk ?-?in\b|\bcabina\b|\bplato de ducha|\bmampra/;
+// «mampara» y sus erratas más comunes al escribir deprisa: «mapara», «manpara», «mamapara», «mampra», «mapmara».
+const RE_MAMPARA = /\bma(?:m|n|ma)?par|\bmampra|\bmapmar|\bducha|\bba[nñ]era|\bwalk ?-?in\b|\bcabina\b|\bplato de ducha/;
 const RE_OTRA = /\bespejo|\bventana|\bbarandill|\barmario|\bdomino\b|\bcerramiento(?! de (la )?ducha)|\bpuerta de (entrada|calle|aluminio)|\btoldo|\bpersiana|\bmosquitera/;
 
 // Colores del perfil.
