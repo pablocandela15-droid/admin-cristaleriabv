@@ -96,7 +96,7 @@ describe("Cargar · diseño plano", () => {
     // «Ver» abre ESE documento en Compras (modo Documentos, ficha abierta).
     expect(within(factura).getByRole("link", { name: "Ver factura-ok.pdf" })).toHaveAttribute(
       "href",
-      "/facturas?tab=compras&modo=documentos&doc=4321",
+      "/super-admin/facturas?tab=compras&modo=documentos&doc=4321",
     );
     expect(within(filas[0]).getByRole("button", { name: "Reintentar fallido.pdf" })).toBeTruthy();
 

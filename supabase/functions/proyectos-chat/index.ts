@@ -1,5 +1,6 @@
 // proyectos-chat: chat interno de facturas y proyectos (Proyectos › Chat). Lógica en ./logica.ts.
-// Auth: verify_jwt + «Ver» en Proyectos o en Facturas. Secreto: OPENAI_API_KEY_CHAT (o OPENAI_API_KEY).
+// Auth: verify_jwt + «Ver» en Proyectos o en Facturas. Las facturas solo las consulta el super admin (09/12/2026):
+// a los demás no se les ofrecen las herramientas de facturas (conFacturas: false). Secreto: OPENAI_API_KEY_CHAT (o OPENAI_API_KEY).
 // Opcionales: CHAT_DICTADO_MODELO (modelo del dictado por voz) y OCR_MODELO (el de leer fotos, como en Facturas).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
 import { exigirPermiso } from "../_shared/autorizacion.ts";
@@ -22,7 +23,13 @@ async function rpc<T>(nombre: string, args: Record<string, unknown>): Promise<T[
 Deno.serve((req: Request) =>
   manejarChat(req, {
     clave: claveOpenAI("chat"),
-    autorizar: (r) => exigirPermiso(r, ["proyectos", "facturas"], "view", { crearCliente: createClient, corsHeaders: CORS }),
+    autorizar: async (r) => {
+      const auth = await exigirPermiso(r, ["proyectos", "facturas"], "view", { crearCliente: createClient, corsHeaders: CORS });
+      if (!auth.ok) return auth;
+      // Si no se puede comprobar, sin facturas (nunca se abren a ciegas).
+      const { data, error } = await admin.rpc("is_super_admin", { _user_id: auth.userId });
+      return { ok: true as const, userId: auth.userId, conFacturas: !error && data === true };
+    },
     modelo: async () => {
       const e = await configModeloFuncion(FUNCION, MODELO_POR_DEFECTO, { cliente: admin });
       return { modelo: e.modelo, respaldo: e.respaldo };

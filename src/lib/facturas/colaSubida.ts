@@ -33,6 +33,7 @@
 //  sin red ni React.
 // ============================================================================
 
+import { RUTA_FACTURAS } from "@/lib/facturas/rutas";
 import type { AlertaValidacion } from "@/hooks/useFacturas";
 import { supabase } from "@/integrations/supabase/client";
 import { costeDeRespuesta } from "./costeLectura";
@@ -925,7 +926,7 @@ export function textoResumenTanda(r: ResumenTanda): string {
  */
 export function debeAvisarEnCampana(pathname: string, search: string, oculta: boolean): boolean {
   if (oculta) return true;
-  const enCargar = pathname === "/facturas" && new URLSearchParams(search).get("tab") === "cargar";
+  const enCargar = pathname === RUTA_FACTURAS && new URLSearchParams(search).get("tab") === "cargar";
   return !enCargar;
 }
 

@@ -42,8 +42,6 @@ describe("SECCIONES_CONFIGURABLES", () => {
     expect(SECCIONES_CONFIGURABLES.map((s) => [s.key, s.label])).toEqual([
       ["dashboard", "Dashboard"],
       ["proyectos", "Proyectos"],
-      ["facturas", "Facturas"],
-      ["facturas_subida", "Facturas · Subida"],
       ["web_fotos", "Web · Fotos"],
       ["web_tarifas", "Web · Tarifas"],
       ["web_contenido", "Web · Contenido"],
@@ -89,8 +87,6 @@ describe("permisosParaEditar", () => {
     expect(permisosParaEditar([])).toEqual([
       permiso("dashboard", false, false),
       permiso("proyectos", false, false),
-      permiso("facturas", false, false),
-      permiso("facturas_subida", false, false),
       permiso("web_fotos", false, false),
       permiso("web_tarifas", false, false),
       permiso("web_contenido", false, false),
@@ -113,27 +109,25 @@ describe("permisosParaEditar", () => {
       permiso("trabajadores", true, true),
     ]);
     expect(permisos.map((p) => p.section_key)).toEqual([
-      "dashboard", "proyectos", "facturas", "facturas_subida", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter", "usuarios",
+      "dashboard", "proyectos", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter", "usuarios",
     ]);
     expect(permisos.every((p) => !p.can_view && !p.can_edit)).toBe(true);
   });
 });
 
-describe("«Usuarios» y «Facturas · Subida»: un solo interruptor (en can_view)", () => {
-  it("«Usuarios» («Puede ver») y «Facturas · Subida» («Puede subir»); Dashboard y Facturas llevan «Ver» y «Puede editar»", () => {
-    expect(Object.keys(SECCIONES_UN_INTERRUPTOR)).toEqual(["facturas_subida", "usuarios"]);
+describe("«Usuarios»: un solo interruptor (en can_view)", () => {
+  it("«Usuarios» («Puede ver»); Dashboard lleva «Ver» y «Puede editar»", () => {
+    expect(Object.keys(SECCIONES_UN_INTERRUPTOR)).toEqual(["usuarios"]);
     expect(interruptorUnico("usuarios")).toBe("Puede ver");
-    expect(interruptorUnico("facturas_subida")).toBe("Puede subir");
     expect(interruptorUnico("dashboard")).toBeNull();
-    expect(interruptorUnico("facturas")).toBeNull();
   });
 
-  it("Facturas: «Puede editar» cuenta para el rol; «Facturas · Subida» no", () => {
-    // Admin si edita en todas las que cuentan (Facturas, las tres de Web, Presupuestos y Newsletter); en alguna, manager.
-    expect(rolSegunPermisos(["proyectos", "facturas", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter"].map((k) => permiso(k, true, true)))).toBe("admin");
-    expect(rolSegunPermisos([permiso("facturas", true, true)])).toBe("manager");
-    expect(rolSegunPermisos([permiso("facturas", true, false), permiso("facturas_subida", true, false)])).toBe("staff");
-    expect(AYUDA_EDICION.facturas_subida).toMatch(/Cargar/);
+  it("Facturas y Facturas · Subida ya no se dan desde Usuarios (Super Admin, 09/12/2026): un permiso guardado no cuenta", () => {
+    expect(SECCIONES_CONFIGURABLES.map((s) => s.key)).not.toContain("facturas");
+    expect(SECCIONES_CONFIGURABLES.map((s) => s.key)).not.toContain("facturas_subida");
+    // Admin si edita en todas las que cuentan; en alguna, manager.
+    expect(rolSegunPermisos(["proyectos", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter"].map((k) => permiso(k, true, true)))).toBe("admin");
+    expect(rolSegunPermisos([permiso("facturas", true, true)])).toBe("staff");
   });
 
   it("lo guardado en can_view o en can_edit (por SQL) es «sí», y se guarda en can_view sin edición", () => {

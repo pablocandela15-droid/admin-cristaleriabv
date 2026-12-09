@@ -17,7 +17,7 @@
 // ============================================================================
 import type { ComponentType, SVGProps } from "react";
 import { matchPath } from "react-router-dom";
-import { Bell, Briefcase, CalendarClock, Globe, HelpCircle, LayoutDashboard, Mail, MessageSquarePlus, Receipt, Shield, UserRound } from "lucide-react";
+import { Bell, Briefcase, CalendarClock, Globe, HelpCircle, LayoutDashboard, Mail, MessageSquarePlus, Shield, UserRound } from "lucide-react";
 import type { SectionKey } from "@/hooks/useUserRole";
 
 export type IconoModulo = ComponentType<SVGProps<SVGSVGElement>>;
@@ -85,23 +85,11 @@ export const MODULOS_PANEL: readonly ModuloPanel[] = [
   {
     clave: "proyectos",
     nombre: "Proyectos",
-    descripcion: "Proyectos de la cristalería: clientes con sus descuentos, presupuesto al cliente con IVA por partes, facturas asignadas y coste y beneficio de cada obra.",
+    descripcion: "Proyectos de la cristalería: clientes con sus descuentos, presupuesto al cliente con IVA por partes, coste y beneficio de cada obra y el chat con los catálogos de los proveedores.",
     rutas: ["/proyectos"],
     icono: Briefcase,
     grupo: "compras",
     secciones: ["proyectos"],
-    desactivable: true,
-    enMenu: true,
-  },
-  {
-    clave: "facturas",
-    nombre: "Facturas",
-    descripcion: "Facturas de proveedores: se suben, se leen solas (OCR con IA) y se consultan compras, productos y precios.",
-    rutas: ["/facturas"],
-    icono: Receipt,
-    grupo: "compras",
-    // Con solo «Facturas · Subida» también sale (entra en la pestaña Cargar).
-    secciones: ["facturas", "facturas_subida"],
     desactivable: true,
     enMenu: true,
   },
@@ -208,6 +196,8 @@ export const RUTAS_FUERA_DEL_CATALOGO: Readonly<Record<string, string>> = {
   "/rrss": "Dirección vieja: lleva a Super Admin › RRSS (vuelta de Meta y enlaces de los avisos).",
   // Presupuestos pasó a ser una pestaña de Web el 01/12/2026: la dirección vieja solo redirige.
   "/presupuestos": "Dirección vieja: lleva a Web › Presupuestos (avisos viejos y marcadores).",
+  // Facturas pasó al Super Admin el 09/12/2026: la dirección vieja solo redirige.
+  "/facturas": "Dirección vieja: lleva a Super Admin › Facturas (avisos, cola de subida y marcadores).",
 };
 
 /** Prefijo de las páginas del Super Admin: no son del equipo (SuperAdminRoute). */

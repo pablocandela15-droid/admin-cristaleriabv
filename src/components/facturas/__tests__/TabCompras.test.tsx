@@ -220,7 +220,7 @@ function montar(
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
   sonda.qc = qc;
   render(
-    <MemoryRouter initialEntries={["/facturas?tab=compras"]}>
+    <MemoryRouter initialEntries={["/super-admin/facturas?tab=compras"]}>
       <Sonda />
       <QueryClientProvider client={qc}>
         <div style={{ height: 800 }}>

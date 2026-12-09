@@ -46,7 +46,6 @@ export interface OpcionInicio {
 export const OPCIONES_INICIO: readonly OpcionInicio[] = [
   { clave: "dashboard", titulo: "Dashboard", ruta: "/dashboard", secciones: ["dashboard"] },
   { clave: "proyectos", titulo: "Proyectos", ruta: "/proyectos", secciones: ["proyectos"] },
-  { clave: "facturas", titulo: "Facturas", ruta: "/facturas", secciones: ["facturas", "facturas_subida"] },
   { clave: "web", titulo: "Web", ruta: "/web", secciones: ["web_fotos", "web_tarifas", "web_contenido", "presupuestos"] },
   { clave: "visitas", titulo: "Visitas técnicas", ruta: "/visitas", secciones: ["visitas"] },
   { clave: "newsletter", titulo: "Newsletter", ruta: "/newsletter", secciones: ["newsletter"] },

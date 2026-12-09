@@ -144,6 +144,38 @@ describe("manejarChat", () => {
   });
 });
 
+describe("facturas solo para el super admin (09/12/2026)", () => {
+  it("sin facturas, a la IA no se le ofrecen sus herramientas y las instrucciones lo dicen", async () => {
+    const fetchSim = vi.fn().mockResolvedValueOnce(respuestaOpenAI({ role: "assistant", content: "Eso solo lo ve el super admin." }));
+    const r = await manejarChat(pregunta("¿Cuánto gastamos en Aramar?"), deps({ fetch: fetchSim as unknown as typeof fetch, autorizar: async () => ({ ok: true, userId: "u1", conFacturas: false }) }));
+    expect(r.status).toBe(200);
+    const enviado = JSON.parse(fetchSim.mock.calls[0][1].body);
+    const nombres = enviado.tools.map((t: { function: { name: string } }) => t.function.name);
+    expect(nombres).toEqual(["buscar_catalogos", "buscar_referencia", "mostrar_foto", "buscar_proyectos"]);
+    expect(enviado.messages[0].content).toMatch(/solo lo consulta el super admin/);
+    expect(enviado.messages[0].content).not.toMatch(/resumen_facturas|buscar_facturas|buscar_documentos|buscar_proveedores/);
+  });
+
+  it("con facturas (super admin, o sin decirlo) siguen todas", async () => {
+    const fetchSim = vi.fn().mockResolvedValueOnce(respuestaOpenAI({ role: "assistant", content: "Hola" }));
+    await manejarChat(pregunta(), deps({ fetch: fetchSim as unknown as typeof fetch, autorizar: async () => ({ ok: true, userId: "u1", conFacturas: true }) }));
+    const nombres = JSON.parse(fetchSim.mock.calls[0][1].body).tools.map((t: { function: { name: string } }) => t.function.name);
+    expect(nombres).toEqual(expect.arrayContaining(["buscar_facturas", "buscar_documentos", "resumen_facturas", "buscar_proveedores"]));
+    expect(sistema("2026-12-01")).toBe(sistema("2026-12-01", true));
+  });
+
+  it("aunque la IA pida una herramienta de facturas, sin permiso no se busca; la referencia solo mira catálogos", async () => {
+    const d = deps();
+    const salida = JSON.parse(await ejecutarHerramienta("resumen_facturas", "{}", d, new Map(), [], false));
+    expect(salida.error).toMatch(/super admin/);
+    expect(d.resumenFacturas).not.toHaveBeenCalled();
+    await ejecutarHerramienta("buscar_referencia", JSON.stringify({ referencia: "G800" }), d, new Map(), [], false);
+    expect(d.buscarReferencia).toHaveBeenCalledWith("G800");
+    expect(d.buscarLineas).not.toHaveBeenCalled();
+    expect(reglasArchivos(prepararArchivos([]), false)).not.toMatch(/buscar_documentos|buscar_facturas/);
+  });
+});
+
 describe("facturas: herramientas nuevas", () => {
   it("buscar_facturas pasa patrón, precios, orden y límite, y descarta lo que no vale", async () => {
     const d = deps();

@@ -1,3 +1,4 @@
+import { rutaDocumentoFactura } from "@/lib/facturas/rutas";
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Mail, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -190,7 +191,7 @@ function ListaAdjuntos({ adjuntos, cargando, nombreCuenta }: { adjuntos: Adjunto
               {a.estado === "error" && a.error && <p className="text-xs text-destructive">{a.error}</p>}
             </div>
             {a.factura_id && (
-              <a className="text-xs text-primary underline-offset-2 hover:underline" href={`/facturas?tab=compras&modo=documentos&doc=${a.factura_id}`}>
+              <a className="text-xs text-primary underline-offset-2 hover:underline" href={rutaDocumentoFactura(a.factura_id)}>
                 Ver factura
               </a>
             )}

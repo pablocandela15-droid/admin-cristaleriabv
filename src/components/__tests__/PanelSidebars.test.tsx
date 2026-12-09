@@ -133,7 +133,7 @@ function renderSuperAdmin(ruta = "/super-admin", { defaultOpen = true } = {}) {
 }
 
 describe("menú del Super Admin", () => {
-  it("los módulos agrupados: «Administración», «Costes», «Web» y «Marketing», sin «Más módulos»", () => {
+  it("los módulos agrupados: «Administración», «Costes», «Web», «Marketing» y «Compras», sin «Más módulos»", () => {
     renderSuperAdmin();
     expect(screen.getAllByRole("link").map((l) => l.getAttribute("aria-label"))).toEqual([
       "Control del Panel", "Usuarios", "Auditoría",
@@ -146,6 +146,8 @@ describe("menú del Super Admin", () => {
       "Logs",
       // Tráfico web y RRSS (30/11/2026): antes del Admin Panel, ahora solo del super admin.
       "Tráfico web", "RRSS",
+      // Facturas (09/12/2026): antes del Admin Panel, ahora solo del super admin.
+      "Facturas",
     ]);
     expect(
       within(screen.getByRole("list", { name: "Administración" })).getAllByRole("link").map((l) => l.getAttribute("aria-label")),
@@ -157,6 +159,7 @@ describe("menú del Super Admin", () => {
     expect(logs).toHaveAttribute("href", "/super-admin/logs");
     expect(within(screen.getByRole("list", { name: "Web" })).getByRole("link", { name: "Tráfico web" })).toHaveAttribute("href", "/super-admin/trafico-web");
     expect(within(screen.getByRole("list", { name: "Marketing" })).getByRole("link", { name: "RRSS" })).toHaveAttribute("href", "/super-admin/rrss");
+    expect(within(screen.getByRole("list", { name: "Compras" })).getByRole("link", { name: "Facturas" })).toHaveAttribute("href", "/super-admin/facturas");
     expect(screen.queryByTestId("mas-modulos")).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Web y clientes" })).not.toBeInTheDocument();
   });

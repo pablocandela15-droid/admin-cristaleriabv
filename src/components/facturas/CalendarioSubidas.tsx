@@ -1,3 +1,4 @@
+import { rutaDocumentoFactura } from "@/lib/facturas/rutas";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -143,7 +144,7 @@ function Dia({ dia, cargando, conEnlace, quien }: { dia: DiaSubidas; cargando: b
                     <span>{a.creadoPor ? `Subido por ${quien(a.creadoPor)}` : ""}</span>
                     {a.facturaId && conEnlace ? (
                       <Link
-                        to={`/facturas?tab=compras&modo=documentos&doc=${a.facturaId}`}
+                        to={rutaDocumentoFactura(a.facturaId)}
                         onClick={() => setAbierto(false)}
                         className={cn("shrink-0 underline underline-offset-2", TONO[e.tono])}
                       >

@@ -54,7 +54,7 @@ describe("TabCorreo", () => {
     expect(screen.getByText("R1865.pdf")).toBeInTheDocument();
     expect(screen.getByText("En Drive")).toBeInTheDocument();
     expect(screen.getByText("FACTURAS / CASH ELCHE / 2026-11 Noviembre / R1865.pdf")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver factura" })).toHaveAttribute("href", "/facturas?tab=compras&modo=documentos&doc=44");
+    expect(screen.getByRole("link", { name: "Ver factura" })).toHaveAttribute("href", "/super-admin/facturas?tab=compras&modo=documentos&doc=44");
   });
 
   it("con Gmail pide la contraseña de aplicación y guarda por la función", async () => {

@@ -94,23 +94,12 @@ describe("menú del equipo", () => {
     expect(menu()).toEqual(["/dashboard", "/usuarios", "/ayuda"]);
   });
 
-  it("Facturas no sale aparte si ve Proyectos (es su pestaña); con solo Facturas, sí", () => {
-    h.permisos = ver("dashboard", "proyectos", "facturas");
+  it("Facturas no sale en el menú del equipo aunque quede el permiso guardado: es del Super Admin (09/12/2026)", () => {
+    h.permisos = ver("dashboard", "proyectos", "facturas", "facturas_subida");
     expect(menu()).toContain("/proyectos");
     expect(menu()).not.toContain("/facturas");
-  });
-
-  it("con solo Facturas, o con Proyectos apagado, Facturas sigue en el menú", () => {
-    h.permisos = ver("dashboard", "facturas");
-    expect(menu()).toContain("/facturas");
-  });
-
-  it("con Proyectos apagado para el equipo, Facturas vuelve al menú", () => {
-    h.permisos = ver("dashboard", "proyectos", "facturas");
     h.apagados = ["proyectos"];
-    const enlaces = menu();
-    expect(enlaces).toContain("/facturas");
-    expect(enlaces).not.toContain("/proyectos");
+    expect(menu()).not.toContain("/facturas");
   });
 
   it("los permisos siguen mandando: sin el de Usuarios no sale aunque esté activado", () => {
