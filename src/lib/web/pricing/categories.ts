@@ -366,13 +366,13 @@ const mamparas: CategoryDef = {
 };
 
 /* ------------------------------------------------------------------ */
-/* Dominó                                                              */
+/* Sistema DM                                                           */
 /* ------------------------------------------------------------------ */
 
 const domino: CategoryDef = {
   id: "domino",
   service: "domino",
-  name: "Cristal Dominó",
+  name: "Sistema DM",
   short: "Paneles, puertas y divisores de vidrio",
   defaults: { tipoPieza: "fijo", espesor: "8", tipoCristal: "templado", acabado: "transparente", cantidad: 1, antical: false, varilleria: false },
   sections: [
@@ -497,7 +497,7 @@ const domino: CategoryDef = {
   ],
   quote(v, c) {
     return m2Quote(this, v, c.domino, {
-      areaLabel: "Cristal Dominó",
+      areaLabel: "Sistema DM",
       extras: [
         { id: "extraclaro", label: "Cristal extraclaro", active: v.tipoCristal === "extraclaro" },
         { id: "antical", label: "Tratamiento antical", active: Boolean(v.antical) },
