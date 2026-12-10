@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.48.0] - 2026-12-10
+
+Objetivo: Módulo «Ventas» en el menú con contraseña extra para FactuGlass y ContaGlass, cierre automático por inactividad y registro de accesos
+
+### Añadido
+- Ventas: desplegable «Ventas» con contraseña extra, cierre automático y registro de accesos ([0c530c3](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/0c530c3f346521fdddf14a8622a6b8bbd5ec4047))
+
 ## [1.47.0] - 2026-12-10
 
 Objetivo: ContaGlass: la contabilidad del panel (sustituto de ContaSOL), enlazada con FactuGlass
