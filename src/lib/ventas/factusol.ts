@@ -141,13 +141,63 @@ export interface DatosFactusol {
 
 const clave = (s: unknown, n: unknown): string => `${serie(s)}|${numero(n)}`;
 
-/** Ejercicio del fichero: el que dice la empresa (F_EMP.EJEEMP) o, si no, el del nombre «0012026.MDB». */
+const esEjercicio = (n: number): boolean => n >= 2000 && n <= 2999;
+
+/**
+ * Ejercicio del fichero. Manda el nombre cuando es el que le pone Factusol («0012026.MDB» = empresa 001, año 2026): es
+ * con lo que el propio programa decide qué año abre. Si el fichero se llama de otra forma, el que dice la empresa
+ * (F_EMP.EJEEMP) y, a falta de eso, el año que se vea en el nombre («0012020[Conflicto].MDB»).
+ */
 export function ejercicioDe(tablas: TablasFactusol, nombreFichero?: string): number | null {
+  const nombre = nombreFichero?.replace(/\\/g, "/").split("/").pop() ?? "";
+  const exacto = Number(nombre.match(/^\d{3}(\d{4})\.mdb$/i)?.[1] ?? 0);
+  if (esEjercicio(exacto)) return exacto;
   const deEmpresa = numero(tablas.F_EMP?.[0]?.EJEEMP);
-  if (deEmpresa >= 2000 && deEmpresa <= 2999) return deEmpresa;
-  const m = nombreFichero?.match(/(\d{4})(?:\[[^\]]*\])?\.mdb$/i);
-  const deNombre = m ? Number(m[1]) : 0;
-  return deNombre >= 2000 && deNombre <= 2999 ? deNombre : null;
+  if (esEjercicio(deEmpresa)) return deEmpresa;
+  const deNombre = Number(nombre.match(/(\d{4})(?:\[[^\]]*\])?\.mdb$/i)?.[1] ?? 0);
+  return esEjercicio(deNombre) ? deNombre : null;
+}
+
+export interface FicheroEjercicio {
+  /** Código de empresa de Factusol («001»). */
+  empresa: string;
+  ejercicio: number;
+  /** Posición en la lista de rutas recibida. */
+  indice: number;
+}
+
+/**
+ * De todo lo que hay en una carpeta de Factusol (o en una copia suya), los ficheros de ejercicio: `Datos\EEEAAAA.MDB`,
+ * con EEE = empresa y AAAA = año. Agrupados por empresa y ordenados por año. Lo demás no cuenta: `General.mdb`,
+ * `Terminal.mdb`, las plantillas (`Ficheros.mdb`, `Modelos.mdb`), las copias en conflicto (`0012020[Conflicto].MDB`),
+ * bases antiguas con otro nombre y el resto de ficheros del programa. Si un mismo ejercicio sale dos veces (una copia
+ * dentro de otra carpeta), vale el que está directamente en `Datos` y, si no, el de la ruta más corta.
+ */
+export function ficherosDeEjercicio(rutas: string[]): Map<string, FicheroEjercicio[]> {
+  const mejores = new Map<string, FicheroEjercicio & { peso: number }>();
+  rutas.forEach((ruta, indice) => {
+    const partes = ruta.replace(/\\/g, "/").split("/").filter(Boolean);
+    const m = partes[partes.length - 1]?.match(/^(\d{3})(\d{4})\.mdb$/i);
+    if (!m) return;
+    const ejercicio = Number(m[2]);
+    if (ejercicio < 2000 || ejercicio > 2999) return;
+    const enDatos = partes[partes.length - 2]?.toLowerCase() === "datos";
+    const peso = (enDatos ? 0 : 1000) + partes.length;
+    const clave = `${m[1]}|${ejercicio}`;
+    const previo = mejores.get(clave);
+    if (!previo || peso < previo.peso) mejores.set(clave, { empresa: m[1], ejercicio, indice, peso });
+  });
+  const porEmpresa = new Map<string, FicheroEjercicio[]>();
+  for (const { peso: _peso, ...f } of mejores.values()) porEmpresa.set(f.empresa, [...(porEmpresa.get(f.empresa) ?? []), f]);
+  for (const lista of porEmpresa.values()) lista.sort((a, b) => a.ejercicio - b.ejercicio);
+  return new Map([...porEmpresa.entries()].sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/** La empresa con más ejercicios (la de verdad; las de prueba suelen tener uno). Con empate, la de código más bajo. */
+export function empresaPrincipal(porEmpresa: Map<string, FicheroEjercicio[]>): string | null {
+  let mejor: string | null = null;
+  for (const [codigo, lista] of porEmpresa) if (mejor === null || lista.length > (porEmpresa.get(mejor)?.length ?? 0)) mejor = codigo;
+  return mejor;
 }
 
 /** Convierte las tablas de un ejercicio de Factusol en los datos que importa el panel. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calcularTotales, cantidad, fechaCorta, importeLinea, ivaDeTipo, recargoDe, sumarDias, vencimientosDe } from "../calculos";
+import { calcularTotales, cantidad, euros, fechaCorta, importe, importeLinea, ivaDeTipo, recargoDe, sumarDias, vencimientosDe } from "../calculos";
 import { CONFIG_VENTAS_POR_DEFECTO as CFG, documentoAbierto, numeroDocumento } from "../tipos";
 
 // Los mismos casos que scripts/test-ventas.mjs comprueba contra la base: lo que se ve al escribir es lo que se guarda.
@@ -79,6 +79,10 @@ describe("cómo se enseñan", () => {
   it("fechas y cantidades", () => {
     expect(fechaCorta("2026-12-10")).toBe("10/12/2026");
     expect(cantidad(2)).toBe("2");
+    // Los miles llevan punto siempre, también por debajo de 10.000 (el espacio antes de € es el de no separación).
+    expect(importe(3026.2)).toBe("3.026,20");
+    expect(euros(3026.2).replace(/\s/g, " ")).toBe("3.026,20 €");
+    expect(importe(999.5)).toBe("999,50");
     expect(cantidad(1.5)).toBe("1,5");
   });
 });

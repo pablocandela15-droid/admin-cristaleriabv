@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { COLUMNAS_FACTUSOL, convertirFactusol, ejercicioDe, fecha, numero, serie, sumarResultado, RESULTADO_VACIO, texto, trocear, type DatosFactusol, type TablasFactusol } from "../factusol";
+import { COLUMNAS_FACTUSOL, convertirFactusol, ejercicioDe, empresaPrincipal, fecha, ficherosDeEjercicio, numero, serie, sumarResultado, RESULTADO_VACIO, texto, trocear, type DatosFactusol, type TablasFactusol } from "../factusol";
 import { leerTablasMdb } from "../leerMdb";
 
 // Access de prueba con datos INVENTADOS, creado con scripts/ventas/GenerarMdbPrueba.java (Jet 4, como FactuSOL 2015).
@@ -24,8 +24,11 @@ describe("leer el .MDB", () => {
   it("un fichero que no es un Access da un error legible", async () => {
     await expect(leerTablasMdb(new TextEncoder().encode("esto no es un mdb").buffer as ArrayBuffer, COLUMNAS_FACTUSOL)).rejects.toThrow(/No se ha podido abrir/);
   });
-  it("el ejercicio sale de la empresa o del nombre del fichero", () => {
+  it("el ejercicio sale del nombre que le pone Factusol al fichero; si se llama de otra forma, de la empresa", () => {
     expect(ejercicioDe(tablas)).toBe(2025);
+    expect(ejercicioDe(tablas, "copia de mis datos.mdb")).toBe(2025);
+    // La empresa del fichero de prueba dice 2025, pero el nombre es el que manda (es el que usa Factusol para abrir el año).
+    expect(ejercicioDe(tablas, "PABLO-FACTUSOL/Datos/0012024.MDB")).toBe(2024);
     expect(ejercicioDe({}, "0012026.MDB")).toBe(2026);
     expect(ejercicioDe({}, "0012020[Conflicto].MDB")).toBe(2020);
     expect(ejercicioDe({}, "General.mdb")).toBeNull();
@@ -127,5 +130,49 @@ describe("valores sueltos", () => {
     expect([texto("  hola \r\n mundo  "), texto(""), texto(null), texto("abcdef", 3)]).toEqual(["hola \n mundo", null, null, "abc"]);
     expect([fecha(new Date(Date.UTC(2025, 2, 10))), fecha(null), fecha(new Date(Date.UTC(1899, 11, 30)))]).toEqual(["2025-03-10", null, null]);
     expect([serie("a"), serie(" 1 "), serie(""), serie(null), serie("ñ-b")]).toEqual(["A", "1", "0", "0", "B"]);
+  });
+});
+
+describe("elegir los ficheros de una carpeta de Factusol", () => {
+  const carpeta = [
+    "PABLO-FACTUSOL/Factusol.exe",
+    "PABLO-FACTUSOL/Terminal.mdb",
+    "PABLO-FACTUSOL/Terminal[Conflicto].mdb",
+    "PABLO-FACTUSOL/Datos/General.mdb",
+    "PABLO-FACTUSOL/Datos/Ficheros.mdb",
+    "PABLO-FACTUSOL/Datos/Modelos.mdb",
+    "PABLO-FACTUSOL/Datos/FactusolWeb.mdb",
+    "PABLO-FACTUSOL/Datos/XD12014.mdb",
+    "PABLO-FACTUSOL/Datos/9992019.MDB",
+    "PABLO-FACTUSOL/Datos/0012026.MDB",
+    "PABLO-FACTUSOL/Datos/0012017.MDB",
+    "PABLO-FACTUSOL/Datos/0012020.MDB",
+    "PABLO-FACTUSOL/Datos/0012020[Conflicto].MDB",
+    "PABLO-FACTUSOL/Datos/csi/c1/0012026.bak",
+    "PABLO-FACTUSOL/Copia vieja/Datos/Datos/0012026.MDB",
+    "PABLO-FACTUSOL/Copia vieja/0012026.mdb",
+  ];
+
+  it("solo cuentan los EEEAAAA.MDB, por empresa y por año; ni General, ni Terminal, ni conflictos, ni copias .bak", () => {
+    const porEmpresa = ficherosDeEjercicio(carpeta);
+    expect([...porEmpresa.keys()]).toEqual(["001", "999"]);
+    expect(porEmpresa.get("001")!.map((f) => [f.ejercicio, carpeta[f.indice]])).toEqual([
+      [2017, "PABLO-FACTUSOL/Datos/0012017.MDB"],
+      [2020, "PABLO-FACTUSOL/Datos/0012020.MDB"],
+      // Hay tres 0012026: vale el que está directamente en Datos con la ruta más corta.
+      [2026, "PABLO-FACTUSOL/Datos/0012026.MDB"],
+    ]);
+    expect(porEmpresa.get("999")!.map((f) => f.ejercicio)).toEqual([2019]);
+  });
+
+  it("la empresa principal es la que tiene más ejercicios; con empate, la de código más bajo", () => {
+    expect(empresaPrincipal(ficherosDeEjercicio(carpeta))).toBe("001");
+    expect(empresaPrincipal(ficherosDeEjercicio(["Datos/0022025.mdb", "Datos/0012025.mdb"]))).toBe("001");
+    expect(empresaPrincipal(ficherosDeEjercicio(["Datos/General.mdb", "leeme.txt"]))).toBeNull();
+  });
+
+  it("vale con rutas de Windows y con el fichero suelto, sin carpeta", () => {
+    expect(ficherosDeEjercicio(["C:\\FACTUSOL\\Datos\\0012025.MDB", "0012024.mdb"]).get("001")!.map((f) => f.ejercicio)).toEqual([2024, 2025]);
+    expect(ficherosDeEjercicio(["Datos/0011999.MDB", "Datos/00120260.MDB", "Datos/A012026.MDB"]).size).toBe(0);
   });
 });
