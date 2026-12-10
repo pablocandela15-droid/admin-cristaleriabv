@@ -74,8 +74,9 @@ export function MayorConta({ ejercicio, digitos, cuenta, onCuenta, puedeEditar, 
                   <TableHead>Concepto</TableHead>
                   <TableHead className="hidden text-right md:table-cell">Debe</TableHead>
                   <TableHead className="hidden text-right md:table-cell">Haber</TableHead>
-                  <TableHead className="text-right md:hidden">Importe</TableHead>
-                  <TableHead className="text-right">Saldo</TableHead>
+                  {/* En el móvil, importe y saldo van en la misma celda (uno encima del otro) para dejarle sitio al concepto. */}
+                  <TableHead className="text-right md:hidden">Importe<span className="sm:hidden"> y saldo</span></TableHead>
+                  <TableHead className="hidden text-right sm:table-cell">Saldo</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -83,8 +84,9 @@ export function MayorConta({ ejercicio, digitos, cuenta, onCuenta, puedeEditar, 
                   <TableRow>
                     <TableCell /><TableCell className="hidden sm:table-cell" /><TableCell className="hidden sm:table-cell" />
                     <TableCell className="text-muted-foreground">Saldo anterior</TableCell>
-                    <TableCell className="hidden md:table-cell" /><TableCell className="hidden md:table-cell" /><TableCell className="md:hidden" />
-                    <TableCell className="whitespace-nowrap text-right tabular-nums">{euros(data!.saldo_anterior)}</TableCell>
+                    <TableCell className="hidden md:table-cell" /><TableCell className="hidden md:table-cell" />
+                    <TableCell className="whitespace-nowrap text-right tabular-nums md:hidden"><span className="sm:hidden">{euros(data!.saldo_anterior)}</span></TableCell>
+                    <TableCell className="hidden whitespace-nowrap text-right tabular-nums sm:table-cell">{euros(data!.saldo_anterior)}</TableCell>
                   </TableRow>
                 )}
                 {apuntes.map((a, i) => (
@@ -101,8 +103,11 @@ export function MayorConta({ ejercicio, digitos, cuenta, onCuenta, puedeEditar, 
                     </TableCell>
                     <TableCell className="hidden whitespace-nowrap text-right tabular-nums md:table-cell">{importe(a.debe)}</TableCell>
                     <TableCell className="hidden whitespace-nowrap text-right tabular-nums md:table-cell">{importe(a.haber)}</TableCell>
-                    <TableCell className="whitespace-nowrap text-right tabular-nums md:hidden">{a.haber ? `−${euros(a.haber)}` : euros(a.debe)}</TableCell>
-                    <TableCell className="whitespace-nowrap text-right tabular-nums">{euros(saldos[i])}</TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums md:hidden">
+                      {a.haber ? `−${euros(a.haber)}` : euros(a.debe)}
+                      <span className="block text-xs text-muted-foreground sm:hidden">{euros(saldos[i])}</span>
+                    </TableCell>
+                    <TableCell className="hidden whitespace-nowrap text-right tabular-nums sm:table-cell">{euros(saldos[i])}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -112,8 +117,8 @@ export function MayorConta({ ejercicio, digitos, cuenta, onCuenta, puedeEditar, 
                   <TableCell className="font-medium">Sumas</TableCell>
                   <TableCell className="hidden whitespace-nowrap text-right font-medium tabular-nums md:table-cell">{euros(debe)}</TableCell>
                   <TableCell className="hidden whitespace-nowrap text-right font-medium tabular-nums md:table-cell">{euros(haber)}</TableCell>
-                  <TableCell className="md:hidden" />
-                  <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{euros(saldoFinal)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-right font-medium tabular-nums md:hidden"><span className="sm:hidden">{euros(saldoFinal)}</span></TableCell>
+                  <TableCell className="hidden whitespace-nowrap text-right font-medium tabular-nums sm:table-cell">{euros(saldoFinal)}</TableCell>
                 </TableRow>
               </TableFooter>
             </Table>

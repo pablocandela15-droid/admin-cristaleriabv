@@ -36,7 +36,11 @@ export const CONFIG_CONTA_POR_DEFECTO: ConfigConta = {
   texto_factura: "N/ Fra.", texto_cobro: "Cobro N/ Fra.", concepto_con_nombre: true,
 };
 
-export interface EjercicioConta { ejercicio: number; inicio: string; fin: string; cerrado: boolean }
+export interface EjercicioConta {
+  ejercicio: number; inicio: string; fin: string; cerrado: boolean;
+  /** Debe menos haber de todos sus apuntes: distinto de cero solo con asientos importados que ya no cuadraban. */
+  descuadre?: number;
+}
 
 export type OrigenCuenta = "panel" | "plan" | "factuglass" | "contasol";
 export interface CuentaConta {

@@ -47,6 +47,7 @@ export function CajaCuenta({ id, etiqueta, valor, onCambio, digitos, disabled, p
   const caja = useRef<HTMLDivElement>(null);
   const refrescar = useRefrescarConta();
   const ultimo = useRef(valor);
+  const navegado = useRef(false);
 
   useEffect(() => {
     if (valor !== ultimo.current) {
@@ -107,14 +108,23 @@ export function CajaCuenta({ id, etiqueta, valor, onCambio, digitos, disabled, p
   return (
     <div ref={caja} className={cn("relative min-w-0", className)}
       onKeyDown={(e) => {
-        if (!abierto || !resultados.length) return;
+        const lista = abierto && resultados.length > 0;
+        if (e.key === "Enter") {
+          if (!texto.trim()) return;
+          e.preventDefault();
+          // Con un código tecleado, Intro hace lo mismo que salir de la caja (lo completa); la lista manda si se ha
+          // bajado por ella con las flechas o si lo escrito es un nombre.
+          if (lista && resultados[activo] && (navegado.current || !/^[\d.]+$/.test(texto.trim()))) fijar(resultados[activo].codigo, resultados[activo]);
+          else void resolver();
+          return;
+        }
+        if (!lista) return;
         if (e.key === "Escape") { e.stopPropagation(); setAbierto(false); }
-        else if (e.key === "ArrowDown") { e.preventDefault(); setActivo((a) => Math.min(a + 1, resultados.length - 1)); }
-        else if (e.key === "ArrowUp") { e.preventDefault(); setActivo((a) => Math.max(a - 1, 0)); }
-        else if (e.key === "Enter" && resultados[activo]) { e.preventDefault(); fijar(resultados[activo].codigo, resultados[activo]); }
+        else if (e.key === "ArrowDown") { e.preventDefault(); navegado.current = true; setActivo((a) => Math.min(a + 1, resultados.length - 1)); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); navegado.current = true; setActivo((a) => Math.max(a - 1, 0)); }
       }}>
       <Input id={id} aria-label={etiqueta} placeholder={etiqueta} disabled={disabled} autoComplete="off" value={texto}
-        onChange={(e) => { setTexto(e.target.value); setAbierto(true); setNombre(undefined); }}
+        onChange={(e) => { setTexto(e.target.value); setAbierto(true); setNombre(undefined); navegado.current = false; }}
         onBlur={() => { if (texto.trim() !== ultimo.current || nombre === undefined) void resolver(); }} />
       {nombre !== undefined && texto && (
         nombre === null ? (

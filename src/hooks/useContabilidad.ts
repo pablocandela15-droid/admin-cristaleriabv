@@ -102,7 +102,7 @@ export function useResumenConta() {
       const r = (data ?? {}) as Partial<ResumenConta>;
       return {
         ejercicio: r.ejercicio == null ? null : Number(r.ejercicio),
-        ejercicios: (r.ejercicios ?? []).map((e) => ({ ...e, ejercicio: Number(e.ejercicio) })),
+        ejercicios: (r.ejercicios ?? []).map((e) => ({ ...e, ejercicio: Number(e.ejercicio), descuadre: Number(e.descuadre ?? 0) })),
         cuentas: Number(r.cuentas ?? 0), asientos: Number(r.asientos ?? 0), iva_repercutido: Number(r.iva_repercutido ?? 0), iva_soportado: Number(r.iva_soportado ?? 0),
         descuadre: Number(r.descuadre ?? 0), facturas_sin_traspasar: Number(r.facturas_sin_traspasar ?? 0), cobros_sin_traspasar: Number(r.cobros_sin_traspasar ?? 0),
       };
@@ -384,13 +384,14 @@ export function useTraspasarFactura() {
   });
 }
 
-export interface Traspasado { documento_id: string; asiento_id: string; ejercicio: number; numero: number }
+export interface Traspasado { documento_id: string; asiento_id: string; ejercicio: number; numero: number; cobros_pendientes: number }
 
 /** Qué facturas de FactuGlass (de las dadas) tienen ya su asiento. Sin ContaGlass aplicado, ninguna. */
 export function useTraspasados(documentos: string[]) {
   const ids = [...documentos].sort();
   return useQuery({
-    queryKey: [...CLAVE_CONTA, "traspasados", ids],
+    // Bajo la clave de los documentos de FactuGlass: al apuntar o quitar un cobro se vuelve a preguntar cuántos faltan por pasar.
+    queryKey: [...CLAVE_VENTAS, "documentos", "traspasados", ids],
     enabled: ids.length > 0,
     staleTime: 30_000,
     queryFn: async (): Promise<Record<string, Traspasado>> => {
