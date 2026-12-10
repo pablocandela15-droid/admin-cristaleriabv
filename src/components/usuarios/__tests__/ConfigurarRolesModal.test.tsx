@@ -86,6 +86,7 @@ describe("ConfigurarRolesModal · «Puede editar» en los roles preconfigurados"
       { section_key: "dashboard", can_view: true, can_edit: true },
       { section_key: "proyectos", can_view: false, can_edit: false },
       { section_key: "ventas", can_view: false, can_edit: false },
+      { section_key: "contabilidad", can_view: false, can_edit: false },
       { section_key: "web_fotos", can_view: false, can_edit: false },
       { section_key: "web_tarifas", can_view: false, can_edit: false },
       { section_key: "web_contenido", can_view: false, can_edit: false },

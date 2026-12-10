@@ -47,6 +47,7 @@ export const OPCIONES_INICIO: readonly OpcionInicio[] = [
   { clave: "dashboard", titulo: "Dashboard", ruta: "/dashboard", secciones: ["dashboard"] },
   { clave: "proyectos", titulo: "Proyectos", ruta: "/proyectos", secciones: ["proyectos"] },
   { clave: "ventas", titulo: "FactuGlass", ruta: "/ventas", secciones: ["ventas"] },
+  { clave: "contabilidad", titulo: "ContaGlass", ruta: "/contabilidad", secciones: ["contabilidad"] },
   { clave: "web", titulo: "Web", ruta: "/web", secciones: ["web_fotos", "web_tarifas", "web_contenido", "presupuestos"] },
   { clave: "visitas", titulo: "Visitas técnicas", ruta: "/visitas", secciones: ["visitas"] },
   { clave: "newsletter", titulo: "Newsletter", ruta: "/newsletter", secciones: ["newsletter"] },
