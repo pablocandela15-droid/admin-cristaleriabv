@@ -40,7 +40,7 @@ export const SECTIONS = [
   // Ventas (migración 20261210100000_ventas, página /ventas): lo que se hacía en Factusol. Clientes, artículos y
   // tarifa, presupuestos, albaranes, facturas y cobros. «Ver» consulta y saca los PDF; «Editar» crea, cambia, emite
   // facturas, apunta cobros, cambia los ajustes e importa de Factusol.
-  { key: "ventas", label: "Ventas" },
+  { key: "ventas", label: "FactuGlass" },
   // Facturas de proveedores con lectura automática (migración 20261121100000_facturas): «Ver» consulta
   // Compras; «Editar» además modifica, verifica, clasifica y sube.
   { key: "facturas", label: "Facturas" },

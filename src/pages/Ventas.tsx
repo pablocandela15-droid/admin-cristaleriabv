@@ -56,10 +56,10 @@ export default function Ventas() {
   return (
     <DashboardLayout>
       <div className="flex flex-col gap-2">
-        <CabeceraPagina titulo="Ventas" />
+        <CabeceraPagina titulo="FactuGlass" />
         {!cargandoConfig && config === null ? (
           <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-            Falta aplicar la migración de Ventas en la base de datos (20261210100000_ventas).
+            Falta aplicar la migración de FactuGlass en la base de datos (20261210100000_ventas).
           </p>
         ) : (
           <Tabs value={pestana} onValueChange={(v) => setPestana(v as Pestana)} className="flex flex-col gap-2 sm:gap-3">
