@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FileText, Package, Receipt, Settings2, Truck, Users } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { CandadoVentas } from "@/components/candado/CandadoVentas";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
 import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
@@ -28,7 +29,16 @@ const PESTANAS = ["presupuestos", "albaranes", "facturas", "clientes", "articulo
 type Pestana = (typeof PESTANAS)[number];
 const TIPO_DE_PESTANA: Partial<Record<Pestana, TipoDocumento>> = { presupuestos: "presupuesto", albaranes: "albaran", facturas: "factura" };
 
+/** La página solo se monta (y solo pide datos) con el candado de «Ventas» abierto: `CandadoVentas`. */
 export default function Ventas() {
+  return (
+    <CandadoVentas titulo="FactuGlass">
+      <VentasAbierto />
+    </CandadoVentas>
+  );
+}
+
+function VentasAbierto() {
   const [params, setParams] = useSearchParams();
   const pedida = params.get("pestana") as Pestana | null;
   const [pestana, setPestana] = useState<Pestana>(pedida && PESTANAS.includes(pedida) ? pedida : "presupuestos");

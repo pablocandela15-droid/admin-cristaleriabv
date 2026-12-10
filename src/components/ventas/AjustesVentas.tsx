@@ -11,6 +11,7 @@ import { useConfigConta } from "@/hooks/useContabilidad";
 import { CONFIG_VENTAS_POR_DEFECTO, type ConfigVentas, type FormaPago } from "@/lib/ventas/tipos";
 import { Etiqueta } from "./comunes";
 import { ImportarFactusol } from "./ImportarFactusol";
+import { SeguridadVentas } from "@/components/candado/SeguridadVentas";
 
 type Form = Record<keyof ConfigVentas, string>;
 const aForm = (c: ConfigVentas): Form => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v == null ? "" : typeof v === "number" ? String(v).replace(".", ",") : String(v)])) as Form;
@@ -128,6 +129,7 @@ export function AjustesVentas({ puedeEditar }: { puedeEditar: boolean }) {
 
       <FormasDePago puedeEditar={puedeEditar} />
       <ImportarFactusol puedeEditar={puedeEditar} />
+      <SeguridadVentas />
     </div>
   );
 }

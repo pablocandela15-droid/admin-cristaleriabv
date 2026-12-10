@@ -2,6 +2,8 @@
 
 Documento de contexto del módulo de contabilidad del panel. Reúne lo averiguado sobre el ContaSOL de Cristalería BV y lo decidido y construido para sustituirlo, enlazado con FactuGlass (el antiguo «Ventas», ver [VENTAS-FACTUSOL.md](VENTAS-FACTUSOL.md)).
 
+> **Contraseña extra (10/12/2026):** en el menú, este módulo va dentro del desplegable «Ventas», que pide una contraseña extra, se cierra solo por inactividad y registra los accesos. Ver [CANDADO-VENTAS.md](CANDADO-VENTAS.md).
+
 - **Escrito:** jueves 10/12/2026 (hora de Madrid). El apartado 6 (estado) es lo que antes caduca.
 - **Origen:** lectura en solo lectura del servidor PCSRV1 (`C:\CONTASOL2015`) el 10/12/2026 y trabajo en este repositorio.
 - **Qué NO contiene:** ningún dato de cuentas, asientos, clientes ni importes de la empresa. Solo estructura y decisiones.

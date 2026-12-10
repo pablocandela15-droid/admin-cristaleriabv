@@ -2,6 +2,8 @@
 
 Documento de contexto para cualquier conversación de este proyecto. Reúne todo lo averiguado sobre el Factusol de Cristalería BV y lo decidido y construido para sustituirlo dentro del panel de administración.
 
+> **Contraseña extra (10/12/2026):** en el menú, este módulo va dentro del desplegable «Ventas», que pide una contraseña extra, se cierra solo por inactividad y registra los accesos. Ver [CANDADO-VENTAS.md](CANDADO-VENTAS.md).
+
 - **Escrito:** jueves 10/12/2026, 8:30 (hora de Madrid). Si lees esto más tarde, comprueba el apartado 7 (estado del trabajo) contra el repositorio, porque es lo que antes caduca.
 - **Origen:** lectura en solo lectura del servidor PCSRV1 (`C:\FACTUSOL`) el 10/12/2026 y trabajo en el repositorio `admin-cristaleriabv`.
 - **Qué NO contiene:** ningún dato de clientes, facturas ni importes. Solo estructura (tablas, columnas, tipos, claves) y decisiones de diseño.
