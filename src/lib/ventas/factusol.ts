@@ -1,0 +1,432 @@
+// ============================================================================
+//  Ventas: de las tablas de Factusol a lo que entiende ventas_importar_factusol
+// ----------------------------------------------------------------------------
+//  FactuSOL 2015 guarda cada ejercicio en un Access (Datos\0012026.MDB…) con
+//  tablas F_XXX y columnas «3 letras + sufijo de tabla» (CODCLI, NOFCLI…).
+//  Aquí solo hay conversión de datos, sin navegador ni base: `leerMdb.ts` lee
+//  el fichero y esto lo traduce. Estructura documentada en la carpeta del
+//  proyecto (factusol/01-resumen-estructura.md y siguientes).
+// ============================================================================
+import type { EstadoCobro, GrupoIva, IvaTipo, RegimenIva, TipoDocumento } from "./tipos";
+
+export type Fila = Record<string, unknown>;
+export type TablasFactusol = Record<string, Fila[]>;
+
+type Sufijo = "PRE" | "ALB" | "FAC";
+const DOCUMENTOS: { tipo: TipoDocumento; cabecera: string; sufijo: Sufijo; lineas: string; sufijoLinea: string }[] = [
+  { tipo: "presupuesto", cabecera: "F_PRE", sufijo: "PRE", lineas: "F_LPS", sufijoLinea: "LPS" },
+  { tipo: "albaran", cabecera: "F_ALB", sufijo: "ALB", lineas: "F_LAL", sufijoLinea: "LAL" },
+  { tipo: "factura", cabecera: "F_FAC", sufijo: "FAC", lineas: "F_LFA", sufijoLinea: "LFA" },
+];
+
+const columnasCabecera = (s: Sufijo): string[] => [
+  ...["TIP", "COD", "REF", "FEC", "EST", "CLI", "CNO", "CDO", "CPO", "CCP", "CPR", "CNI", "TIV", "REQ", "TEL", "FOP", "OB1", "OB2", "PRI", "COM", "CEM",
+    "CPA", "COB", "PRET1", "IRET1", "TOT", "NET4", "IDTO4", "IPPA4", "BAS4"].map((c) => c + s),
+  ...[1, 2, 3].flatMap((n) => ["NET", "PDTO", "IDTO", "PPPA", "IPPA", "BAS", "PIVA", "IIVA", "PREC", "IREC"].map((c) => `${c}${n}${s}`)),
+];
+const columnasLinea = (s: string): string[] =>
+  ["TIP", "COD", "POS", "ART", "DES", "CAN", "DT1", "DT2", "DT3", "PRE", "TOT", "IVA", "ALT", "ANC", "COS", "DOC", "DTP", "DCO", "EJE"].map((c) => c + s);
+
+/** Tablas (y columnas) que se leen del .MDB: solo lo que usa la cristalería. Una columna que no exista se ignora. */
+export const COLUMNAS_FACTUSOL: Record<string, string[]> = {
+  F_EMP: ["CODEMP", "NIFEMP", "DENEMP", "NOMEMP", "DOMEMP", "NUMEMP", "POBEMP", "CPOEMP", "PROEMP", "TELEMP", "EJEEMP", "REGEMP", "EMAEMP", "WEBEMP"],
+  F_AUT: ["IVA1AUT", "IVA2AUT", "IVA3AUT", "REQ1AUT", "REQ2AUT", "REQ3AUT"],
+  F_FPA: ["CODFPA", "DESFPA", "VENFPA", "DIA1FPA", "DIA2FPA", "DIA3FPA", "DIA4FPA", "DIA5FPA", "DIA6FPA", "EFEFPA", "MESFPA"],
+  F_FAM: ["CODFAM", "DESFAM"],
+  F_TAR: ["CODTAR", "IVATAR"],
+  F_LTA: ["TARLTA", "ARTLTA", "PRELTA"],
+  F_STO: ["ARTSTO", "ACTSTO"],
+  F_ART: ["CODART", "FAMART", "DESART", "TIVART", "PCOART", "UBIART", "OBSART", "NPUART", "REFART", "DLAART", "STOART", "DSCART", "EANART"],
+  F_CLI: ["CODCLI", "NIFCLI", "NOFCLI", "NOCCLI", "DOMCLI", "POBCLI", "CPOCLI", "PROCLI", "TELCLI", "MOVCLI", "PCOCLI", "FPACLI", "IVACLI", "REQCLI",
+    "EMACLI", "OBSCLI", "PAICLI", "SWFCLI", "ESTCLI", "RETCLI", "PRECLI", "DTCCLI"],
+  ...Object.fromEntries(DOCUMENTOS.flatMap((d) => [[d.cabecera, columnasCabecera(d.sufijo)], [d.lineas, columnasLinea(d.sufijoLinea)]])),
+  F_LCO: ["TFALCO", "CFALCO", "LINLCO", "FECLCO", "IMPLCO", "CPTLCO", "TIPLCO", "FPALCO"],
+  F_LAC: ["TFALAC", "CALLAC", "LINLAC", "FECLAC", "IMPLAC", "CPTLAC", "TIPLAC", "FPALAC"],
+  F_REF: ["DINREF", "TIIREF", "COIREF", "DFIREF", "TIFREF", "COFREF"],
+};
+
+// ─── Conversión de valores ──────────────────────────────────────────────────
+/** Número de un valor de Access (los importes llegan como texto «12.5000»). */
+export function numero(v: unknown): number {
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+  if (typeof v === "bigint") return Number(v);
+  if (typeof v === "boolean") return v ? 1 : 0;
+  if (typeof v === "string") {
+    const n = Number(v.trim().replace(",", "."));
+    return Number.isFinite(n) ? n : 0;
+  }
+  return 0;
+}
+
+const redondear = (n: number, d = 2): number => Number(`${Math.round(Number(`${Math.abs(n)}e${d}`))}e-${d}`) * (n < 0 ? -1 : 1) || 0;
+
+/** Texto limpio (sin espacios sobrantes ni caracteres de control) o null si queda vacío. */
+export function texto(v: unknown, max = 10000): string | null {
+  if (v == null) return null;
+  // eslint-disable-next-line no-control-regex
+  const t = String(v).replace(/\u0000/g, "").replace(/\r\n?/g, "\n").trim();
+  return t ? t.slice(0, max) : null;
+}
+
+/** Fecha de Access → AAAA-MM-DD (Access no guarda zona horaria: se lee tal cual). */
+export function fecha(v: unknown): string | null {
+  if (v instanceof Date && !Number.isNaN(v.getTime())) {
+    const a = v.getUTCFullYear();
+    if (a < 1990 || a > 2999) return null;
+    return `${a}-${String(v.getUTCMonth() + 1).padStart(2, "0")}-${String(v.getUTCDate()).padStart(2, "0")}`;
+  }
+  if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10);
+  return null;
+}
+
+/** Serie de Factusol (una letra o cifra) como la guarda el panel. */
+export function serie(v: unknown): string {
+  const s = String(v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+  return s || "0";
+}
+
+const REGIMENES: RegimenIva[] = ["general", "exento", "intracomunitario", "exportacion"];
+const regimen = (v: unknown): RegimenIva => REGIMENES[numero(v)] ?? "general";
+const TIPOS_IVA: IvaTipo[] = ["general", "reducido", "superreducido", "exento"];
+
+// ─── Resultado ──────────────────────────────────────────────────────────────
+export interface EmpresaFactusol {
+  razon_social: string | null; nombre_comercial: string | null; nif: string | null; direccion: string | null; cp: string | null;
+  poblacion: string | null; provincia: string | null; telefono: string | null; email: string | null; web: string | null;
+  registro_mercantil: string | null;
+}
+export interface FormaPagoFactusol { codigo: string; descripcion: string; dias: number[]; efectivo: boolean }
+export interface FamiliaFactusol { codigo: string; descripcion: string }
+export interface ArticuloFactusol {
+  codigo: string; descripcion: string; descripcion_larga: string | null; familia: string | null; iva_tipo: IvaTipo; coste: number; precio: number;
+  referencia_proveedor: string | null; codigo_barras: string | null; controla_stock: boolean; stock: number; ubicacion: string | null;
+  observaciones: string | null; activo: boolean;
+}
+export interface ClienteFactusol {
+  codigo: number; nombre: string; nombre_comercial: string | null; nif: string | null; telefono: string | null; movil: string | null;
+  email: string | null; direccion: string | null; cp: string | null; poblacion: string | null; provincia: string | null; pais: string | null;
+  contacto: string | null; forma_pago: string | null; regimen_iva: RegimenIva; recargo_equivalencia: boolean; retencion_pct: number;
+  descuento_pct: number; iban: string | null; notas: string | null; activo: boolean;
+}
+export interface LineaFactusol {
+  posicion: number; codigo: string | null; descripcion: string; cantidad: number; alto: number | null; ancho: number | null; precio: number;
+  dto1: number; dto2: number; dto3: number; iva_pct: number; coste: number; importe: number;
+}
+export interface CobroFactusol { fecha: string | null; importe: number; concepto: string | null; forma_pago: string | null }
+export interface ClaveDocumento { tipo: TipoDocumento; ejercicio: number; serie: string; numero: number }
+export interface DocumentoFactusol extends ClaveDocumento {
+  fecha: string; estado: string; cliente_codigo: number | null; cliente_nombre: string; cliente_nif: string | null;
+  cliente_direccion: string | null; cliente_cp: string | null; cliente_poblacion: string | null; cliente_provincia: string | null;
+  cliente_pais: string | null; cliente_telefono: string | null; cliente_email: string | null; regimen_iva: RegimenIva;
+  recargo_equivalencia: boolean; descuento_pct: number; pronto_pago_pct: number; retencion_pct: number; neto: number; base_imponible: number;
+  cuota_iva: number; cuota_recargo: number; retencion_importe: number; total: number; desglose: GrupoIva[]; forma_pago: string | null;
+  referencia: string | null; observaciones: string | null; notas_privadas: string | null; estado_cobro: EstadoCobro;
+  lineas: LineaFactusol[]; cobros: CobroFactusol[];
+}
+export interface RelacionFactusol { origen: ClaveDocumento; destino: ClaveDocumento }
+
+export interface DatosFactusol {
+  ejercicio: number;
+  empresa: EmpresaFactusol | null;
+  formas_pago: FormaPagoFactusol[];
+  familias: FamiliaFactusol[];
+  articulos: ArticuloFactusol[];
+  clientes: ClienteFactusol[];
+  documentos: DocumentoFactusol[];
+  relaciones: RelacionFactusol[];
+  /** Series que usa Factusol en cada tipo de documento (para avisar si chocan con las del panel). */
+  series: Record<TipoDocumento, string[]>;
+  avisos: string[];
+}
+
+const clave = (s: unknown, n: unknown): string => `${serie(s)}|${numero(n)}`;
+
+/** Ejercicio del fichero: el que dice la empresa (F_EMP.EJEEMP) o, si no, el del nombre «0012026.MDB». */
+export function ejercicioDe(tablas: TablasFactusol, nombreFichero?: string): number | null {
+  const deEmpresa = numero(tablas.F_EMP?.[0]?.EJEEMP);
+  if (deEmpresa >= 2000 && deEmpresa <= 2999) return deEmpresa;
+  const m = nombreFichero?.match(/(\d{4})(?:\[[^\]]*\])?\.mdb$/i);
+  const deNombre = m ? Number(m[1]) : 0;
+  return deNombre >= 2000 && deNombre <= 2999 ? deNombre : null;
+}
+
+/** Convierte las tablas de un ejercicio de Factusol en los datos que importa el panel. */
+export function convertirFactusol(tablas: TablasFactusol, ejercicio: number): DatosFactusol {
+  const avisos: string[] = [];
+  const aut = tablas.F_AUT?.[0] ?? {};
+  const ivaAut = [numero(aut.IVA1AUT) || 21, numero(aut.IVA2AUT) || 10, numero(aut.IVA3AUT) || 4];
+
+  // Empresa
+  const e = tablas.F_EMP?.[0];
+  const empresa: EmpresaFactusol | null = e ? {
+    razon_social: texto(e.DENEMP, 200), nombre_comercial: texto(e.NOMEMP, 200), nif: texto(e.NIFEMP, 20),
+    direccion: texto([texto(e.DOMEMP), texto(e.NUMEMP)].filter(Boolean).join(", "), 300), cp: texto(e.CPOEMP, 12), poblacion: texto(e.POBEMP, 120),
+    provincia: texto(e.PROEMP, 80), telefono: texto(e.TELEMP, 60), email: texto(e.EMAEMP, 200), web: texto(e.WEBEMP, 200),
+    registro_mercantil: texto(e.REGEMP, 300),
+  } : null;
+
+  // Formas de pago
+  const formas_pago: FormaPagoFactusol[] = [];
+  for (const f of tablas.F_FPA ?? []) {
+    const codigo = texto(f.CODFPA, 10)?.replace(/[^A-Za-z0-9_-]/g, "");
+    if (!codigo) continue;
+    const vencimientos = Math.min(Math.max(numero(f.VENFPA), 0), 6);
+    const porMeses = numero(f.MESFPA) === 1;
+    const dias = [1, 2, 3, 4, 5, 6].slice(0, vencimientos).map((n) => Math.max(0, Math.round(numero(f[`DIA${n}FPA`]))) * (porMeses ? 30 : 1));
+    formas_pago.push({ codigo, descripcion: texto(f.DESFPA, 120) ?? codigo, dias: dias.every((d) => d === 0) ? [] : dias, efectivo: numero(f.EFEFPA) !== 0 });
+  }
+  const codigosFp = new Set(formas_pago.map((f) => f.codigo));
+  const formaPago = (v: unknown): string | null => {
+    const c = texto(v, 10)?.replace(/[^A-Za-z0-9_-]/g, "");
+    return c && codigosFp.has(c) ? c : null;
+  };
+
+  // Familias
+  const familias: FamiliaFactusol[] = [];
+  for (const f of tablas.F_FAM ?? []) {
+    const codigo = texto(f.CODFAM, 10);
+    if (codigo) familias.push({ codigo, descripcion: texto(f.DESFAM, 120) ?? codigo });
+  }
+  const codigosFam = new Set(familias.map((f) => f.codigo));
+
+  // Artículos: precio de la primera tarifa (sin IVA) y stock sumado de los almacenes.
+  const tarifas = (tablas.F_TAR ?? []).map((t) => ({ codigo: numero(t.CODTAR), conIva: numero(t.IVATAR) !== 0 })).sort((a, b) => a.codigo - b.codigo);
+  const codigosTarifa = [...new Set((tablas.F_LTA ?? []).map((l) => numero(l.TARLTA)))].sort((a, b) => a - b);
+  const tarifa = tarifas[0] ?? { codigo: codigosTarifa[0] ?? 1, conIva: false };
+  const precios = new Map<string, number>();
+  for (const l of tablas.F_LTA ?? []) {
+    const art = texto(l.ARTLTA, 30);
+    if (art && numero(l.TARLTA) === tarifa.codigo) precios.set(art, numero(l.PRELTA));
+  }
+  const stock = new Map<string, number>();
+  for (const s of tablas.F_STO ?? []) {
+    const art = texto(s.ARTSTO, 30);
+    if (art) stock.set(art, (stock.get(art) ?? 0) + numero(s.ACTSTO));
+  }
+  const articulos: ArticuloFactusol[] = [];
+  for (const a of tablas.F_ART ?? []) {
+    const codigo = texto(a.CODART, 30);
+    if (!codigo) continue;
+    const idx = numero(a.TIVART);
+    const iva_tipo = TIPOS_IVA[idx] ?? "general";
+    let precio = precios.get(codigo) ?? 0;
+    if (tarifa.conIva && iva_tipo !== "exento") precio = redondear(precio / (1 + (ivaAut[idx] ?? 0) / 100), 4);
+    const familia = texto(a.FAMART, 10);
+    articulos.push({
+      codigo, descripcion: texto(a.DESART, 500) ?? codigo, descripcion_larga: texto(a.DLAART, 5000), familia: familia && codigosFam.has(familia) ? familia : null,
+      iva_tipo, coste: Math.max(redondear(numero(a.PCOART), 4), 0), precio: Math.max(redondear(precio, 4), 0), referencia_proveedor: texto(a.REFART, 60),
+      codigo_barras: texto(a.EANART, 60), controla_stock: numero(a.STOART) !== 0, stock: redondear(stock.get(codigo) ?? 0, 3), ubicacion: texto(a.UBIART, 60),
+      observaciones: texto(a.OBSART, 5000), activo: numero(a.NPUART) === 0 && numero(a.DSCART) === 0,
+    });
+  }
+
+  // Clientes
+  const clientes: ClienteFactusol[] = [];
+  for (const c of tablas.F_CLI ?? []) {
+    const codigo = Math.round(numero(c.CODCLI));
+    if (codigo <= 0) continue;
+    const fiscal = texto(c.NOFCLI, 200);
+    const comercial = texto(c.NOCCLI, 200);
+    clientes.push({
+      codigo, nombre: fiscal ?? comercial ?? `Cliente ${codigo}`, nombre_comercial: fiscal && comercial && comercial !== fiscal ? comercial : null,
+      nif: texto(c.NIFCLI, 20), telefono: texto(c.TELCLI, 40), movil: texto(c.MOVCLI, 60), email: texto(c.EMACLI, 200), direccion: texto(c.DOMCLI, 300),
+      cp: texto(c.CPOCLI, 12), poblacion: texto(c.POBCLI, 120), provincia: texto(c.PROCLI, 80), pais: texto(c.PAICLI, 80), contacto: texto(c.PCOCLI, 120),
+      forma_pago: formaPago(c.FPACLI), regimen_iva: regimen(c.IVACLI), recargo_equivalencia: numero(c.REQCLI) !== 0,
+      retencion_pct: numero(c.RETCLI) !== 0 ? Math.min(Math.max(numero(c.PRECLI), 0), 100) : 0, descuento_pct: Math.min(Math.max(numero(c.DTCCLI), 0), 100),
+      iban: texto(c.SWFCLI, 40)?.replace(/\s+/g, "") ?? null, notas: texto(c.OBSCLI, 5000), activo: numero(c.ESTCLI) !== 3,
+    });
+  }
+  const codigosCliente = new Set(clientes.map((c) => c.codigo));
+
+  // Cobros de facturas (F_LCO) y de albaranes (F_LAC)
+  const cobrosDe = (filas: Fila[] | undefined, s: "LCO" | "LAC", tSerie: string, tNumero: string) => {
+    const m = new Map<string, (CobroFactusol & { linea: number })[]>();
+    for (const c of filas ?? []) {
+      const imp = redondear(numero(c[`IMP${s}`]));
+      if (imp === 0) continue;
+      const k = clave(c[tSerie], c[tNumero]);
+      const lista = m.get(k) ?? [];
+      lista.push({ linea: numero(c[`LIN${s}`]), fecha: fecha(c[`FEC${s}`]), importe: numero(c[`TIP${s}`]) === 1 ? -Math.abs(imp) : imp,
+        concepto: texto(c[`CPT${s}`], 200), forma_pago: formaPago(c[`FPA${s}`]) });
+      m.set(k, lista);
+    }
+    return m;
+  };
+  const cobrosFactura = cobrosDe(tablas.F_LCO, "LCO", "TFALCO", "CFALCO");
+  const cobrosAlbaran = cobrosDe(tablas.F_LAC, "LAC", "TFALAC", "CALLAC");
+
+  // Documentos
+  const documentos: DocumentoFactusol[] = [];
+  const relaciones = new Map<string, RelacionFactusol>();
+  const relacionar = (origen: ClaveDocumento, destino: ClaveDocumento) => {
+    if (origen.numero <= 0 || destino.numero <= 0) return;
+    relaciones.set(`${origen.tipo}|${origen.ejercicio}|${origen.serie}|${origen.numero}>${destino.tipo}|${destino.ejercicio}|${destino.serie}|${destino.numero}`, { origen, destino });
+  };
+  const series: Record<TipoDocumento, string[]> = { presupuesto: [], albaran: [], factura: [] };
+  const TIPO_DE_LETRA: Record<string, TipoDocumento> = { P: "presupuesto", A: "albaran" };
+
+  for (const d of DOCUMENTOS) {
+    const s = d.sufijo;
+    const sl = d.sufijoLinea;
+    const lineasDe = new Map<string, Fila[]>();
+    for (const l of tablas[d.lineas] ?? []) {
+      const k = clave(l[`TIP${sl}`], l[`COD${sl}`]);
+      const lista = lineasDe.get(k) ?? [];
+      lista.push(l);
+      lineasDe.set(k, lista);
+    }
+    const vistas = new Set<string>();
+    for (const c of tablas[d.cabecera] ?? []) {
+      const num = Math.round(numero(c[`COD${s}`]));
+      const ser = serie(c[`TIP${s}`]);
+      if (num <= 0) continue;
+      const k = `${ser}|${num}`;
+      if (vistas.has(k)) continue;
+      vistas.add(k);
+      if (!series[d.tipo].includes(ser)) series[d.tipo].push(ser);
+      const yo: ClaveDocumento = { tipo: d.tipo, ejercicio, serie: ser, numero: num };
+      const f = fecha(c[`FEC${s}`]) ?? `${ejercicio}-01-01`;
+      const reg = regimen(c[`TIV${s}`]);
+      const ivaCab = [1, 2, 3].map((n) => numero(c[`PIVA${n}${s}`]));
+
+      const desglose: GrupoIva[] = [];
+      for (const n of [1, 2, 3]) {
+        const neto = redondear(numero(c[`NET${n}${s}`]));
+        const base = redondear(numero(c[`BAS${n}${s}`]));
+        if (neto === 0 && base === 0) continue;
+        desglose.push({ iva_pct: reg === "general" ? ivaCab[n - 1] : 0, neto, descuento: redondear(numero(c[`IDTO${n}${s}`])), pronto_pago: redondear(numero(c[`IPPA${n}${s}`])),
+          base, cuota: redondear(numero(c[`IIVA${n}${s}`])), recargo_pct: numero(c[`PREC${n}${s}`]), recargo: redondear(numero(c[`IREC${n}${s}`])) });
+      }
+      const neto4 = redondear(numero(c[`NET4${s}`]));
+      const base4 = redondear(numero(c[`BAS4${s}`]));
+      if (neto4 !== 0 || base4 !== 0) {
+        desglose.push({ iva_pct: 0, neto: neto4, descuento: redondear(numero(c[`IDTO4${s}`])), pronto_pago: redondear(numero(c[`IPPA4${s}`])), base: base4, cuota: 0, recargo_pct: 0, recargo: 0 });
+      }
+      const suma = (campo: keyof GrupoIva) => redondear(desglose.reduce((t, g) => t + g[campo], 0));
+
+      const lineas: LineaFactusol[] = (lineasDe.get(k) ?? [])
+        .sort((a, b) => numero(a[`POS${sl}`]) - numero(b[`POS${sl}`]))
+        .map((l, i) => {
+          const idx = Math.round(numero(l[`IVA${sl}`]));
+          const pct = idx >= 3 || idx < 0 ? 0 : (ivaCab[idx] > 0 ? ivaCab[idx] : ivaAut[idx]);
+          // Rastro: la línea dice de qué documento viene (P presupuesto, A albarán; C pedido no se usa).
+          const tipoOrigen = TIPO_DE_LETRA[String(l[`DOC${sl}`] ?? "").trim().toUpperCase()];
+          const numOrigen = Math.round(numero(l[`DCO${sl}`]));
+          if (tipoOrigen && tipoOrigen !== d.tipo && numOrigen > 0) {
+            const ej = numero(l[`EJE${sl}`]);
+            relacionar({ tipo: tipoOrigen, ejercicio: ej >= 2000 && ej <= 2999 ? ej : ejercicio, serie: serie(l[`DTP${sl}`]), numero: numOrigen }, yo);
+          }
+          return {
+            posicion: Math.round(numero(l[`POS${sl}`])) || i + 1, codigo: texto(l[`ART${sl}`], 30), descripcion: texto(l[`DES${sl}`], 8000) ?? "",
+            cantidad: redondear(numero(l[`CAN${sl}`]), 4), alto: redondear(numero(l[`ALT${sl}`]), 4) || null, ancho: redondear(numero(l[`ANC${sl}`]), 4) || null,
+            precio: redondear(numero(l[`PRE${sl}`]), 4), dto1: pctValido(l[`DT1${sl}`]), dto2: pctValido(l[`DT2${sl}`]), dto3: pctValido(l[`DT3${sl}`]),
+            iva_pct: pct, coste: redondear(numero(l[`COS${sl}`]), 4), importe: redondear(numero(l[`TOT${sl}`])),
+          };
+        });
+
+      const est = Math.round(numero(c[`EST${s}`]));
+      let estado: string;
+      let estado_cobro: EstadoCobro = "pendiente";
+      let cobros: (CobroFactusol & { linea: number })[] = [];
+      if (d.tipo === "presupuesto") {
+        estado = ["pendiente", "aceptado", "rechazado", "enviado"][est] ?? "pendiente";
+      } else if (d.tipo === "albaran") {
+        estado = est === 1 ? "facturado" : "pendiente";
+        estado_cobro = (["pendiente", "cobrada", "parcial"] as EstadoCobro[])[Math.round(numero(c[`COB${s}`]))] ?? "pendiente";
+        cobros = cobrosAlbaran.get(k) ?? [];
+      } else {
+        estado = est === 4 ? "anulada" : "emitida";
+        estado_cobro = (["pendiente", "parcial", "cobrada", "devuelta"] as EstadoCobro[])[est] ?? "pendiente";
+        cobros = cobrosFactura.get(k) ?? [];
+      }
+      const codCliente = Math.round(numero(c[`CLI${s}`]));
+      const observaciones = [texto(c[`OB1${s}`]), texto(c[`OB2${s}`]), texto(c[`COM${s}`])].filter(Boolean).join("\n");
+
+      documentos.push({
+        ...yo, fecha: f, estado, cliente_codigo: codigosCliente.has(codCliente) ? codCliente : null,
+        cliente_nombre: texto(c[`CNO${s}`], 200) ?? (codCliente > 0 ? `Cliente ${codCliente}` : "(sin nombre)"), cliente_nif: texto(c[`CNI${s}`], 20),
+        cliente_direccion: texto(c[`CDO${s}`], 300), cliente_cp: texto(c[`CCP${s}`], 12), cliente_poblacion: texto(c[`CPO${s}`], 120),
+        cliente_provincia: texto(c[`CPR${s}`], 80), cliente_pais: texto(c[`CPA${s}`], 80), cliente_telefono: texto(c[`TEL${s}`], 60),
+        cliente_email: texto(c[`CEM${s}`], 200), regimen_iva: reg, recargo_equivalencia: numero(c[`REQ${s}`]) !== 0,
+        descuento_pct: pctValido(c[`PDTO1${s}`]), pronto_pago_pct: pctValido(c[`PPPA1${s}`]), retencion_pct: pctValido(c[`PRET1${s}`]),
+        neto: suma("neto"), base_imponible: suma("base"), cuota_iva: suma("cuota"), cuota_recargo: suma("recargo"),
+        retencion_importe: redondear(numero(c[`IRET1${s}`])), total: redondear(numero(c[`TOT${s}`])), desglose, forma_pago: formaPago(c[`FOP${s}`]),
+        referencia: texto(c[`REF${s}`], 120), observaciones: texto(observaciones, 4000), notas_privadas: texto(c[`PRI${s}`], 10000), estado_cobro, lineas,
+        cobros: [...cobros].sort((a, b) => a.linea - b.linea)
+          .map(({ fecha: fc, importe, concepto, forma_pago }) => ({ fecha: fc ?? f, importe, concepto, forma_pago })),
+      });
+    }
+  }
+
+  // Rastro de F_REF (documento inicial → documento final). Los códigos de tipo empiezan por PRE, ALB o FAC.
+  const tipoDeCodigo = (v: unknown): TipoDocumento | null => {
+    const t = String(v ?? "").trim().toUpperCase();
+    return t.startsWith("PRE") ? "presupuesto" : t.startsWith("ALB") ? "albaran" : t.startsWith("FAC") ? "factura" : null;
+  };
+  for (const r of tablas.F_REF ?? []) {
+    const o = tipoDeCodigo(r.DINREF);
+    const dst = tipoDeCodigo(r.DFIREF);
+    if (!o || !dst || o === dst) continue;
+    relacionar({ tipo: o, ejercicio, serie: serie(r.TIIREF), numero: Math.round(numero(r.COIREF)) },
+      { tipo: dst, ejercicio, serie: serie(r.TIFREF), numero: Math.round(numero(r.COFREF)) });
+  }
+
+  if (!tablas.F_CLI) avisos.push("El fichero no tiene la tabla de clientes (F_CLI): ¿seguro que es un ejercicio de Factusol?");
+  return { ejercicio, empresa, formas_pago, familias, articulos, clientes, documentos, relaciones: [...relaciones.values()], series, avisos };
+}
+
+function pctValido(v: unknown): number {
+  return Math.min(Math.max(redondear(numero(v)), 0), 100);
+}
+
+// ─── Envío por bloques ──────────────────────────────────────────────────────
+export interface LoteFactusol {
+  etiqueta: string;
+  carga: Record<string, unknown>;
+}
+
+function trozos<T>(lista: T[], tam: number): T[][] {
+  const r: T[][] = [];
+  for (let i = 0; i < lista.length; i += tam) r.push(lista.slice(i, i + tam));
+  return r;
+}
+
+/** Parte los datos en bloques que ventas_importar_factusol traga de una vez, en el orden en que hacen falta. */
+export function trocear(d: DatosFactusol): LoteFactusol[] {
+  const lotes: LoteFactusol[] = [];
+  if (d.formas_pago.length || d.familias.length) lotes.push({ etiqueta: "Formas de pago y familias", carga: { formas_pago: d.formas_pago, familias: d.familias } });
+  trozos(d.articulos, 400).forEach((t, i, todos) => lotes.push({ etiqueta: `Artículos (${i + 1} de ${todos.length})`, carga: { articulos: t } }));
+  trozos(d.clientes, 400).forEach((t, i, todos) => lotes.push({ etiqueta: `Clientes (${i + 1} de ${todos.length})`, carga: { clientes: t } }));
+  // Documentos: bloques de hasta 60 documentos o 700 líneas.
+  const bloques: DocumentoFactusol[][] = [];
+  let actual: DocumentoFactusol[] = [];
+  let lineas = 0;
+  for (const doc of d.documentos) {
+    if (actual.length && (actual.length >= 60 || lineas + doc.lineas.length > 700)) {
+      bloques.push(actual);
+      actual = [];
+      lineas = 0;
+    }
+    actual.push(doc);
+    lineas += doc.lineas.length;
+  }
+  if (actual.length) bloques.push(actual);
+  bloques.forEach((t, i) => lotes.push({ etiqueta: `Documentos de ${d.ejercicio} (${i + 1} de ${bloques.length})`, carga: { documentos: t } }));
+  trozos(d.relaciones, 1000).forEach((t) => lotes.push({ etiqueta: `Rastro entre documentos de ${d.ejercicio}`, carga: { relaciones: t } }));
+  return lotes;
+}
+
+/** Suma de los recuentos que devuelve cada bloque. */
+export interface ResultadoImportacion {
+  formas_pago: number; familias: number; articulos: number; clientes: number; documentos: number; lineas: number; cobros: number;
+  relaciones: number; omitidos: number; detalle_omitidos: ClaveDocumento[];
+}
+export const RESULTADO_VACIO: ResultadoImportacion = { formas_pago: 0, familias: 0, articulos: 0, clientes: 0, documentos: 0, lineas: 0, cobros: 0,
+  relaciones: 0, omitidos: 0, detalle_omitidos: [] };
+
+export function sumarResultado(a: ResultadoImportacion, b: Partial<ResultadoImportacion>): ResultadoImportacion {
+  const n = (k: keyof Omit<ResultadoImportacion, "detalle_omitidos">) => a[k] + Number(b[k] ?? 0);
+  return { formas_pago: n("formas_pago"), familias: n("familias"), articulos: n("articulos"), clientes: n("clientes"), documentos: n("documentos"),
+    lineas: n("lineas"), cobros: n("cobros"), relaciones: n("relaciones"), omitidos: n("omitidos"),
+    detalle_omitidos: [...a.detalle_omitidos, ...(b.detalle_omitidos ?? [])].slice(0, 50) };
+}
