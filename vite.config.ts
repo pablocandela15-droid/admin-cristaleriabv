@@ -63,6 +63,10 @@ export default defineConfig(({ command }) => {
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // Ventas › Importar de Factusol: `mdb-reader` solo usa estas dos para bases de datos cifradas, y en el
+      // navegador rompen al cargarse («process is not defined»). Ver src/lib/ventas/sinCifrado.ts.
+      "browserify-aes/browser.js": path.resolve(__dirname, "./src/lib/ventas/sinCifrado.ts"),
+      "create-hash": path.resolve(__dirname, "./src/lib/ventas/sinCifrado.ts"),
     },
   },
 };

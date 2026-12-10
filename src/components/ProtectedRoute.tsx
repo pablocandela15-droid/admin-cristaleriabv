@@ -21,6 +21,7 @@ const ROUTE_TO_SECTION: Record<string, SectionKey | SectionKey[]> = {
   "/dashboard": "dashboard",
   "/": "dashboard",
   "/proyectos": "proyectos",
+  "/ventas": "ventas",
   // Una pestaña por sección (Fotos, Tarifas, Contenido, Presupuestos): con ver una se entra.
   "/web": ["web_fotos", "web_tarifas", "web_contenido", "presupuestos"],
   "/newsletter": "newsletter",

@@ -2,6 +2,15 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.45.0] - 2026-12-10
+
+Objetivo: Ventas: presupuestos, albaranes, facturas y cobros en el panel, con importación de la carpeta de Factusol
+
+### Añadido
+- Ventas: base de datos, cálculos, importador de Factusol y primeras pantallas (en curso) ([be49620](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/be49620d7fc6e6c661bc04ed757a3e4228f009aa))
+- Ventas: página Ventas, ajustes, importador de Factusol y alta en el menú ([4365b38](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/4365b3808a23f624790ee47e467d696d050ba475))
+- Ventas: importar la carpeta entera de Factusol, pantallas para móvil y arreglos tras probarlo en el navegador ([41f5cd4](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/41f5cd47aa2e4ff953541794a12f2ce2e5496559))
+
 ## [1.44.1] - 2026-12-09
 
 Objetivo: Aplicar en producción la migración de Facturas solo para el super admin

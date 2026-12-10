@@ -23,6 +23,7 @@ const Facturas = lazy(() => import("./pages/Facturas"));
 const Web = lazy(CARGADORES_SECCION["/web"]);
 const Visitas = lazy(CARGADORES_SECCION["/visitas"]);
 const Proyectos = lazy(CARGADORES_SECCION["/proyectos"]);
+const Ventas = lazy(CARGADORES_SECCION["/ventas"]);
 const Newsletter = lazy(CARGADORES_SECCION["/newsletter"]);
 const Ayuda = lazy(CARGADORES_SECCION["/ayuda"]);
 const Avisos = lazy(CARGADORES_SECCION["/avisos"]);
@@ -159,6 +160,8 @@ const App = () => (
                     <Route path="/dashboard" element={pagina(<Dashboard />)} />
                     {/* Proyectos (clientes, presupuesto al cliente, facturas asignadas y beneficio): «Ver» consulta, «Editar» todo. */}
                     <Route path="/proyectos" element={pagina(<Proyectos />, "proyectos")} />
+                    {/* Ventas (lo que se hacía en Factusol: presupuestos, albaranes, facturas y cobros): «Ver» consulta, «Editar» todo. */}
+                    <Route path="/ventas" element={pagina(<Ventas />, "ventas")} />
                     {/* La web: una pestaña por sección (Fotos, Tarifas, Contenido). */}
                     <Route path="/web" element={pagina(<Web />, ["web_fotos", "web_tarifas", "web_contenido", "presupuestos"])} />
                     {/* Visitas técnicas (reservas de la web, Google Calendar y rutas): «Ver» consulta, «Editar» todo. */}

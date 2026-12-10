@@ -75,7 +75,10 @@ export function useClientes() {
   return useQuery({
     queryKey: [...CLAVE_PROYECTOS, "clientes"],
     queryFn: async (): Promise<Cliente[]> => {
-      const { data, error } = await sb.from("clientes").select("*").order("nombre");
+      // Solo los de Proyectos: los miles de clientes que Ventas importa de Factusol llevan en_proyectos = false
+      // (migración 20261210100000_ventas). Si esa migración aún no está aplicada (42703), todos, como antes.
+      let { data, error } = await sb.from("clientes").select("*").eq("en_proyectos", true).order("nombre");
+      if (error?.code === "42703") ({ data, error } = await sb.from("clientes").select("*").order("nombre"));
       if (error) {
         if (sinMigracion(error)) return [];
         throw new Error(error.message);
