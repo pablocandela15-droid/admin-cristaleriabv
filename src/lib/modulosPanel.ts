@@ -17,7 +17,7 @@
 // ============================================================================
 import type { ComponentType, SVGProps } from "react";
 import { matchPath } from "react-router-dom";
-import { Bell, Briefcase, CalendarClock, Globe, HelpCircle, LayoutDashboard, Mail, MessageSquarePlus, Receipt, Shield, UserRound } from "lucide-react";
+import { Bell, Briefcase, Calculator, CalendarClock, Globe, HelpCircle, LayoutDashboard, Mail, MessageSquarePlus, Receipt, Shield, UserRound } from "lucide-react";
 import type { SectionKey } from "@/hooks/useUserRole";
 
 export type IconoModulo = ComponentType<SVGProps<SVGSVGElement>>;
@@ -101,6 +101,17 @@ export const MODULOS_PANEL: readonly ModuloPanel[] = [
     icono: Receipt,
     grupo: "compras",
     secciones: ["ventas"],
+    desactivable: true,
+    enMenu: true,
+  },
+  {
+    clave: "contabilidad",
+    nombre: "ContaGlass",
+    descripcion: "Lo que se hacía en ContaSOL: plan de cuentas, diario, mayor, sumas y saldos y libros de IVA. Las facturas emitidas y los cobros de FactuGlass pasan a la contabilidad con un botón, y se puede importar la contabilidad de ContaSOL.",
+    rutas: ["/contabilidad"],
+    icono: Calculator,
+    grupo: "compras",
+    secciones: ["contabilidad"],
     desactivable: true,
     enMenu: true,
   },

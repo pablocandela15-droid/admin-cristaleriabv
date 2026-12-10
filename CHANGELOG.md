@@ -2,6 +2,22 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.47.0] - 2026-12-10
+
+Objetivo: ContaGlass: la contabilidad del panel (sustituto de ContaSOL), enlazada con FactuGlass
+
+### Añadido
+- Contabilidad: base de datos de ContaGlass y enlace con FactuGlass ([1301b6a](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/1301b6a709e21d43eeb3d0daf6291e6018e21bb9))
+- Contabilidad: pantallas de ContaGlass y alta en el menú ([880cfdf](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/880cfdfd9b49664dc6f03758cb875944686986e0))
+- Ventas: cuentas contables y enlace con ContaGlass en FactuGlass ([3b6ea91](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/3b6ea91e7671c12e8052b51e7ab93ceaadbd3bf3))
+
+### Cambiado
+- Contabilidad: retoques de ContaGlass tras probarlo en un navegador ([e1e00a8](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/e1e00a85e3ebcc8c13d8160d394d53e25fd6ffb7))
+
+### Otros
+- Contabilidad: cálculos de ContaGlass e importador de ContaSOL ([de9683e](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/de9683e35d70acca34f9bd1707f7be2088c5e92c))
+- Contabilidad: contexto de ContaGlass y ejercicios de ContaSOL con distintos dígitos ([51d7389](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/51d738972a5e62f7fb766edf614475ccb6270594))
+
 ## [1.46.0] - 2026-12-10
 
 Objetivo: El módulo Ventas pasa a llamarse FactuGlass

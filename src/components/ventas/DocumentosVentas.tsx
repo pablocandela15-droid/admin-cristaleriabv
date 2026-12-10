@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Selector } from "@/components/proyectos/comunes";
+import { useTraspasados } from "@/hooks/useContabilidad";
 import { useConvertir, useDocumentos, type DocumentoLista } from "@/hooks/useVentas";
 import { euros, fechaCorta } from "@/lib/ventas/calculos";
 import { ESTADOS, NOMBRE_TIPO, numeroDocumento, type TipoDocumento } from "@/lib/ventas/tipos";
@@ -13,11 +14,13 @@ import { CajaBusqueda, EtiquetaCobro, EtiquetaEstado, Etiqueta, Paginacion, useR
  * Lista de presupuestos, albaranes o facturas: buscar por cliente, NIF, referencia o número; filtrar por año y
  * estado; abrir uno o crear uno nuevo. En Albaranes se marcan varios pendientes del mismo cliente y se facturan juntos.
  */
-const etiquetas = (d: DocumentoLista) => (
+const etiquetas = (d: DocumentoLista, enConta: boolean) => (
   <>
     <EtiquetaEstado d={d} />
     <EtiquetaCobro d={d} />
     {d.origen === "factusol" && <Etiqueta tono="gris">Factusol</Etiqueta>}
+    {/* Como la marca «traspasada» de Factusol: la factura ya tiene su asiento en ContaGlass. */}
+    {enConta && <Etiqueta tono="gris">ContaGlass</Etiqueta>}
   </>
 );
 
@@ -34,6 +37,8 @@ export function DocumentosVentas({ tipo, ejercicios, puedeEditar, onAbrir, onNue
   const convertir = useConvertir();
   const nombre = NOMBRE_TIPO[tipo];
   const filas = data?.filas ?? [];
+  const { data: traspasados } = useTraspasados(tipo === "factura" ? filas.filter((d) => d.estado === "emitida").map((d) => d.id) : []);
+  const enConta = (d: DocumentoLista) => !!traspasados?.[d.id];
 
   useEffect(() => setPagina(0), [texto, ejercicio, estado]);
 
@@ -117,10 +122,10 @@ export function DocumentosVentas({ tipo, ejercicios, puedeEditar, onAbrir, onNue
                       </span>
                       <span className="block truncate">{d.cliente_nombre}</span>
                       {d.referencia && <span className="block truncate text-xs text-muted-foreground">{d.referencia}</span>}
-                      <span className="mt-1 flex flex-wrap gap-1 sm:hidden">{etiquetas(d)}</span>
+                      <span className="mt-1 flex flex-wrap gap-1 sm:hidden">{etiquetas(d, enConta(d))}</span>
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">
-                      <span className="flex flex-wrap gap-1">{etiquetas(d)}</span>
+                      <span className="flex flex-wrap gap-1">{etiquetas(d, enConta(d))}</span>
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right tabular-nums">{euros(d.total)}</TableCell>
                   </TableRow>

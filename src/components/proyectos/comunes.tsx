@@ -7,7 +7,7 @@ export function Selector({ id, value, onChange, children, className, disabled }:
   id?: string; value: string; onChange: (v: string) => void; children: ReactNode; className?: string; disabled?: boolean;
 }) {
   return (
-    <select id={id} disabled={disabled} className={cn("h-10 w-full rounded-md border bg-background px-2 text-sm disabled:opacity-60", className)}
+    <select id={id} disabled={disabled} className={cn("h-10 w-full rounded-md border bg-background px-2 text-sm disabled:opacity-60 pointer-coarse:h-11", className)}
       value={value} onChange={(e) => onChange(e.target.value)}>
       {children}
     </select>
