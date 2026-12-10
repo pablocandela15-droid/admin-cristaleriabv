@@ -166,7 +166,7 @@ export function useFamilias() {
 export function useGuardarFamilia() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (f: { id?: string; codigo: string; descripcion: string }): Promise<Familia> => {
+    mutationFn: async (f: { id?: string; codigo: string; descripcion: string; cuenta_ventas?: string | null }): Promise<Familia> => {
       const { id, ...datos } = f;
       const r = id ? await sb.from("ventas_familias").update(datos).eq("id", id).select().single() : await sb.from("ventas_familias").insert(datos).select().single();
       lanzar(r.error);

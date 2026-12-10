@@ -20,6 +20,7 @@ describe("OPCIONES_INICIO", () => {
       ["dashboard", "/dashboard"],
       ["proyectos", "/proyectos"],
       ["ventas", "/ventas"],
+      ["contabilidad", "/contabilidad"],
       ["web", "/web"],
       ["visitas", "/visitas"],
       ["newsletter", "/newsletter"],
@@ -69,7 +70,7 @@ describe("opcionesInicio", () => {
   });
 
   it("el super admin las ve todas", () => {
-    expect(opcionesInicio([], true).map((o) => o.clave)).toEqual(["dashboard", "proyectos", "ventas", "web", "visitas", "newsletter", "usuarios", "ayuda"]);
+    expect(opcionesInicio([], true).map((o) => o.clave)).toEqual(["dashboard", "proyectos", "ventas", "contabilidad", "web", "visitas", "newsletter", "usuarios", "ayuda"]);
   });
 });
 

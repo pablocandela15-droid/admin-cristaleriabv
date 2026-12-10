@@ -147,6 +147,8 @@ Fuera de esta fase (ver la sección 6): compras y proveedores de Factusol, pedid
 
 ## 10. FactuGlass y ContaGlass (pedido de Pablo, 10/12/2026)
 
+> **Hecho el 10/12/2026.** ContaGlass ya existe: estructura de ContaSOL, modelo de datos, enlace e importación están en [CONTAGLASS-CONTASOL.md](CONTAGLASS-CONTASOL.md). Lo que sigue es el planteamiento previo, que se conserva como contexto.
+
 Pablo pidió el 10/12/2026 que en la web el módulo se llame **FactuGlass** (lo que hasta la v1.45.0 se llamaba «Ventas») y que el sustituto de ContaSOL se llame **ContaGlass**, «conectados tal y como se conectan esos dos programas en la realidad». Conectará un ordenador con ContaSOL para analizarlo igual que se hizo con Factusol (mismos límites: solo lectura y solo estructura, sección 2).
 
 - **Nombre.** «FactuGlass» es solo el nombre visible (menú, título, permisos). Por dentro todo sigue igual: ruta `/ventas`, sección de permisos `ventas`, tablas y funciones `ventas_*`, carpeta `src/lib/ventas`. No renombrar lo interno sin motivo.
