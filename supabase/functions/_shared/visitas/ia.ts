@@ -3,8 +3,9 @@
 // ----------------------------------------------------------------------------
 //  El ORDEN de las visitas lo calcula el optimizador (exacto: prueba todos los
 //  órdenes con los tiempos de coche reales). La IA solo redacta el WhatsApp al
-//  cliente, cercano y corto, con el enlace tal cual. Si no hay clave de OpenAI
+//  cliente, cercano y corto, con el enlace tal cual. Si no hay clave de IA
 //  o la respuesta no trae el enlace, se usa el mensaje de plantilla.
+//  Con ANTHROPIC_API_KEY lo redacta Claude (ver _shared/ia); si no, OpenAI.
 //  Función de IA «visitas-ia» (gasto en Costes).
 // ============================================================================
 

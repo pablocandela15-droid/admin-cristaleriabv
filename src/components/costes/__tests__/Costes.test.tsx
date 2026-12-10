@@ -148,7 +148,7 @@ describe("Costes · la IA del mes", () => {
     expect(screen.getByTestId("kpi-prevision-ia")).toHaveTextContent("≈ 7,85 €");
     // Sin las cifras de «Este mes» con los fijos de antes: el total del mes está en el Resumen de Servicios.
     expect(screen.queryByTestId("kpi-este-mes")).not.toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Inteligencia artificial (OpenAI)" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Inteligencia artificial (Claude y OpenAI)" })).toBeInTheDocument();
   });
 
   it("una tabla de la IA por proceso, ordenada por gasto y con el mes anterior; sin los fijos declarados a mano", async () => {
@@ -243,7 +243,7 @@ describe("Costes · la IA del mes", () => {
     // 2 USD * 0,92 = 1,84
     await waitFor(() => expect(ia).toHaveTextContent("1,84 €"));
     expect(ia).toHaveTextContent("(estimada)");
-    expect(screen.getByTestId("partida-ia:estimado")).toHaveTextContent("IA (OpenAI), estimada");
+    expect(screen.getByTestId("partida-ia:estimado")).toHaveTextContent("IA (Claude y OpenAI), estimada");
     expect(screen.queryByTestId("partida-ia:ocr")).not.toBeInTheDocument();
   });
 

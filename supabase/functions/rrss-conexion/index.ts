@@ -12,7 +12,7 @@
 import { createClient as createClientBase } from "https://esm.sh/@supabase/supabase-js@2";
 import { clienteConAuditoria, conAuditoriaDePeticion } from "../_shared/audit-client.ts";
 import { exigirPermiso } from "../_shared/autorizacion.ts";
-import { claveOpenAI } from "../_shared/clave-openai.ts";
+import { claveIA } from "../_shared/ia/modelos.ts";
 import { configMeta } from "../_shared/rrss/config.ts";
 import { CORS } from "../_shared/rrss/http.ts";
 import { crearRepositorio } from "../_shared/rrss/repositorio.ts";
@@ -31,7 +31,7 @@ Deno.serve(conAuditoriaDePeticion("rrss-conexion", createClientBase, (req) => {
     env,
     repo: crearRepositorio(supabase),
     autorizar: (r, modo) => exigirPermiso(r, "rrss", modo, { crearCliente: createClient, corsHeaders: CORS }),
-    iaDisponible: Boolean(claveOpenAI("otros")),
+    iaDisponible: Boolean(claveIA("otros")),
     cronConfigurado: Boolean(Deno.env.get("OCR_TRABAJOS_SECRET")),
   });
 }));

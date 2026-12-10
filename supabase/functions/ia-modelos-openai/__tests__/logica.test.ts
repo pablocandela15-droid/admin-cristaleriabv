@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  compatibilidadHerramientas, cuerpoPrueba, esDeInteres, esModeloDeChat, modelosDeRespuesta, procesoDeFuncion, textoRespuesta,
+  combinarListas, compatibilidadHerramientas, cuerpoPrueba, esDeInteres, esModeloDeChat, modelosDeRespuesta, procesoDeFuncion, proveedorDe,
+  textoRespuesta,
 } from "../logica";
 
 describe("ia-modelos-openai · lógica", () => {
@@ -74,5 +75,43 @@ describe("compatibilidadHerramientas (20261107620000)", () => {
   });
   it("la prueba lleva una herramienta (si no, no detectaría nada)", () => {
     expect((cuerpoPrueba("gpt-6.1-terra").tools as unknown[]).length).toBe(1);
+  });
+});
+
+describe("Claude en el centro de modelos (10-dic-2026)", () => {
+  const m = (id: string) => ({ id, owned_by: null, created: null });
+
+  it("los claude-… son de interés, se pueden probar y se etiquetan como Claude", () => {
+    expect(esDeInteres("claude-haiku-5-5")).toBe(true);
+    expect(esModeloDeChat("claude-sonnet-5-5")).toBe(true);
+    expect(proveedorDe("claude-opus-5-5")).toBe("Claude");
+    expect(proveedorDe("gpt-5.4-mini")).toBe("OpenAI");
+    expect(procesoDeFuncion("web-chat")).toBe("chatweb");
+    expect(compatibilidadHerramientas(400, "tools: no admitido", "Claude")?.motivo).toMatch(/^Claude 400/);
+  });
+
+  it("la prueba de un modelo de Claude no lleva temperatura y deja sitio al razonamiento", () => {
+    const c = cuerpoPrueba("claude-haiku-5-5");
+    expect(c).not.toHaveProperty("temperature");
+    expect(c.max_completion_tokens).toBe(4096);
+    expect((c.tools as unknown[]).length).toBe(1);
+  });
+
+  it("junta las dos listas, cada una con lo suyo", () => {
+    const r = combinarListas({ openai: [m("gpt-5.4-mini"), m("claude-falso-de-openai")], claude: [m("claude-haiku-5-5"), m("gpt-falso")] }, []);
+    expect(r.map((x) => x.id)).toEqual(["claude-haiku-5-5", "gpt-5.4-mini"]);
+  });
+
+  it("de un proveedor sin consultar se conserva lo que había: no se da por retirado", () => {
+    const actuales = ["claude-haiku-5-5", "claude-sonnet-5-5", "gpt-5.4-mini", "gpt-viejo", "mal id;"];
+    // Sin clave de Claude (o su API caída): sus modelos siguen; lo de OpenAI que ya no viene, sí se retira.
+    expect(combinarListas({ openai: [m("gpt-5.4-mini")], claude: null }, actuales).map((x) => x.id))
+      .toEqual(["claude-haiku-5-5", "claude-sonnet-5-5", "gpt-5.4-mini"]);
+    // Al revés: solo responde Claude.
+    expect(combinarListas({ openai: null, claude: [m("claude-haiku-5-5")] }, actuales).map((x) => x.id))
+      .toEqual(["claude-haiku-5-5", "gpt-5.4-mini", "gpt-viejo"]);
+    // Los dos responden: manda lo que traen.
+    expect(combinarListas({ openai: [m("gpt-5.4-mini")], claude: [m("claude-haiku-5-5")] }, actuales).map((x) => x.id))
+      .toEqual(["claude-haiku-5-5", "gpt-5.4-mini"]);
   });
 });

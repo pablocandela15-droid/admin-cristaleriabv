@@ -2,6 +2,19 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.49.0] - 2026-12-10
+
+Objetivo: La IA de texto y lectura del panel y de la web puede usar la API de Claude, y su gasto sale en Costes. Sin la clave de Claude todo sigue en OpenAI como hasta ahora.
+
+### Añadido
+- Ia: conector con la API de Claude y reparto de modelos por función ([16bff06](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/16bff064eda6321c43eeeb773cf1a6821930148f))
+- Ia: las funciones de texto y lectura usan Claude cuando hay clave ([2c10978](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/2c10978c521706f120be662936d56e8834bda7ff))
+- Ia: tarifas y modelos de Claude en el gestor de gasto ([4085c41](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/4085c414850b114151333c5b74f6741af7d80e52))
+- Ia: Claude en las pantallas de Modelos, Costes y Asistente de la web ([8364411](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/836441145756b87af73c5e7f8da47ac7613de526))
+
+### Otros
+- Ia: guía de la IA con la API de Claude y sus secretos ([4212dc3](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/4212dc3ab849b279483f5b6353050ef8a14305f5))
+
 ## [1.48.0] - 2026-12-10
 
 Objetivo: Módulo «Ventas» en el menú con contraseña extra para FactuGlass y ContaGlass, cierre automático por inactividad y registro de accesos

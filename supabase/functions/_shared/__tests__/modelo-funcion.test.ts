@@ -97,4 +97,18 @@ describe("parámetros por familia", () => {
     expect(esErrorDeModelo(429, "model_not_found")).toBe(false);
     expect(esErrorDeModelo(400, '{"error":{"message":"Invalid tool schema"}}')).toBe(false);
   });
+  it("Claude: sin temperature y con el techo ampliado (su razonamiento cuenta dentro)", () => {
+    expect(parametrosChat("claude-haiku-5-5", 300)).toEqual({ max_completion_tokens: 4096 });
+    expect(parametrosChat("claude-sonnet-5-5", 3200, 0.7)).toEqual({ max_completion_tokens: 12800 });
+  });
+  it("con Claude, cualquier error de su API justifica el respaldo (que es el modelo de OpenAI)", () => {
+    const claude = (type: string) => ({ error: { message: "x", type, code: type, proveedor: "anthropic" } });
+    expect(esErrorDeModelo(401, claude("authentication_error"))).toBe(true);
+    expect(esErrorDeModelo(429, JSON.stringify(claude("rate_limit_error")))).toBe(true);
+    expect(esErrorDeModelo(529, claude("overloaded_error"))).toBe(true);
+    expect(esErrorDeModelo(400, claude("invalid_request_error"))).toBe(true);
+    // Un 200 no es un error, y un 429 de OpenAI sigue sin justificar el respaldo.
+    expect(esErrorDeModelo(200, claude("x"))).toBe(false);
+    expect(esErrorDeModelo(429, '{"error":{"code":"rate_limit_exceeded"}}')).toBe(false);
+  });
 });

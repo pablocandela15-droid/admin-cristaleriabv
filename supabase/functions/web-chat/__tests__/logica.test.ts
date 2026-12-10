@@ -302,7 +302,7 @@ describe("«Probar» del panel", () => {
     expect((await manejarWebChat(pedir({ ...pregunta(), prueba: true }), montar({ permiso: false }).deps)).status).toBe(403);
     const r = await manejarWebChat(pedir({ ...pregunta(), prueba: true }), montar({ clave: "" }).deps);
     expect(r.status).toBe(503);
-    expect((await r.json()).error).toContain("OPENAI_API_KEY");
+    expect((await r.json()).error).toContain("ANTHROPIC_API_KEY");
   });
 
   it("el error de OpenAI se explica sin la clave", async () => {

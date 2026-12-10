@@ -18,7 +18,7 @@
 import { createClient as createClientBase } from "https://esm.sh/@supabase/supabase-js@2";
 import { clienteConAuditoria, conAuditoriaDePeticion } from "../_shared/audit-client.ts";
 import { exigirPermiso } from "../_shared/autorizacion.ts";
-import { claveOpenAI } from "../_shared/clave-openai.ts";
+import { claveIA } from "../_shared/ia/modelos.ts";
 import { faltaParaEnviar, remitente } from "../_shared/newsletter/enlaces.ts";
 import { leerAjustes } from "../_shared/newsletter/servidor.ts";
 import { ClienteResendMarketing } from "../_shared/resend-marketing/cliente.ts";
@@ -93,7 +93,7 @@ Deno.serve(conAuditoriaDePeticion("newsletter-sync-resend", createClientBase, as
         apiKey: Boolean(apiKey),
         webhookSecret: Boolean(Deno.env.get("RESEND_WEBHOOK_SECRET")),
         remitente: Boolean(remitente(config.remitente_nombre, config.remitente_email)),
-        ia: Boolean(claveOpenAI("otros")),
+        ia: Boolean(claveIA("otros")),
         cronSecret: Boolean(Deno.env.get("OCR_TRABAJOS_SECRET")),
         segmentIdEnv: Deno.env.get("RESEND_NEWSLETTER_SEGMENT_ID") ?? null,
         faltan: faltaParaEnviar({ apiKey: Boolean(apiKey), config }),

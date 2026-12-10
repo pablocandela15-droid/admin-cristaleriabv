@@ -136,7 +136,7 @@ function FilaFuncion({ f, opciones, disponibles }: { f: FuncionModelo; opciones:
             </Select>
           </div>
           <div className="min-w-0 space-y-1">
-            <Label htmlFor={`respaldo-${f.funcion}`}>Respaldo (si OpenAI rechaza el modelo)</Label>
+            <Label htmlFor={`respaldo-${f.funcion}`}>Respaldo (si el proveedor rechaza el modelo)</Label>
             <Select value={respaldo} onValueChange={setRespaldo}>
               <SelectTrigger id={`respaldo-${f.funcion}`} className="h-11"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -239,7 +239,7 @@ export function PestanaModelos() {
 
       <Bloque
         id="modelos-disponibles"
-        titulo={<>Modelos de la cuenta de OpenAI{nuevos > 0 && <Badge className="ml-2">{nuevos} {nuevos === 1 ? "nuevo" : "nuevos"}</Badge>}</>}
+        titulo={<>Modelos de las cuentas de IA (Claude y OpenAI){nuevos > 0 && <Badge className="ml-2">{nuevos} {nuevos === 1 ? "nuevo" : "nuevos"}</Badge>}</>}
         icono={<ListChecks />}
         descripcion={centro.ultima_lista ? `Última lectura ${haceCuanto(centro.ultima_lista)}. Se lee sola cada día.` : "Todavía no se ha leído la lista."}
         acciones={

@@ -107,7 +107,7 @@ describe("manejarChat", () => {
   it("sin clave dice qué secreto falta", async () => {
     const r = await manejarChat(pregunta(), deps({ clave: "" }));
     expect(r.status).toBe(503);
-    expect((await r.json()).error).toMatch(/OPENAI_API_KEY_CHAT/);
+    expect((await r.json()).error).toMatch(/ANTHROPIC_API_KEY/);
   });
 
   it("usa la herramienta de catálogos y devuelve la respuesta con sus fuentes", async () => {
@@ -141,6 +141,40 @@ describe("manejarChat", () => {
     const r = await manejarChat(pregunta(), deps({ fetch: fetchSim as unknown as typeof fetch }));
     expect((await r.json()).respuesta).toBe("Fin");
     expect(fetchSim).toHaveBeenCalledTimes(MAX_PASOS);
+  });
+
+  it("con Claude la última vuelta conserva las herramientas declaradas, con tool_choice «none»", async () => {
+    const herramienta = respuestaOpenAI({ role: "assistant", content: null, tool_calls: [{ id: "t", type: "function", function: { name: "buscar_proyectos", arguments: "{}" } }] });
+    const cuerpos: Array<{ model: string; tools?: unknown[]; tool_choice?: string; temperature?: number; max_completion_tokens?: number }> = [];
+    const fetchSim = vi.fn(async (_u: string, init: { body: string }) => {
+      const c = JSON.parse(init.body);
+      cuerpos.push(c);
+      return c.tool_choice === "none" ? respuestaOpenAI({ role: "assistant", content: "Fin" }) : herramienta.clone();
+    });
+    const r = await manejarChat(pregunta(), deps({ fetch: fetchSim as unknown as typeof fetch, modelo: async () => ({ modelo: "claude-sonnet-5-5", respaldo: "gpt-5.4-mini" }) }));
+    expect(await r.json()).toMatchObject({ respuesta: "Fin", modelo: "claude-sonnet-5-5" });
+    expect(cuerpos).toHaveLength(MAX_PASOS);
+    expect(cuerpos.at(-1)?.tools?.length).toBeGreaterThan(0);
+    expect(cuerpos.slice(0, -1).every((c) => c.tools?.length && c.tool_choice === undefined)).toBe(true);
+    // A Claude no se le manda temperature y el techo deja sitio a su razonamiento.
+    expect(cuerpos.every((c) => c.temperature === undefined && (c.max_completion_tokens ?? 0) >= 4096)).toBe(true);
+  });
+
+  it("si Claude falla (clave, saldo, límite…) responde el modelo de respaldo de OpenAI", async () => {
+    const fetchSim = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: "Your credit balance is too low", type: "invalid_request_error", code: "invalid_request_error", proveedor: "anthropic" } }), { status: 400 }))
+      .mockResolvedValueOnce(respuestaOpenAI({ role: "assistant", content: "Hola" }));
+    const d = deps({ fetch: fetchSim as unknown as typeof fetch, modelo: async () => ({ modelo: "claude-sonnet-5-5", respaldo: "gpt-5.4-mini" }) });
+    const r = await manejarChat(pregunta(), d);
+    expect((await r.json()).modelo).toBe("gpt-5.4-mini");
+    expect(JSON.parse(fetchSim.mock.calls[1][1].body).model).toBe("gpt-5.4-mini");
+  });
+
+  it("sin respaldo, el fallo de Claude se explica con su nombre", async () => {
+    const fetchSim = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: "Your credit balance is too low", type: "invalid_request_error", proveedor: "anthropic" } }), { status: 400 }));
+    const r = await manejarChat(pregunta(), deps({ fetch: fetchSim as unknown as typeof fetch, modelo: async () => ({ modelo: "claude-sonnet-5-5", respaldo: null }) }));
+    expect(r.status).toBe(502);
+    expect((await r.json()).error).toMatch(/Claude \(Anthropic\) se ha quedado sin saldo/);
   });
 });
 
