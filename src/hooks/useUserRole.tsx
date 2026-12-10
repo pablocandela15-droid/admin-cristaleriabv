@@ -37,6 +37,10 @@ export const SECTIONS = [
   // Proyectos (migración 20261201100000_proyectos, página /proyectos): clientes, proyectos con su flujo de estados,
   // presupuesto al cliente, horas, facturas asignadas y coste y beneficio. «Ver» consulta; «Editar» cambia.
   { key: "proyectos", label: "Proyectos" },
+  // Ventas (migración 20261210100000_ventas, página /ventas): lo que se hacía en Factusol. Clientes, artículos y
+  // tarifa, presupuestos, albaranes, facturas y cobros. «Ver» consulta y saca los PDF; «Editar» crea, cambia, emite
+  // facturas, apunta cobros, cambia los ajustes e importa de Factusol.
+  { key: "ventas", label: "Ventas" },
   // Facturas de proveedores con lectura automática (migración 20261121100000_facturas): «Ver» consulta
   // Compras; «Editar» además modifica, verifica, clasifica y sube.
   { key: "facturas", label: "Facturas" },

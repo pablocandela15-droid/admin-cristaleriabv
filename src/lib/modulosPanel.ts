@@ -17,7 +17,7 @@
 // ============================================================================
 import type { ComponentType, SVGProps } from "react";
 import { matchPath } from "react-router-dom";
-import { Bell, Briefcase, CalendarClock, Globe, HelpCircle, LayoutDashboard, Mail, MessageSquarePlus, Shield, UserRound } from "lucide-react";
+import { Bell, Briefcase, CalendarClock, Globe, HelpCircle, LayoutDashboard, Mail, MessageSquarePlus, Receipt, Shield, UserRound } from "lucide-react";
 import type { SectionKey } from "@/hooks/useUserRole";
 
 export type IconoModulo = ComponentType<SVGProps<SVGSVGElement>>;
@@ -90,6 +90,17 @@ export const MODULOS_PANEL: readonly ModuloPanel[] = [
     icono: Briefcase,
     grupo: "compras",
     secciones: ["proyectos"],
+    desactivable: true,
+    enMenu: true,
+  },
+  {
+    clave: "ventas",
+    nombre: "Ventas",
+    descripcion: "Lo que se hacía en Factusol: clientes, artículos con su tarifa, presupuestos, albaranes, facturas con su numeración y cobros, con PDF de cada documento e importación de los datos de Factusol.",
+    rutas: ["/ventas"],
+    icono: Receipt,
+    grupo: "compras",
+    secciones: ["ventas"],
     desactivable: true,
     enMenu: true,
   },
