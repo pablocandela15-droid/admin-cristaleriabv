@@ -4,10 +4,11 @@
  * cada uno ve solo sus secciones y, al entrar (Auth lleva a /dashboard), va directo a la primera que
  * puede ver sin que cuente como acceso denegado. Una sección que no ve sí lo rebota y se apunta.
  */
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import { ESTADO_ABIERTO_SIN_CLAVE, reiniciarCandadoParaPruebas } from "@/lib/candadoVentas";
 
 const h = vi.hoisted(() => ({
   permisos: [] as { section_key: string; can_view: boolean; can_edit: boolean }[],
@@ -51,6 +52,7 @@ function rutas(inicial: string) {
 }
 
 function menu() {
+  reiniciarCandadoParaPruebas(ESTADO_ABIERTO_SIN_CLAVE);
   render(
     <MemoryRouter initialEntries={["/"]}>
       <SidebarProvider>
@@ -58,6 +60,9 @@ function menu() {
       </SidebarProvider>
     </MemoryRouter>,
   );
+  // FactuGlass y ContaGlass van dentro del desplegable «Ventas» (10/12/2026): se abre para contarlos.
+  const ventas = screen.queryByRole("button", { name: "Ventas" });
+  if (ventas) fireEvent.click(ventas);
   return screen.getAllByRole("link").map((a) => a.getAttribute("href"));
 }
 

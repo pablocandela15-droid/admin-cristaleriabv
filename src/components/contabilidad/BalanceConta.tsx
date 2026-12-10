@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Selector } from "@/components/proyectos/comunes";
 import { useBalance } from "@/hooks/useContabilidad";
-import { csv, descargarTexto, totalesBalance } from "@/lib/contabilidad/calculos";
+import { exportarCsvConta } from "./comunes";
+import { csv, totalesBalance } from "@/lib/contabilidad/calculos";
 import { euros } from "@/lib/ventas/calculos";
 
 const importe = (n: number) => (n ? euros(n) : "");
@@ -18,7 +19,7 @@ export function BalanceConta({ ejercicio, digitos, onVerMayor }: { ejercicio: nu
   const { data: filas = [], isLoading, isFetching, error } = useBalance({ ejercicio, desde, hasta, digitos: nivel ? Number(nivel) : null });
   const t = totalesBalance(filas);
 
-  const exportar = () => descargarTexto(`sumas-y-saldos-${ejercicio}.csv`, csv(
+  const exportar = () => exportarCsvConta(`sumas-y-saldos-${ejercicio}.csv`, csv(
     ["Cuenta", "Descripción", "Debe", "Haber", "Saldo deudor", "Saldo acreedor"],
     filas.map((f) => [f.cuenta, f.descripcion, f.debe, f.haber, f.saldo > 0 ? f.saldo : 0, f.saldo < 0 ? -f.saldo : 0]),
   ));

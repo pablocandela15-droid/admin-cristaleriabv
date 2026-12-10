@@ -6,9 +6,16 @@ import { Input } from "@/components/ui/input";
 import { Selector } from "@/components/proyectos/comunes";
 import { useRetrasado } from "@/components/ventas/comunes";
 import { asegurarAuxiliarDeGrupo, buscarCuentas, leerCuentas, useRefrescarConta } from "@/hooks/useContabilidad";
-import { cuentaCompleta } from "@/lib/contabilidad/calculos";
+import { cuentaCompleta, descargarTexto } from "@/lib/contabilidad/calculos";
+import { anotarExportacionVentas } from "@/lib/candadoVentas";
 import type { CuentaConta, EjercicioConta } from "@/lib/contabilidad/tipos";
 import { cn } from "@/lib/utils";
+
+/** Descarga un CSV de ContaGlass y lo deja apuntado en el registro de accesos a «Ventas». */
+export function exportarCsvConta(nombre: string, contenido: string): void {
+  descargarTexto(nombre, contenido);
+  anotarExportacionVentas(`ContaGlass: ${nombre}`);
+}
 
 /** Selector del ejercicio con el que se trabaja. */
 export function SelectorEjercicio({ ejercicios, valor, onCambio, className }: { ejercicios: EjercicioConta[]; valor: number | null; onCambio: (e: number) => void; className?: string }) {

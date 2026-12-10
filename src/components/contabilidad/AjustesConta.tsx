@@ -10,6 +10,7 @@ import { useGuardarConfigConta, useGuardarEjercicio } from "@/hooks/useContabili
 import type { ConfigConta, DesgloseEnlace, EjercicioConta } from "@/lib/contabilidad/tipos";
 import { fechaCorta } from "@/lib/ventas/calculos";
 import { ImportarContasol } from "./ImportarContasol";
+import { SeguridadVentas } from "@/components/candado/SeguridadVentas";
 
 const CUENTAS: { clave: keyof ConfigConta; etiqueta: string; ayuda?: string; opcional?: boolean }[] = [
   { clave: "raiz_clientes", etiqueta: "Raíz de las cuentas de clientes", ayuda: "La cuenta de cada cliente es esta raíz más su código: 430 + 12 = 43000012." },
@@ -112,6 +113,7 @@ export function AjustesConta({ config, ejercicios, puedeEditar }: { config: Conf
 
       <EjerciciosConta ejercicios={ejercicios} puedeEditar={puedeEditar} />
       <ImportarContasol puedeEditar={puedeEditar} />
+      <SeguridadVentas />
     </div>
   );
 }

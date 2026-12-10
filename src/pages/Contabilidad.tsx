@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { BookOpen, BookText, ListTree, Percent, Scale, Settings2 } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { CandadoVentas } from "@/components/candado/CandadoVentas";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PestanasPagina } from "@/components/panel/PestanasPagina";
 import { CabeceraPagina } from "@/components/panel/CabeceraPagina";
@@ -29,7 +30,16 @@ import { CONFIG_CONTA_POR_DEFECTO } from "@/lib/contabilidad/tipos";
 const PESTANAS = ["diario", "cuentas", "mayor", "balance", "iva", "ajustes"] as const;
 type Pestana = (typeof PESTANAS)[number];
 
+/** La página solo se monta (y solo pide datos) con el candado de «Ventas» abierto: `CandadoVentas`. */
 export default function Contabilidad() {
+  return (
+    <CandadoVentas titulo="ContaGlass">
+      <ContabilidadAbierto />
+    </CandadoVentas>
+  );
+}
+
+function ContabilidadAbierto() {
   const [params, setParams] = useSearchParams();
   const pedida = params.get("pestana") as Pestana | null;
   const [pestana, setPestana] = useState<Pestana>(pedida && PESTANAS.includes(pedida) ? pedida : "diario");
