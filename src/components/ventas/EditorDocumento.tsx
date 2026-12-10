@@ -122,6 +122,8 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
   const [datosCliente, setDatosCliente] = useState(false);
   const [medidas, setMedidas] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  /** Texto del motivo mientras se pregunta para rectificar; null = no se está preguntando. */
+  const [motivo, setMotivo] = useState<string | null>(null);
 
   // Al cargar (o recargar tras guardar) el documento, el formulario parte de lo guardado.
   const version = d ? `${d.id}|${d.actualizado_en}` : `nuevo|${tipoNuevo}`;
@@ -256,10 +258,9 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
   });
 
   const rectificarFactura = () => con(async () => {
-    if (!d) return;
-    const motivo = window.prompt("Motivo de la rectificación (sale en la factura rectificativa):", "");
-    if (motivo === null) return;
-    const nuevoId = await rectificar.mutateAsync({ id: d.id, motivo });
+    if (!d || motivo === null) return;
+    const nuevoId = await rectificar.mutateAsync({ id: d.id, motivo: motivo.trim() });
+    setMotivo(null);
     toast.success("Rectificativa creada en borrador con las líneas en negativo: ajústala y emítela.");
     onAbrir(nuevoId);
   });
@@ -590,13 +591,28 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
                 {d && puedeEditar && tipo === "presupuesto" && <Button variant="outline" onClick={() => pasarA("albaran")} disabled={trabajando}><Copy />Pasar a albarán</Button>}
                 {d && puedeEditar && tipo === "presupuesto" && <Button variant="outline" onClick={() => pasarA("factura")} disabled={trabajando}><FileText />Pasar a factura</Button>}
                 {d && puedeEditar && tipo === "albaran" && d.estado === "pendiente" && <Button variant="outline" onClick={() => pasarA("factura")} disabled={trabajando}><FileText />Facturar</Button>}
-                {d && puedeEditar && tipo === "factura" && d.estado === "emitida" && <Button variant="outline" onClick={rectificarFactura} disabled={trabajando}>Rectificar</Button>}
+                {d && puedeEditar && tipo === "factura" && d.estado === "emitida" && <Button variant="outline" onClick={() => setMotivo("")} disabled={trabajando}>Rectificar</Button>}
                 {abierto && <Button variant={tipo === "factura" && d ? "outline" : "default"} onClick={() => guardarDocumento()} disabled={trabajando || (!!d && !sucio)}>{d ? (sucio ? "Guardar cambios" : "Guardado") : "Guardar"}</Button>}
                 {abierto && tipo === "factura" && d && <Button onClick={emitirFactura} disabled={trabajando || f.lineas.length === 0}>Emitir factura</Button>}
                 {!abierto && <Button variant="outline" onClick={onCerrar}>Cerrar</Button>}
               </div>
             </div>
           )}
+        {motivo !== null && (
+          <Dialog open onOpenChange={(o) => !o && setMotivo(null)}>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle>Rectificar la factura</DialogTitle>
+                <DialogDescription>Se crea una rectificativa en borrador con las mismas líneas en negativo. Podrás ajustarla antes de emitirla.</DialogDescription>
+              </DialogHeader>
+              <Campo id="ed-motivo-nuevo" etiqueta="Motivo (sale en la rectificativa)"><Input id="ed-motivo-nuevo" autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} onKeyDown={(e) => e.key === "Enter" && rectificarFactura()} /></Campo>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setMotivo(null)}>Cancelar</Button>
+                <Button onClick={rectificarFactura} disabled={trabajando}>Crear rectificativa</Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
         {clienteNuevo !== null && (
           <DialogoClienteVentas nombreInicial={clienteNuevo} puedeEditar onCerrar={() => setClienteNuevo(null)} onGuardado={async (c) => {
             setClienteNuevo(null);

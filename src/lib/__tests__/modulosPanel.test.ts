@@ -36,7 +36,7 @@ describe("catálogo completo: cada ruta de App.tsx está en un módulo o fuera c
   it("lee las rutas de App.tsx (si cambia la forma de escribirlas, hay que cambiar esta prueba)", () => {
     expect(App).toBeTypeOf("function");
     expect(rutasApp.length).toBeGreaterThan(10);
-    expect(paginasEquipo).toEqual(["/", "/dashboard", "/proyectos", "/web", "/visitas", "/newsletter", "/usuarios", "/avisos", "/ayuda", "/peticiones"]);
+    expect(paginasEquipo).toEqual(["/", "/dashboard", "/proyectos", "/ventas", "/web", "/visitas", "/newsletter", "/usuarios", "/avisos", "/ayuda", "/peticiones"]);
   });
 
   it.each(rutasApp)("%s", (ruta) => {
@@ -114,7 +114,7 @@ describe("forma del catálogo", () => {
   });
 
   it("el menú lateral, en el orden de siempre", () => {
-    expect(MODULOS_MENU.map((m) => m.nombre)).toEqual(["Dashboard", "Proyectos", "Web", "Visitas técnicas", "Newsletter", "Usuarios", "Nueva petición", "Ayuda"]);
+    expect(MODULOS_MENU.map((m) => m.nombre)).toEqual(["Dashboard", "Proyectos", "Ventas", "Web", "Visitas técnicas", "Newsletter", "Usuarios", "Nueva petición", "Ayuda"]);
   });
 
   it("Facturas es del Super Admin (09/12/2026): fuera del catálogo; /facturas redirige a /super-admin/facturas", () => {
@@ -188,6 +188,7 @@ describe("moduloDeRuta", () => {
     ["/usuarios", "usuarios"],
     ["/usuarios/", "usuarios"],
     ["/proyectos", "proyectos"],
+    ["/ventas", "ventas"],
     ["/web", "web"],
     ["/visitas", "visitas"],
     ["/newsletter", "newsletter"],

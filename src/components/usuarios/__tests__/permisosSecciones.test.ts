@@ -42,6 +42,7 @@ describe("SECCIONES_CONFIGURABLES", () => {
     expect(SECCIONES_CONFIGURABLES.map((s) => [s.key, s.label])).toEqual([
       ["dashboard", "Dashboard"],
       ["proyectos", "Proyectos"],
+      ["ventas", "Ventas"],
       ["web_fotos", "Web · Fotos"],
       ["web_tarifas", "Web · Tarifas"],
       ["web_contenido", "Web · Contenido"],
@@ -87,6 +88,7 @@ describe("permisosParaEditar", () => {
     expect(permisosParaEditar([])).toEqual([
       permiso("dashboard", false, false),
       permiso("proyectos", false, false),
+      permiso("ventas", false, false),
       permiso("web_fotos", false, false),
       permiso("web_tarifas", false, false),
       permiso("web_contenido", false, false),
@@ -109,7 +111,7 @@ describe("permisosParaEditar", () => {
       permiso("trabajadores", true, true),
     ]);
     expect(permisos.map((p) => p.section_key)).toEqual([
-      "dashboard", "proyectos", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter", "usuarios",
+      "dashboard", "proyectos", "ventas", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter", "usuarios",
     ]);
     expect(permisos.every((p) => !p.can_view && !p.can_edit)).toBe(true);
   });
@@ -126,7 +128,7 @@ describe("«Usuarios»: un solo interruptor (en can_view)", () => {
     expect(SECCIONES_CONFIGURABLES.map((s) => s.key)).not.toContain("facturas");
     expect(SECCIONES_CONFIGURABLES.map((s) => s.key)).not.toContain("facturas_subida");
     // Admin si edita en todas las que cuentan; en alguna, manager.
-    expect(rolSegunPermisos(["proyectos", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter"].map((k) => permiso(k, true, true)))).toBe("admin");
+    expect(rolSegunPermisos(["proyectos", "ventas", "web_fotos", "web_tarifas", "web_contenido", "presupuestos", "visitas", "newsletter"].map((k) => permiso(k, true, true)))).toBe("admin");
     expect(rolSegunPermisos([permiso("facturas", true, true)])).toBe("staff");
   });
 
