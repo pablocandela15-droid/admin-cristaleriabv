@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { confirmar } from "@/components/ui/confirmar";
 import { Campo, Selector, leerNumero } from "@/components/proyectos/comunes";
 import { useArticulos, useBorrarArticulo, useConfigVentas, useFamilias, useGuardarArticulo, useGuardarFamilia } from "@/hooks/useVentas";
+import { useConfigConta } from "@/hooks/useContabilidad";
 import { cantidad, euros, ivaDeTipo } from "@/lib/ventas/calculos";
 import { CONFIG_VENTAS_POR_DEFECTO, type Articulo, type Familia, type IvaTipo } from "@/lib/ventas/tipos";
 import { CajaBusqueda, Etiqueta, Paginacion, useRetrasado } from "./comunes";
@@ -99,7 +100,10 @@ function DialogoArticulo({ articulo, familias, puedeEditar, onCerrar }: { articu
     iva_tipo: (articulo?.iva_tipo ?? "general") as IvaTipo, coste: n(articulo?.coste), precio: n(articulo?.precio), unidad: articulo?.unidad ?? "ud",
     referencia_proveedor: articulo?.referencia_proveedor ?? "", codigo_barras: articulo?.codigo_barras ?? "", controla_stock: articulo?.controla_stock ?? false,
     stock: n(articulo?.stock), ubicacion: articulo?.ubicacion ?? "", observaciones: articulo?.observaciones ?? "", activo: articulo?.activo ?? true,
+    cuenta_ventas: articulo?.cuenta_ventas ?? "",
   });
+  /** La cuenta de ventas solo se enseña si ContaGlass está puesto en la base. */
+  const hayConta = !!useConfigConta().data;
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const coste = leerNumero(f.coste);
   const precio = leerNumero(f.precio);
@@ -110,8 +114,10 @@ function DialogoArticulo({ articulo, familias, puedeEditar, onCerrar }: { articu
     if (!f.descripcion.trim()) return toast.error("Pon la descripción.");
     if (coste < 0 || precio < 0) return toast.error("El coste y el precio no pueden ser negativos.");
     const o = (v: string) => v.trim() || null;
+    if (f.cuenta_ventas && (f.cuenta_ventas.length < 3 || f.cuenta_ventas.length > 12)) return toast.error("La cuenta de ventas tiene entre 3 y 12 dígitos.");
     try {
       await guardar.mutateAsync({
+        ...(hayConta ? { cuenta_ventas: f.cuenta_ventas || null } : {}),
         id: articulo?.id, codigo: f.codigo.trim(), descripcion: f.descripcion.trim(), descripcion_larga: o(f.descripcion_larga), familia_id: f.familia_id || null,
         iva_tipo: f.iva_tipo, coste, precio, unidad: f.unidad.trim() || "ud", referencia_proveedor: o(f.referencia_proveedor), codigo_barras: o(f.codigo_barras),
         controla_stock: f.controla_stock, stock: leerNumero(f.stock), ubicacion: o(f.ubicacion), observaciones: o(f.observaciones), activo: f.activo,
@@ -167,6 +173,11 @@ function DialogoArticulo({ articulo, familias, puedeEditar, onCerrar }: { articu
           </Campo>
           <Campo id="ar-ref" etiqueta="Referencia del proveedor" className="sm:col-span-2"><Input id="ar-ref" disabled={!puedeEditar} value={f.referencia_proveedor} onChange={(e) => set("referencia_proveedor")(e.target.value)} /></Campo>
           <Campo id="ar-ean" etiqueta="Código de barras" className="sm:col-span-2"><Input id="ar-ean" disabled={!puedeEditar} value={f.codigo_barras} onChange={(e) => set("codigo_barras")(e.target.value)} /></Campo>
+          {hayConta && (
+            <Campo id="ar-cuenta" etiqueta="Cuenta de ventas (ContaGlass)" className="sm:col-span-2" ayuda="Vacía: la de su familia o la general.">
+              <Input id="ar-cuenta" inputMode="numeric" maxLength={12} disabled={!puedeEditar} value={f.cuenta_ventas} onChange={(e) => set("cuenta_ventas")(e.target.value.replace(/\D/g, ""))} />
+            </Campo>
+          )}
           <Campo id="ar-ubi" etiqueta="Ubicación" className="sm:col-span-2"><Input id="ar-ubi" disabled={!puedeEditar} value={f.ubicacion} onChange={(e) => set("ubicacion")(e.target.value)} /></Campo>
           <div className="space-y-1 sm:col-span-2">
             <label className="flex items-center gap-2 pt-1 text-sm"><input type="checkbox" disabled={!puedeEditar} checked={f.controla_stock} onChange={(e) => setF((x) => ({ ...x, controla_stock: e.target.checked }))} />Llevar el stock</label>
@@ -191,6 +202,8 @@ function DialogoFamilias({ familias, onCerrar }: { familias: Familia[]; onCerrar
   const guardar = useGuardarFamilia();
   const [nueva, setNueva] = useState({ codigo: "", descripcion: "" });
   const [cambios, setCambios] = useState<Record<string, string>>({});
+  const [cuentas, setCuentas] = useState<Record<string, string>>({});
+  const hayConta = !!useConfigConta().data;
 
   async function anadir() {
     if (!nueva.codigo.trim() || !nueva.descripcion.trim()) return toast.error("Pon el código y el nombre de la familia.");
@@ -212,12 +225,27 @@ function DialogoFamilias({ familias, onCerrar }: { familias: Familia[]; onCerrar
     }
   }
 
+  async function cambiarCuenta(f: Familia) {
+    const cuenta = cuentas[f.id];
+    if (cuenta === undefined || cuenta === (f.cuenta_ventas ?? "")) return;
+    if (cuenta && (cuenta.length < 3 || cuenta.length > 12)) return toast.error("La cuenta de ventas tiene entre 3 y 12 dígitos.");
+    try {
+      await guardar.mutateAsync({ id: f.id, codigo: f.codigo, descripcion: f.descripcion, cuenta_ventas: cuenta || null });
+      setCuentas(({ [f.id]: _q, ...resto }) => resto);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
   return (
     <Dialog open onOpenChange={(o) => !o && onCerrar()}>
       <DialogContent className="max-h-[92dvh] max-w-lg">
         <DialogHeader>
           <DialogTitle>Familias de artículos</DialogTitle>
-          <DialogDescription>Sirven para ordenar y filtrar los artículos. El nombre se cambia escribiendo encima.</DialogDescription>
+          <DialogDescription>
+            Sirven para ordenar y filtrar los artículos. El nombre se cambia escribiendo encima.
+            {hayConta && " La cuenta es la de ventas de esa familia en ContaGlass (vacía: la general)."}
+          </DialogDescription>
         </DialogHeader>
         <ul className="max-h-[50dvh] space-y-1 overflow-y-auto">
           {familias.length === 0 && <li className="text-sm text-muted-foreground">Todavía no hay familias.</li>}
@@ -226,6 +254,10 @@ function DialogoFamilias({ familias, onCerrar }: { familias: Familia[]; onCerrar
               <span className="w-16 shrink-0 truncate text-xs text-muted-foreground">{f.codigo}</span>
               <Input aria-label={`Nombre de la familia ${f.codigo}`} className="h-9" value={cambios[f.id] ?? f.descripcion} onChange={(e) => setCambios((x) => ({ ...x, [f.id]: e.target.value }))}
                 onBlur={() => renombrar(f)} onKeyDown={(e) => e.key === "Enter" && renombrar(f)} />
+              {hayConta && (
+                <Input aria-label={`Cuenta de ventas de la familia ${f.codigo}`} placeholder="Cuenta" inputMode="numeric" maxLength={12} className="h-9 w-28 shrink-0" value={cuentas[f.id] ?? f.cuenta_ventas ?? ""}
+                  onChange={(e) => setCuentas((x) => ({ ...x, [f.id]: e.target.value.replace(/\D/g, "") }))} onBlur={() => cambiarCuenta(f)} onKeyDown={(e) => e.key === "Enter" && cambiarCuenta(f)} />
+              )}
             </li>
           ))}
         </ul>

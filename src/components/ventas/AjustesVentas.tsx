@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { confirmar } from "@/components/ui/confirmar";
 import { Campo, leerNumero } from "@/components/proyectos/comunes";
 import { useBorrarFormaPago, useConfigVentas, useFormasPago, useGuardarConfigVentas, useGuardarFormaPago } from "@/hooks/useVentas";
+import { useConfigConta } from "@/hooks/useContabilidad";
 import { CONFIG_VENTAS_POR_DEFECTO, type ConfigVentas, type FormaPago } from "@/lib/ventas/tipos";
 import { Etiqueta } from "./comunes";
 import { ImportarFactusol } from "./ImportarFactusol";
@@ -136,6 +137,9 @@ function FormasDePago({ puedeEditar }: { puedeEditar: boolean }) {
   const guardar = useGuardarFormaPago();
   const borrar = useBorrarFormaPago();
   const [nueva, setNueva] = useState({ codigo: "", descripcion: "", dias: "" });
+  const [cuentas, setCuentas] = useState<Record<string, string>>({});
+  /** La cuenta de cobro solo se enseña si ContaGlass está puesto en la base. */
+  const hayConta = !!useConfigConta().data;
 
   /** «30, 60» → [30, 60]; vacío = al contado. null si hay algo que no es un número de días. */
   const leerDias = (t: string): number[] | null => {
@@ -162,6 +166,13 @@ function FormasDePago({ puedeEditar }: { puedeEditar: boolean }) {
       toast.error((e as Error).message);
     }
   }
+  async function cambiarCuenta(fp: FormaPago) {
+    const cuenta = cuentas[fp.id];
+    if (cuenta === undefined || cuenta === (fp.cuenta_cobro ?? "")) return;
+    if (cuenta && (cuenta.length < 3 || cuenta.length > 12)) return toast.error("La cuenta tiene entre 3 y 12 dígitos.");
+    await cambiar(fp, { cuenta_cobro: cuenta || null });
+    setCuentas(({ [fp.id]: _q, ...resto }) => resto);
+  }
   async function quitar(fp: FormaPago) {
     if (!(await confirmar({ titulo: `Borrar «${fp.descripcion}»`, descripcion: "Los documentos y clientes que la usan se quedan sin forma de pago. Si solo quieres que deje de ofrecerse, desactívala.", accion: "Borrar" }))) return;
     try {
@@ -175,7 +186,10 @@ function FormasDePago({ puedeEditar }: { puedeEditar: boolean }) {
     <section className="space-y-3 rounded-md border p-3 sm:p-4">
       <div>
         <h3 className="font-medium">Formas de pago</h3>
-        <p className="text-sm text-muted-foreground">Los vencimientos son los días desde la fecha de la factura («30, 60» son dos plazos). Sin días, es al contado.</p>
+        <p className="text-sm text-muted-foreground">
+          Los vencimientos son los días desde la fecha de la factura («30, 60» son dos plazos). Sin días, es al contado.
+          {hayConta && " La cuenta es la de caja o banco de ContaGlass a la que van sus cobros (vacía: la caja si es en efectivo y el banco si no)."}
+        </p>
       </div>
       {formas.length === 0 ? <p className="text-sm text-muted-foreground">Todavía no hay formas de pago. Añade las tuyas o tráelas de Factusol.</p> : (
         <ul className="divide-y text-sm">
@@ -185,6 +199,10 @@ function FormasDePago({ puedeEditar }: { puedeEditar: boolean }) {
               <span className={fp.activo ? "min-w-0 flex-1 truncate" : "min-w-0 flex-1 truncate text-muted-foreground line-through"}>{fp.descripcion}</span>
               <span className="text-muted-foreground">{fp.dias.length ? `a ${fp.dias.join(", ")} días` : "al contado"}</span>
               {fp.origen === "factusol" && <Etiqueta tono="gris">De Factusol</Etiqueta>}
+              {puedeEditar && hayConta && (
+                <Input aria-label={`Cuenta de cobro de ${fp.descripcion}`} placeholder="Cuenta" inputMode="numeric" maxLength={12} className="h-9 w-28" value={cuentas[fp.id] ?? fp.cuenta_cobro ?? ""}
+                  onChange={(e) => setCuentas((x) => ({ ...x, [fp.id]: e.target.value.replace(/\D/g, "") }))} onBlur={() => cambiarCuenta(fp)} onKeyDown={(e) => e.key === "Enter" && cambiarCuenta(fp)} />
+              )}
               {puedeEditar && (
                 <>
                   <label className="flex items-center gap-1.5"><input type="checkbox" checked={fp.efectivo} onChange={(e) => cambiar(fp, { efectivo: e.target.checked })} />Efectivo</label>
