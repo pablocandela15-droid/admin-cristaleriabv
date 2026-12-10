@@ -29,10 +29,12 @@
 // - Auth: verify_jwt (config.toml) + usuario real (_shared/autorizacion.ts).
 //   La petición se lee con service role y se comprueba que es SUYA o que es
 //   super admin (is_super_admin con el id ya verificado, nunca del body).
-// - Clave: proceso «otros» → OPENAI_API_KEY (_shared/clave-openai.ts).
+// - Proveedor: Claude si existe ANTHROPIC_API_KEY (_shared/ia); si no, OpenAI
+//   con OPENAI_API_KEY (proceso «otros», _shared/clave-openai.ts).
 // - Modelo: ia_modelo_funcion (Super Admin › Servicios › Modelos) si tiene
-//   fila; si no, secreto PETICIONES_IA_MODELO, por defecto gpt-4.1-mini; con
-//   el modelo de respaldo si el elegido no existe.
+//   fila; si no, el de Claude del reparto (_shared/ia/modelos.ts) o, sin su
+//   clave, el secreto PETICIONES_IA_MODELO / gpt-4.1-mini; con el modelo de
+//   respaldo si el elegido falla o no existe.
 // - Consumo: registrarUso (ia_uso), también si falla; disparador peticion:<id>.
 // - A la IA solo va el texto de la petición y el módulo (prompt.ts).
 // ============================================================================
@@ -40,9 +42,10 @@
 import { createClient as createClientBase } from "https://esm.sh/@supabase/supabase-js@2";
 import { clienteConAuditoria, conAuditoriaDePeticion } from "../_shared/audit-client.ts";
 import { exigirUsuario } from "../_shared/autorizacion.ts";
-import { claveOpenAI } from "../_shared/clave-openai.ts";
+import { claveIA, configModeloIA, MENSAJE_FALTA_CLAVE_IA } from "../_shared/ia/modelos.ts";
+import { crearFetchIA } from "../_shared/ia/proveedor.ts";
 import { motivoErrorOpenAI } from "../_shared/error-openai.ts";
-import { configModeloFuncion, esErrorDeModelo, parametrosChat } from "../_shared/modelo-funcion.ts";
+import { esErrorDeModelo, parametrosChat } from "../_shared/modelo-funcion.ts";
 import { AcumuladorUso, registrarUso, type UsageBruto } from "../_shared/registrar-uso-ia.ts";
 import { entornoDeSupabase } from "../_shared/entorno.ts";
 import { enviarPeticionALinear, type ConfigLinearPeticiones, type PeticionParaLinear } from "./linear.ts";
@@ -50,6 +53,8 @@ import { ESQUEMA_ANALISIS, FUNCION, interpretarRespuesta, MAX_TOKENS, mensajesAn
 
 const createClient = clienteConAuditoria(createClientBase, FUNCION);
 const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
+/** `fetch` que manda a Claude los modelos claude-… y a OpenAI el resto (ver _shared/ia). */
+const fetchIA = crearFetchIA({ funcion: FUNCION });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -119,9 +124,9 @@ async function enviarALinear(sb: any, id: string): Promise<Response> {
   return json(r);
 }
 
-/** Llama a OpenAI (modelo elegido y, si no existe, el de respaldo). Devuelve el texto o lanza un Error legible. */
+/** Llama a la IA (modelo elegido y, si falla o no existe, el de respaldo). Devuelve el texto o lanza un Error legible. */
 async function llamarIa(clave: string, peticion: PeticionParaIa, cliente: ReturnType<typeof createClient>, disparador: string): Promise<{ texto: string; modelo: string }> {
-  const elegido = await configModeloFuncion(FUNCION, env("PETICIONES_IA_MODELO") || MODELO_POR_DEFECTO, { cliente });
+  const elegido = await configModeloIA(FUNCION, env("PETICIONES_IA_MODELO") || MODELO_POR_DEFECTO, { cliente, proceso: "otros" });
   const modelos = [elegido.modelo, ...(elegido.respaldo && elegido.respaldo !== elegido.modelo ? [elegido.respaldo] : [])];
   let ultimo: Error | null = null;
   for (const modelo of modelos) {
@@ -130,7 +135,7 @@ async function llamarIa(clave: string, peticion: PeticionParaIa, cliente: Return
     const ctrl = new AbortController();
     const corte = setTimeout(() => ctrl.abort(), 45_000);
     try {
-      const res = await fetch(OPENAI_URL, {
+      const res = await fetchIA(OPENAI_URL, {
         method: "POST",
         headers: { Authorization: `Bearer ${clave}`, "Content-Type": "application/json" },
         body: JSON.stringify({ model: modelo, messages: mensajesAnalisis(peticion), response_format: ESQUEMA_ANALISIS, ...parametrosChat(modelo, MAX_TOKENS, 0.2) }),
@@ -146,7 +151,7 @@ async function llamarIa(clave: string, peticion: PeticionParaIa, cliente: Return
       uso.sumar(datos?.usage as UsageBruto | undefined);
       if (!res.ok) {
         uso.marcarError();
-        console.error(`[${FUNCION}] OpenAI ${res.status} con ${modelo}: ${cuerpo.slice(0, 300)}`);
+        console.error(`[${FUNCION}] la IA respondió ${res.status} con ${modelo}: ${cuerpo.slice(0, 300)}`);
         ultimo = new Error(motivoErrorOpenAI(res.status, cuerpo));
         if (esErrorDeModelo(res.status, cuerpo)) continue; // probar el respaldo
         throw ultimo;
@@ -221,10 +226,10 @@ Deno.serve(conAuditoriaDePeticion(FUNCION, createClientBase, async (req) => {
     await sb.from("peticiones").update({ analisis_estado: "error", analisis_error: motivo.slice(0, 500) }).eq("id", id);
   };
 
-  const clave = claveOpenAI("otros");
+  const clave = claveIA("otros");
   if (!clave) {
-    await guardarError("Falta la clave de OpenAI (OPENAI_API_KEY) en Supabase");
-    return json({ ok: false, error: "Falta la clave de OpenAI: no se puede analizar" }, 503);
+    await guardarError(MENSAJE_FALTA_CLAVE_IA);
+    return json({ ok: false, error: "Falta la clave de la IA: no se puede analizar" }, 503);
   }
 
   try {

@@ -3,10 +3,13 @@ import { createClient as createClientBase } from "https://esm.sh/@supabase/supab
 import { clienteConAuditoria, conAuditoriaDePeticion } from "../_shared/audit-client.ts";
 import { exigirSuperAdmin } from "../_shared/autorizacion.ts";
 import { claveOpenAI } from "../_shared/clave-openai.ts";
+import { claveClaude, MARCA_CLAVE_CLAUDE } from "../_shared/ia/modelos.ts";
+import { crearFetchIA, listarModelosClaude } from "../_shared/ia/proveedor.ts";
 import { AcumuladorUso, registrarUso } from "../_shared/registrar-uso-ia.ts";
 import { compararTiempoConstante } from "../_shared/tiempo-constante.ts";
 import {
-  compatibilidadHerramientas, cuerpoPrueba, esModeloDeChat, modelosDeRespuesta, procesoDeFuncion, textoRespuesta,
+  combinarListas, compatibilidadHerramientas, cuerpoPrueba, esModeloDeChat, modelosDeRespuesta, procesoDeFuncion, proveedorDe, textoRespuesta,
+  type EstadoProveedor, type ModeloOpenAI,
 } from "./logica.ts";
 const createClient = clienteConAuditoria(createClientBase, "ia-modelos-openai");
 
@@ -14,13 +17,17 @@ const createClient = clienteConAuditoria(createClientBase, "ia-modelos-openai");
 //  ia-modelos-openai · Centro de modelos de IA (07-nov-2026)
 // ----------------------------------------------------------------------------
 //  POST { accion: "sincronizar" }
-//       GET https://api.openai.com/v1/models con la clave del servidor (gratis)
+//       Pide la lista de modelos a los DOS proveedores con las claves del
+//       servidor (gratis): Claude (Models API, SDK oficial; 10-dic-2026) y
+//       OpenAI (GET /v1/models). Del que no tenga clave o falle se conserva lo
+//       que ya había (combinarListas), para no dar sus modelos por retirados.
 //       → ia_modelos_registrar(): guarda la lista y genera los avisos de la
 //       campana (modelo nuevo, modelo en uso retirado, en uso sin precio).
-//       → { ok, total, nuevos, retirados, en_uso_no_disponibles, en_uso_sin_precio, avisos }
+//       → { ok, total, nuevos, retirados, en_uso_no_disponibles, en_uso_sin_precio, avisos, proveedores }
 //  POST { accion: "probar", modelo, funcion? }   (super admin, o el servidor con el secreto)
-//       Una llamada mínima a chat/completions con ese modelo y la clave del
-//       proyecto de esa función. → { ok, modelo, latencia_ms, respuesta, tokens }
+//       Una llamada mínima con ese modelo (los claude-… van a la API de Claude
+//       por _shared/ia; el resto a chat/completions con la clave del proyecto
+//       de esa función). → { ok, modelo, latencia_ms, respuesta, tokens }
 //       Su gasto queda en ia_uso (función ia-modelos-openai).
 //       La llamada lleva una herramienta: el resultado (admite o no Chat
 //       Completions + herramientas con nuestros parámetros) se guarda en
@@ -32,7 +39,7 @@ const createClient = clienteConAuditoria(createClientBase, "ia-modelos-openai");
 //  net.http_post, sin sacar el secreto de Vault) y un SUPER ADMIN con su JWT
 //  desde Super Admin › Servicios › Modelos. verify_jwt = false (pg_net no
 //  lleva JWT): la autenticación es el secreto o el super admin.
-//  La clave de OpenAI nunca sale de aquí: los errores se devuelven saneados.
+//  Las claves nunca salen de aquí: los errores se devuelven saneados.
 // ============================================================================
 
 const SECRETO = Deno.env.get("OCR_TRABAJOS_SECRET");
@@ -57,14 +64,34 @@ function errorSaneado(cuerpo: unknown, status: number): string {
   return texto.replace(/sk-[A-Za-z0-9_\-*.]+/g, "sk-…").replace(/Bearer\s+\S+/gi, "Bearer …").slice(0, 300);
 }
 
+// Los modelos claude-… salen hacia la API de Claude; el resto, tal cual a OpenAI.
+const fetchIA = crearFetchIA({ funcion: "ia-modelos-openai", esfuerzo: "low", reintentos: 0, timeoutMs: 45_000 });
+
 async function conTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
   const control = new AbortController();
   const t = setTimeout(() => control.abort(), ms);
   try {
-    return await fetch(url, { ...init, signal: control.signal });
+    return await fetchIA(url, { ...init, signal: control.signal });
   } finally {
     clearTimeout(t);
   }
+}
+
+/** Lista de OpenAI (GET /v1/models). Lanza con un mensaje saneado si falla. */
+async function listarModelosOpenAI(clave: string): Promise<ModeloOpenAI[]> {
+  let res: Response;
+  try {
+    res = await conTimeout(`${OPENAI}/models`, { headers: { Authorization: `Bearer ${clave}` } }, 20_000);
+  } catch (e) {
+    throw new Error(`OpenAI no responde: ${(e as Error)?.name ?? "error"}`);
+  }
+  const cuerpo = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(`OpenAI ${res.status}: ${errorSaneado(cuerpo, res.status)}`);
+  return modelosDeRespuesta(cuerpo);
+}
+
+function saneado(texto: string): string {
+  return texto.replace(/sk-[A-Za-z0-9_\-*.]+/g, "sk-…").replace(/Bearer\s+\S+/gi, "Bearer …").slice(0, 300);
 }
 
 serve(conAuditoriaDePeticion("ia-modelos-openai", createClientBase, async (req) => {
@@ -92,29 +119,47 @@ serve(conAuditoriaDePeticion("ia-modelos-openai", createClientBase, async (req) 
   const supabase = createClient(URL_SB, SERVICE, { auth: { autoRefreshToken: false, persistSession: false } });
 
   if (accion === "sincronizar") {
-    const clave = claveOpenAI("otros");
-    if (!clave) return json({ ok: false, error: "Falta la clave de OpenAI en el servidor" }, 500);
-    let res: Response;
-    try {
-      res = await conTimeout(`${OPENAI}/models`, { headers: { Authorization: `Bearer ${clave}` } }, 20_000);
-    } catch (e) {
-      return json({ ok: false, error: `OpenAI no responde: ${(e as Error)?.name ?? "error"}` }, 502);
+    const claveO = claveOpenAI("otros");
+    const hayClaude = claveClaude() !== "";
+    if (!claveO && !hayClaude) return json({ ok: false, error: "Falta la clave de la IA en el servidor (ANTHROPIC_API_KEY u OPENAI_API_KEY)" }, 500);
+
+    const proveedores: Record<"openai" | "claude", EstadoProveedor> = { openai: "sin_clave", claude: "sin_clave" };
+    const errores: string[] = [];
+    let deOpenAI: ModeloOpenAI[] | null = null;
+    let deClaude: ModeloOpenAI[] | null = null;
+    const [rO, rC] = await Promise.allSettled([
+      claveO ? listarModelosOpenAI(claveO) : Promise.resolve(null),
+      hayClaude ? listarModelosClaude().then((l) => modelosDeRespuesta({ data: l })) : Promise.resolve(null),
+    ]);
+    if (rO.status === "fulfilled") {
+      deOpenAI = rO.value;
+      if (rO.value) proveedores.openai = "ok";
+    } else {
+      proveedores.openai = "error";
+      errores.push(saneado(String((rO.reason as Error)?.message ?? rO.reason)));
     }
-    const cuerpo = await res.json().catch(() => null);
-    if (!res.ok) return json({ ok: false, error: `OpenAI ${res.status}: ${errorSaneado(cuerpo, res.status)}` }, 502);
-    let modelos;
-    try {
-      modelos = modelosDeRespuesta(cuerpo);
-    } catch (e) {
-      return json({ ok: false, error: (e as Error).message }, 502);
+    if (rC.status === "fulfilled") {
+      deClaude = rC.value;
+      if (rC.value) proveedores.claude = "ok";
+    } else {
+      proveedores.claude = "error";
+      errores.push(saneado(String((rC.reason as Error)?.message ?? rC.reason)));
     }
+    if (!deOpenAI && !deClaude) return json({ ok: false, error: errores.join(" · ") || "No se pudo leer la lista de modelos", proveedores }, 502);
+
+    // Del proveedor que no se ha podido consultar se conserva lo que ya había.
+    const { data: actuales, error: eAct } = await supabase.from("ia_modelos_disponibles").select("id").is("retirado_en", null).limit(5000);
+    if (eAct) return json({ ok: false, error: `No se pudo leer la lista guardada: ${eAct.message}` }, 500);
+    const modelos = combinarListas({ openai: deOpenAI, claude: deClaude }, (actuales ?? []).map((a: { id: string }) => a.id));
+
     const { data, error } = await supabase.rpc("ia_modelos_registrar", { p_modelos: modelos });
     if (error) {
       console.error("[ia-modelos-openai] ia_modelos_registrar:", error.message);
       return json({ ok: false, error: `No se pudo guardar la lista: ${error.message}` }, 500);
     }
-    console.log(`[ia-modelos-openai] ${quien} · ${modelos.length} modelos · ${JSON.stringify({ ...data, en_uso: undefined })}`);
-    return json({ ok: true, ...(data as Record<string, unknown>) });
+    if (errores.length) console.warn(`[ia-modelos-openai] lista parcial: ${errores.join(" · ")}`);
+    console.log(`[ia-modelos-openai] ${quien} · ${modelos.length} modelos · ${JSON.stringify({ ...data, en_uso: undefined, proveedores })}`);
+    return json({ ok: true, ...(data as Record<string, unknown>), proveedores, ...(errores.length ? { aviso: errores.join(" · ") } : {}) });
   }
 
   if (accion === "probar") {
@@ -126,8 +171,11 @@ serve(conAuditoriaDePeticion("ia-modelos-openai", createClientBase, async (req) 
     if (eDisp) return json({ ok: false, error: eDisp.message }, 500);
     if (!disp) return json({ ok: false, error: `${modelo} no está en la lista de modelos de la cuenta. Actualiza la lista.` }, 404);
 
-    const clave = claveOpenAI(procesoDeFuncion(funcion));
-    if (!clave) return json({ ok: false, error: "Falta la clave de OpenAI en el servidor" }, 500);
+    const proveedor = proveedorDe(modelo);
+    const clave = proveedor === "Claude" ? (claveClaude() ? MARCA_CLAVE_CLAUDE : "") : claveOpenAI(procesoDeFuncion(funcion));
+    if (!clave) {
+      return json({ ok: false, error: proveedor === "Claude" ? "Falta la clave de Claude en el servidor (ANTHROPIC_API_KEY)" : "Falta la clave de OpenAI en el servidor" }, 500);
+    }
     const uso = new AcumuladorUso("ia-modelos-openai", modelo, "chat");
     const t0 = Date.now();
     try {
@@ -139,7 +187,7 @@ serve(conAuditoriaDePeticion("ia-modelos-openai", createClientBase, async (req) 
       const cuerpo = await res.json().catch(() => null);
       const latencia = Date.now() - t0;
       uso.sumar(cuerpo?.usage);
-      const compat = compatibilidadHerramientas(res.status, res.ok ? null : errorSaneado(cuerpo, res.status));
+      const compat = compatibilidadHerramientas(res.status, res.ok ? null : errorSaneado(cuerpo, res.status), proveedor);
       if (compat) {
         const { error: eCompat } = await supabase.from("ia_modelos_disponibles").update({
           compatible_herramientas: compat.compatible, compatible_motivo: compat.motivo, compatible_probado_en: new Date().toISOString(),
@@ -149,7 +197,7 @@ serve(conAuditoriaDePeticion("ia-modelos-openai", createClientBase, async (req) 
       if (!res.ok) {
         uso.marcarError();
         return json({
-          ok: false, modelo, latencia_ms: latencia, error: `OpenAI ${res.status}: ${errorSaneado(cuerpo, res.status)}`,
+          ok: false, modelo, latencia_ms: latencia, error: `${proveedor} ${res.status}: ${errorSaneado(cuerpo, res.status)}`,
           compatible_herramientas: compat ? compat.compatible : null,
         }, 200);
       }
@@ -164,7 +212,7 @@ serve(conAuditoriaDePeticion("ia-modelos-openai", createClientBase, async (req) 
       });
     } catch (e) {
       uso.marcarError();
-      return json({ ok: false, modelo, latencia_ms: Date.now() - t0, error: `OpenAI no responde: ${(e as Error)?.name ?? "error"}` }, 200);
+      return json({ ok: false, modelo, latencia_ms: Date.now() - t0, error: `${proveedor} no responde: ${(e as Error)?.name ?? "error"}` }, 200);
     } finally {
       await registrarUso(uso, { disparador: `prueba:${funcion ?? "-"}:${quien}`.slice(0, 200), duracionMs: Date.now() - t0, cliente: supabase });
     }

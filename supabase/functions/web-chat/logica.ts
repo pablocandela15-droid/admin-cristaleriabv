@@ -386,8 +386,9 @@ async function llamarOpenAI(f: typeof fetch, clave: string, cuerpo: Record<strin
 }
 
 /**
- * Pregunta a OpenAI con el modelo elegido. Reintenta una vez sin reasoning_effort si el modelo no lo admite, y
- * con el modelo por defecto si el elegido no existe o no hay acceso. Cada llamada se suma a su acumulador.
+ * Pregunta a la IA con el modelo elegido (Claude u OpenAI, lo decide el `fetch` de _shared/ia por el nombre del
+ * modelo). Reintenta una vez sin reasoning_effort si el modelo no lo admite, y con el modelo de OpenAI por defecto
+ * si el elegido falla (Claude), no existe o no hay acceso. Cada llamada se suma a su acumulador.
  */
 export async function preguntar(
   f: typeof fetch, clave: string, modelo: string, sistema: string, mensajes: Mensaje[], usos: AcumuladorUso[],
@@ -459,7 +460,7 @@ export async function manejarWebChat(req: Request, deps: DependenciasWebChat): P
     const auth = await deps.autorizarPrueba(req);
     if (!auth.ok) return auth.response;
     if (!deps.clave) {
-      return responder(503, { error: "Falta la clave de OpenAI: añade el secreto OPENAI_API_KEY en Supabase (Edge Functions › Secrets)." });
+      return responder(503, { error: "Falta la clave de la IA: añade el secreto ANTHROPIC_API_KEY en Supabase (Edge Functions › Secrets)." });
     }
     let reserva: Reserva;
     try {
@@ -483,7 +484,7 @@ export async function manejarWebChat(req: Request, deps: DependenciasWebChat): P
       const r = await preguntar(f, deps.clave, modelo, sistema, entrada.mensajes, usos);
       if (!r.ok) {
         usos.forEach((u) => u.marcarError());
-        return responder(502, { error: r.status ? motivoErrorOpenAI(r.status, r.cuerpo) : "OpenAI no ha respondido a tiempo." });
+        return responder(502, { error: r.status ? motivoErrorOpenAI(r.status, r.cuerpo) : "La IA no ha respondido a tiempo." });
       }
       const reply = sinComillasEnAviso(limpiarRespuesta(r.texto), avisoContacto(mensajeLimite, contenido)) || "(El modelo no ha devuelto texto.)";
       const tokens = usos.reduce((s, u) => s + u.prompt + u.completion, 0);
@@ -532,7 +533,7 @@ export async function manejarWebChat(req: Request, deps: DependenciasWebChat): P
     const r = await preguntar(f, deps.clave, reserva.modelo, sistema, entrada.mensajes, usos);
     const reply = r.ok ? sinComillasEnAviso(limpiarRespuesta(r.texto), avisoContacto(reserva.mensajeLimite, contenido)) : "";
     if (!reply) {
-      if (!r.ok) console.error("[web-chat] OpenAI", r.status, r.status ? motivoErrorOpenAI(r.status, r.cuerpo) : r.cuerpo);
+      if (!r.ok) console.error("[web-chat] IA", r.status, r.status ? motivoErrorOpenAI(r.status, r.cuerpo) : r.cuerpo);
       usos.forEach((u) => u.marcarError());
       await marcarError();
       return local("error", reserva.mensajeLimite);

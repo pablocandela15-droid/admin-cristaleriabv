@@ -1,5 +1,6 @@
 // Lógica sin Deno de ia-modelos-openai (la prueban los tests con vitest).
 import type { ProcesoOpenAI } from "../_shared/clave-openai.ts";
+import { esModeloClaude } from "../_shared/ia/claude.ts";
 import { esNombreDeModelo, parametrosChat } from "../_shared/modelo-funcion.ts";
 
 export interface ModeloOpenAI {
@@ -25,16 +26,49 @@ export function modelosDeRespuesta(json: unknown): ModeloOpenAI[] {
   return [...vistos.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
 
-/** Familias que vigilamos: gpt-*, o1/o3/o4…, text-embedding-*. Igual que `de_interes` en SQL. */
+/** Familias que vigilamos: gpt-*, o1/o3/o4…, text-embedding-* y claude-*. Igual que `de_interes` en SQL. */
 export function esDeInteres(id: string): boolean {
-  return /^(gpt-|o[0-9]|text-embedding-)/.test(id);
+  return /^(gpt-|o[0-9]|text-embedding-|claude-)/.test(id);
+}
+
+export type EstadoProveedor = "ok" | "sin_clave" | "error";
+
+/**
+ * Lista única para ia_modelos_registrar() con los modelos de los dos
+ * proveedores (10-dic-2026). ia_modelos_registrar marca como RETIRADO lo que no
+ * venga en la lista, así que de un proveedor que no se ha podido consultar
+ * (`null`: sin clave o la API falló) se conservan los que ya estaban sin
+ * retirar: un fallo de Claude no «retira» sus modelos ni al revés.
+ */
+export function combinarListas(
+  listas: { openai: ModeloOpenAI[] | null; claude: ModeloOpenAI[] | null },
+  actuales: readonly string[],
+): ModeloOpenAI[] {
+  const vistos = new Map<string, ModeloOpenAI>();
+  for (const m of listas.openai ?? []) if (!esModeloClaude(m.id)) vistos.set(m.id, m);
+  for (const m of listas.claude ?? []) if (esModeloClaude(m.id)) vistos.set(m.id, m);
+  for (const id of actuales) {
+    if (vistos.has(id) || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/.test(id)) continue;
+    const deClaude = esModeloClaude(id);
+    if ((deClaude && listas.claude === null) || (!deClaude && listas.openai === null)) {
+      vistos.set(id, { id, owned_by: null, created: null });
+    }
+  }
+  return [...vistos.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** «Claude» u «OpenAI», para los mensajes. */
+export function proveedorDe(modelo: string): "Claude" | "OpenAI" {
+  return esModeloClaude(modelo) ? "Claude" : "OpenAI";
 }
 
 /** Clave de OpenAI con la que se prueba cada función (la de su proyecto: _shared/clave-openai.ts). */
 export function procesoDeFuncion(funcion: string | null | undefined): ProcesoOpenAI {
   switch (funcion) {
     case "chat-facturas": return "chat";
-    case "chat-web": return "chatweb";
+    case "chat-web":
+    case "web-chat":
+    case "web-simulador": return "chatweb";
     case "procesar-factura":
     case "ocr-trabajo":
     case "clasificar-productos": return "ocr";
@@ -45,6 +79,7 @@ export function procesoDeFuncion(funcion: string | null | undefined): ProcesoOpe
 
 /** ¿Se puede probar con chat/completions? (los embeddings, audio, imagen… no). */
 export function esModeloDeChat(id: string): boolean {
+  if (esModeloClaude(id)) return true;
   return /^(gpt-|o[0-9]|chatgpt-)/.test(id) &&
     !/(embedding|tts|whisper|transcribe|audio|realtime|image|dall-e|moderation|search-api|computer-use|codex)/i.test(id);
 }
@@ -84,12 +119,12 @@ export function cuerpoPrueba(modelo: string): Record<string, unknown> {
  *   · Cualquier otra cosa (429, 5xx, 401, modelo inexistente…) → null: la prueba
  *     no dice nada de la compatibilidad y no se guarda.
  */
-export function compatibilidadHerramientas(status: number, mensaje: string | null): { compatible: boolean; motivo: string | null } | null {
+export function compatibilidadHerramientas(status: number, mensaje: string | null, proveedor = "OpenAI"): { compatible: boolean; motivo: string | null } | null {
   if (status >= 200 && status < 300) return { compatible: true, motivo: null };
   if (status !== 400) return null;
   const m = (mensaje ?? "").trim();
   if (!/(tool|function|reasoning_effort|reasoning|v1\/responses|not supported|unsupported|does not support)/i.test(m)) return null;
-  return { compatible: false, motivo: `OpenAI 400: ${m}`.slice(0, 400) };
+  return { compatible: false, motivo: `${proveedor} 400: ${m}`.slice(0, 400) };
 }
 
 /** Texto de la respuesta de chat/completions, recortado. */
