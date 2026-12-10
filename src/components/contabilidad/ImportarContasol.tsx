@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { importarLoteContasol, useRefrescarConta } from "@/hooks/useContabilidad";
 import {
-  COLUMNAS_CONTASOL, RESULTADO_CONTASOL_VACIO, convertirContasol, ejercicioContasol, empresaContasolPrincipal, ficherosContasol, sumarResultadoContasol, trocearContasol,
+  COLUMNAS_CONTASOL, RESULTADO_CONTASOL_VACIO, ampliarDigitosContasol, convertirContasol, ejercicioContasol, empresaContasolPrincipal, ficherosContasol, sumarResultadoContasol, trocearContasol,
   type DatosContasol, type ResultadoContasol,
 } from "@/lib/contabilidad/contasol";
 import { leerTablasMdb } from "@/lib/ventas/leerMdb";
@@ -89,12 +89,14 @@ export function ImportarContasol({ puedeEditar }: { puedeEditar: boolean }) {
 
   const quitarTodo = () => { setLeidos([]); setFallos([]); setCarpeta(null); setFase({ tipo: "reposo" }); };
   const digitosDistintos = new Set(leidos.map((l) => l.datos.digitos)).size > 1;
+  // Con ejercicios de distinto número de dígitos mandan los más largos: una cuenta corta se completa con ceros, una larga no se puede acortar.
+  const digitosComunes = Math.max(0, ...leidos.map((l) => l.datos.digitos));
 
   async function importar() {
     if (!leidos.length) return;
-    // Todos los ejercicios con los mismos dígitos: mandan los del más reciente.
-    const digitos = leidos[leidos.length - 1].datos.digitos;
-    const lotes = leidos.flatMap((l) => trocearContasol({ ...l.datos, digitos }));
+    // Todos los ejercicios con los mismos dígitos.
+    const digitos = digitosComunes;
+    const lotes = leidos.flatMap((l) => trocearContasol(ampliarDigitosContasol(l.datos, digitos)));
     let resultado = RESULTADO_CONTASOL_VACIO;
     parar.current = false;
     try {
@@ -197,8 +199,8 @@ export function ImportarContasol({ puedeEditar }: { puedeEditar: boolean }) {
             </tbody>
           </table>
           <p className="mt-1 text-xs text-muted-foreground">
-            Cuentas de {leidos[leidos.length - 1].datos.digitos} dígitos.
-            {digitosDistintos && " Los ejercicios elegidos no usan todos los mismos dígitos: se usan los del más reciente y las cuentas más cortas se completan con ceros."}
+            Cuentas de {digitosComunes} dígitos.
+            {digitosDistintos && " Los ejercicios elegidos no usan todos los mismos dígitos: se usan los más largos y, en los ejercicios con menos, las cuentas se alargan con ceros detrás de las tres primeras cifras (4300012 pasa a 43000012)."}
             {" "}Las cuentas se repiten en cada ejercicio: se guarda una sola vez cada una.
           </p>
           {leidos.some((l) => l.datos.avisos.length > 0) && (

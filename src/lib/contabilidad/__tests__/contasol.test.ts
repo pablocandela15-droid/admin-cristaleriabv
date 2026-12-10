@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { leerTablasMdb } from "@/lib/ventas/leerMdb";
 import type { TablasFactusol } from "@/lib/ventas/factusol";
 import {
-  COLUMNAS_CONTASOL, convertirContasol, ejercicioContasol, empresaContasolPrincipal, ficheroContasol, ficherosContasol, RESULTADO_CONTASOL_VACIO,
+  ampliarDigitosContasol, COLUMNAS_CONTASOL, convertirContasol, ejercicioContasol, empresaContasolPrincipal, ficheroContasol, ficherosContasol, RESULTADO_CONTASOL_VACIO,
   sumarResultadoContasol, trocearContasol, type DatosContasol,
 } from "../contasol";
 
@@ -146,6 +146,28 @@ describe("convertir", () => {
     expect(r.digitos).toBe(9);
     expect(r.avisos).toEqual(["Hay apuntes en cuentas de distinto número de dígitos: las más cortas se completan con ceros hasta 9."]);
     expect(r.asientos[0].apuntes.map((p) => [p.debe, p.haber])).toEqual([[10, 0], [0, 10]]);
+  });
+});
+
+describe("ejercicios con cuentas de distinto largo", () => {
+  it("al juntarlos, las auxiliares del más corto se alargan detrás de la raíz y los grupos no cambian", () => {
+    const corto = convertirContasol({
+      F_MAE: [{ CODMAE: "430", NOMMAE: "CLIENTES" }, { CODMAE: "4300012", NOMMAE: "CLIENTE DOCE" }, { CODMAE: "7000000", NOMMAE: "VENTAS" }],
+      F_APU: [
+        { DIAAPU: 1, FECAPU: "2019-05-01", ASIAPU: 1, ORDAPU: 1, CUEAPU: "4300012", IMEAPU: 10, "D-HAPU": "D", TIVAPU: "R", CIVAPU: 1 },
+        { DIAAPU: 1, FECAPU: "2019-05-01", ASIAPU: 1, ORDAPU: 2, CUEAPU: "7000000", IMEAPU: 10, "D-HAPU": "H" },
+      ],
+      F_IVR: [{ CODIVR: 1, FECIVR: "2019-05-01", CUEIVR: "4300012", NOMIVR: "Cliente Doce", BA0IVR: 10, TOTIVR: 10 }],
+    }, 2019);
+    expect(corto.digitos).toBe(7);
+    const largo = ampliarDigitosContasol(corto, 8);
+    expect(largo.digitos).toBe(8);
+    expect(largo.cuentas.map((c) => c.codigo)).toEqual(["430", "43000012", "70000000"]);
+    expect(largo.asientos[0].apuntes.map((p) => p.cuenta)).toEqual(["43000012", "70000000"]);
+    expect(largo.iva[0].cuenta).toBe("43000012");
+    // Con los mismos dígitos (o menos) no se toca nada.
+    expect(ampliarDigitosContasol(corto, 7)).toBe(corto);
+    expect(ampliarDigitosContasol(d, 8)).toBe(d);
   });
 });
 

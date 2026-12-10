@@ -219,6 +219,23 @@ export function convertirContasol(tablas: TablasFactusol, ejercicio: number): Da
   return { ejercicio, inicio, fin, digitos, cuentas: [...cuentas.values()].sort((a, b) => a.codigo.localeCompare(b.codigo)), asientos, iva, avisos };
 }
 
+/**
+ * Pasa un ejercicio a cuentas de más dígitos, para juntarlo con otros que las tienen más largas: a las auxiliares se
+ * les meten ceros detrás de la raíz de tres cifras («4300012» con 8 dígitos es «43000012»), que es como se leen en el
+ * panel («430.12»). Las cuentas de grupo no cambian. Con los mismos dígitos (o menos) devuelve el ejercicio tal cual.
+ */
+export function ampliarDigitosContasol(d: DatosContasol, digitos: number): DatosContasol {
+  if (digitos <= d.digitos) return d;
+  const ceros = "0".repeat(digitos - d.digitos);
+  const larga = (c: string): string => (c.length === d.digitos ? c.slice(0, 3) + ceros + c.slice(3) : c);
+  return {
+    ...d, digitos,
+    cuentas: d.cuentas.map((c) => ({ ...c, codigo: larga(c.codigo) })),
+    asientos: d.asientos.map((a) => ({ ...a, apuntes: a.apuntes.map((p) => ({ ...p, cuenta: larga(p.cuenta) })) })),
+    iva: d.iva.map((i) => ({ ...i, cuenta: i.cuenta ? larga(i.cuenta) : i.cuenta })),
+  };
+}
+
 // ─── Lotes ──────────────────────────────────────────────────────────────────
 export interface LoteContasol {
   etiqueta: string;
