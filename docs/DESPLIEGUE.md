@@ -82,7 +82,9 @@ Secretos (*Edge Functions › Secrets*). Obligatorio para el login: ninguno extr
 | `OCR_TRABAJOS_SECRET` | Que pg_cron pueda llamar a las funciones (mismo valor que en Vault) | Las tareas programadas no funcionan |
 | `SUPABASE_REF_PRODUCCION`, `SUPABASE_REF_DEMO` | Saber en qué entorno corre cada función | Todo se trata como «local» |
 | `PANEL_URL` (y `PANEL_URL_DEMO`) | Enlaces al panel en Telegram y en los tickets enviados a Linear | Sin enlaces |
-| `OPENAI_API_KEY` | Análisis de los tickets con IA, «Crear con IA» de la newsletter, la ayuda de la IA de RRSS, explicaciones y resúmenes de Logs y Tráfico web (y, si no hay `OPENAI_API_KEY_OCR`, la lectura de facturas) | El análisis no se hace |
+| `ANTHROPIC_API_KEY` | **La IA del panel y de la web con la API de Claude** (leer facturas, clasificar productos, chats, newsletter, RRSS, tickets, logs y visitas). Se crea en la consola de Claude (platform.claude.com › *API keys*). Ver [IA-CLAUDE.md](IA-CLAUDE.md) | Todo sigue en OpenAI, como antes |
+| `IA_PROVEEDOR` | Opcional. `openai` = no usar Claude aunque haya clave (vuelta atrás sin desplegar) | Claude si hay `ANTHROPIC_API_KEY` |
+| `OPENAI_API_KEY` | Lo que Claude no hace: las imágenes del simulador de la web y el dictado por voz del chat. Además es el **respaldo** de la IA de texto si Claude falla, y lo que se usa mientras no exista `ANTHROPIC_API_KEY` (y, si no hay `OPENAI_API_KEY_OCR`, la lectura de facturas) | Sin simulador ni dictado; sin respaldo |
 | `OPENAI_API_KEY_OCR` | Facturas: leer los documentos y clasificar productos (proceso «ocr»; si falta, usa `OPENAI_API_KEY`) | Facturas no lee nada: la subida falla con «falta la clave» |
 | `OCR_MODELO`, `OCR_MODELO_PIEZAS`, `OCR_DETALLE` | Facturas: modelo de lectura (todo / solo las piezas de documentos largos) y `detail` de las imágenes (`high` o el de por defecto). Opcionales: manda el modelo elegido en *Super Admin › Servicios › Modelos* | `gpt-5.6-luna` con `detail` «original» |
 | `CLASIFICAR_PRODUCTOS_MODELO` | Facturas: modelo de la clasificación de productos. Opcional (igual que arriba) | `gpt-5.6-luna` |
