@@ -11,10 +11,10 @@
  *     → { ok: true, propuesta: { tipo, insignia, titulo, preheader, bloques }, avisos, modelo }
  *
  *   400 entrada · 401/403 sesión o permiso · 429 tope diario (40 por usuario)
- *   502 OpenAI o propuesta no válida · 503 falta OPENAI_API_KEY (tipo «ia_no_disponible») o la migración
+ *   502 la IA o propuesta no válida · 503 falta la clave de la IA (tipo «ia_no_disponible») o la migración
  *
- * Como el resto de IA del panel: clave del servidor (claveOpenAI("otros"),
- * OPENAI_API_KEY, nunca en el navegador), modelo elegible en Super Admin ›
+ * Como el resto de IA del panel: clave del servidor (ANTHROPIC_API_KEY para
+ * Claude o, sin ella, OPENAI_API_KEY; nunca en el navegador), modelo elegible en Super Admin ›
  * Servicios › Modelos (ia_modelo_funcion; por defecto NEWSLETTER_IA_MODEL o
  * gpt-4.1-mini) y gasto registrado en «Gasto IA» (registrarUso en el finally).
  * El tope diario lo cuenta newsletter_ia_peticiones (migración 20261124173700).
@@ -104,7 +104,7 @@ async function pedir(f: typeof fetch, clave: string, modelo: string, mensajes: M
     });
   } catch (e) {
     uso.sumar(undefined);
-    throw new ErrorOpenAI(`No se pudo hablar con OpenAI: ${(e as Error)?.message ?? e}`);
+    throw new ErrorOpenAI(`No se pudo hablar con la IA: ${(e as Error)?.message ?? e}`);
   }
   if (!res.ok) {
     const cuerpo = await res.text().catch(() => "");
@@ -115,18 +115,18 @@ async function pedir(f: typeof fetch, clave: string, modelo: string, mensajes: M
   uso.sumar((j?.usage ?? undefined) as Parameters<AcumuladorUso["sumar"]>[0]);
   const msg = j?.choices?.[0]?.message;
   if (typeof msg?.refusal === "string" && msg.refusal) throw new ErrorOpenAI("La IA se ha negado a redactar este correo.");
-  if (typeof msg?.content !== "string") throw new ErrorOpenAI("OpenAI respondió sin contenido.");
+  if (typeof msg?.content !== "string") throw new ErrorOpenAI("La IA respondió sin contenido.");
   try {
     return { datos: JSON.parse(msg.content), bruto: msg.content };
   } catch {
-    throw new ErrorOpenAI("OpenAI respondió con un JSON que no se puede leer.");
+    throw new ErrorOpenAI("La IA respondió con un JSON que no se puede leer.");
   }
 }
 
 // ── Manejador ───────────────────────────────────────────────────────────────
 
 export interface DependenciasNewsletterIA {
-  /** Clave de OpenAI (claveOpenAI("otros")); vacía = IA no disponible. */
+  /** Clave de la IA (claveIA("otros")); vacía = IA no disponible. */
   clave: string;
   fetch?: typeof fetch;
   cors?: Record<string, string>;
@@ -161,7 +161,7 @@ export async function manejarNewsletterIA(request: Request, deps: DependenciasNe
     return json(400, { ok: false, error: "Cuerpo de la petición no válido" });
   }
 
-  if (!deps.clave) return json(503, { ok: false, error: "Falta OPENAI_API_KEY en los secretos de Supabase", tipo: "ia_no_disponible" });
+  if (!deps.clave) return json(503, { ok: false, error: "Falta la clave de la IA (ANTHROPIC_API_KEY) en los secretos de Supabase", tipo: "ia_no_disponible" });
   const f = deps.fetch ?? fetch;
   const modelo = await deps.modelo();
   const negocio = (await deps.negocio().catch(() => null)) ?? negocioPorDefecto(URL_WEB);

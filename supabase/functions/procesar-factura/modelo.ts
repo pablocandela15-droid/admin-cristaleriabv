@@ -34,6 +34,8 @@ export interface ConfigModelo {
   /** Precio USD por millón de tokens (entrada, entrada cacheada, salida). Solo
    *  para estimar el coste que se guarda en ocr_trabajos; no factura nada. */
   precio: { entrada: number; cacheada: number; salida: number } | null;
+  /** Modelo al que se cae si el principal falla (Claude → el de OpenAI de siempre). Lo ponen los index.ts. */
+  respaldo?: string | null;
 }
 
 export const MODELO_POR_DEFECTO = "gpt-5.6-luna";
@@ -51,9 +53,13 @@ const PRECIOS: Record<string, { entrada: number; cacheada: number; salida: numbe
   "gpt-5.4": { entrada: 2.5, cacheada: 0.25, salida: 15.0 },
   "gpt-5.6-luna": { entrada: 0.2, cacheada: 0.02, salida: 1.2 },
   "gpt-5.6-terra": { entrada: 2.0, cacheada: 0.2, salida: 12.0 },
+  // Claude (API de Anthropic), consultados el 10-dic-2026. Haiku: tarifa de peticiones de hasta 100.000 tokens.
+  "claude-haiku-5-5": { entrada: 0.1, cacheada: 0.01, salida: 0.5 },
+  "claude-sonnet-5-5": { entrada: 2.0, cacheada: 0.1, salida: 10.0 },
+  "claude-opus-5-5": { entrada: 4.0, cacheada: 0.2, salida: 20.0 },
 };
 
-function precioDe(modelo: string) {
+export function precioDe(modelo: string) {
   const exacto = PRECIOS[modelo];
   if (exacto) return exacto;
   const base = Object.keys(PRECIOS).find((k) => modelo.startsWith(k + "-"));

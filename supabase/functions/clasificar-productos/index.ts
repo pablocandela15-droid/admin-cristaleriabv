@@ -1,10 +1,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { claveOpenAI } from "../_shared/clave-openai.ts";
+import { claveIA, modeloIA } from "../_shared/ia/modelos.ts";
+import { crearFetchIA } from "../_shared/ia/proveedor.ts";
+import { motivoErrorOpenAI } from "../_shared/error-openai.ts";
 import { createClient as createClientBase } from "https://esm.sh/@supabase/supabase-js@2";
 import { autenticar, corsHeaders, jsonResponse, verificarSecreto } from "../procesar-factura/auth.ts";
 import { AcumuladorUso, registrarUso } from "../_shared/registrar-uso-ia.ts";
 import { clasificarPendientes, FUNCION, MODELO_POR_DEFECTO } from "./clasificacion.ts";
-import { modeloDeFuncion } from "../_shared/modelo-funcion.ts";
 import { clienteConAuditoria, conAuditoriaDePeticion } from "../_shared/audit-client.ts";
 const createClient = clienteConAuditoria(createClientBase, "clasificar-productos");
 
@@ -24,8 +25,10 @@ const createClient = clienteConAuditoria(createClientBase, "clasificar-productos
 //      con permiso de EDICIÓN en facturas.
 //  No acepta datos del cuerpo: todo lo lee de la base de datos.
 //
-//  Secretos: OPENAI_API_KEY, OCR_TRABAJOS_SECRET (ya existen) y, opcional,
-//  CLASIFICAR_PRODUCTOS_MODELO (por defecto gpt-5.6-luna).
+//  Secretos: ANTHROPIC_API_KEY (Claude; sin ella sigue en OpenAI con
+//  OPENAI_API_KEY), OCR_TRABAJOS_SECRET y, opcional, CLASIFICAR_PRODUCTOS_MODELO.
+//  Modelo: el de Claude del reparto (_shared/ia/modelos.ts) o, sin su clave,
+//  gpt-5.6-luna.
 //  Respuesta: { ok, pendientes, textos, propuestas, aplicado:{productos_creados, alias_creados, lineas_asignadas} }
 // ============================================================================
 
@@ -34,7 +37,8 @@ const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const pedido = (Deno.env.get("CLASIFICAR_PRODUCTOS_MODELO") ?? "").trim();
 const MODELO = /^[a-z0-9][a-z0-9.-]{2,60}$/i.test(pedido) ? pedido : MODELO_POR_DEFECTO;
 // Desde el 07/11/2026 manda ia_modelo_funcion (Super Admin › Servicios ›
-// Modelos); sin modelo en la tabla, este de arriba (como antes).
+// Modelos); sin modelo en la tabla, el del reparto de Claude o este de arriba.
+const fetchIA = crearFetchIA({ funcion: FUNCION });
 
 const cfgAuth = {
   supabaseUrl: URL_SB,
@@ -59,16 +63,16 @@ serve(conAuditoriaDePeticion("clasificar-productos", createClientBase, async (re
   }
 
   const supabase = createClient(URL_SB, SERVICE, { auth: { autoRefreshToken: false, persistSession: false } });
-  const modelo = await modeloDeFuncion(FUNCION, MODELO, { cliente: supabase });
+  const modelo = await modeloIA(FUNCION, MODELO, { cliente: supabase, proceso: "ocr" });
   const uso = new AcumuladorUso(FUNCION, modelo, "chat");
   const t0 = Date.now();
   try {
     const r = await clasificarPendientes({
       supabase,
       llamarModelo: async (mensajes, esquema) => {
-        const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        const res = await fetchIA("https://api.openai.com/v1/chat/completions", {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${claveOpenAI("ocr")}` },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${claveIA("ocr")}` },
           body: JSON.stringify({
             model: modelo,
             max_completion_tokens: 16000,
@@ -76,9 +80,15 @@ serve(conAuditoriaDePeticion("clasificar-productos", createClientBase, async (re
             messages: mensajes,
           }),
         });
-        const json = await res.json().catch(() => null);
-        uso.sumar(json?.usage);
-        if (!res.ok) throw new Error(`OpenAI ${res.status}: ${JSON.stringify(json)?.slice(0, 300)}`);
+        const crudo = await res.text();
+        let json: { usage?: unknown; choices?: Array<{ finish_reason?: string; message?: { content?: string; refusal?: string } }> } | null = null;
+        try {
+          json = JSON.parse(crudo);
+        } catch {
+          json = null;
+        }
+        uso.sumar(json?.usage as never);
+        if (!res.ok) throw new Error(motivoErrorOpenAI(res.status, crudo));
         const choice = json?.choices?.[0];
         if (choice?.message?.refusal) throw new Error(`El modelo rechazó clasificar: ${choice.message.refusal}`);
         if (choice?.finish_reason === "length") throw new Error("La respuesta del modelo se cortó por el límite de tokens");

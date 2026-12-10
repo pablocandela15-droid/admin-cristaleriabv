@@ -15,10 +15,10 @@
  *       (el panel la enseña y la persona decide si la aplica al estilo)
  *
  *   400 entrada · 401/403 · 422 nada pasó los validadores (ni al segundo intento) o faltan datos para aprender ·
- *   429 tope diario (80 por usuario, 300 entre todos) · 502 OpenAI · 503 falta OPENAI_API_KEY (tipo «ia_no_disponible»)
+ *   429 tope diario (80 por usuario, 300 entre todos) · 502 la IA · 503 falta la clave de la IA (tipo «ia_no_disponible»)
  *   o la migración.
  *
- * Como el resto de IA del panel: clave del servidor (claveOpenAI("otros")), modelo elegible en Super Admin › Servicios
+ * Como el resto de IA del panel: clave del servidor (claveIA("otros"): Claude u OpenAI), modelo elegible en Super Admin › Servicios
  * (ia_modelo_funcion; por defecto RRSS_IA_MODEL o gpt-4.1-mini, que ve imágenes) y gasto en ia_uso (registrarUso en
  * el finally). Lo que escribe la persona se anonimiza (sin correos, teléfonos, DNI ni IBAN) antes de enviarlo o
  * guardarlo. Sin imports https:// ni Deno: las dependencias se inyectan (vitest).
@@ -77,7 +77,7 @@ export interface PublicacionAprender {
 }
 
 export interface DependenciasIA {
-  /** Clave de OpenAI; vacía = IA no disponible. */
+  /** Clave de la IA (claveIA); vacía = IA no disponible. */
   clave: string;
   fetch?: typeof fetch;
   autorizar(req: Request): Promise<{ ok: true; userId: string } | { ok: false; response: Response }>;
@@ -112,7 +112,7 @@ async function pedir(f: typeof fetch, clave: string, modelo: string, mensajes: M
     });
   } catch (e) {
     uso.sumar(undefined);
-    throw new ErrorOpenAI(`No se pudo hablar con OpenAI: ${(e as Error)?.message ?? e}`);
+    throw new ErrorOpenAI(`No se pudo hablar con la IA: ${(e as Error)?.message ?? e}`);
   }
   if (!res.ok) {
     const cuerpo = await res.text().catch(() => "");
@@ -123,11 +123,11 @@ async function pedir(f: typeof fetch, clave: string, modelo: string, mensajes: M
   uso.sumar((j?.usage ?? undefined) as Parameters<AcumuladorUso["sumar"]>[0]);
   const msg = j?.choices?.[0]?.message;
   if (typeof msg?.refusal === "string" && msg.refusal) throw new ErrorOpenAI("La IA se ha negado a hacer esta propuesta.");
-  if (typeof msg?.content !== "string") throw new ErrorOpenAI("OpenAI respondió sin contenido.");
+  if (typeof msg?.content !== "string") throw new ErrorOpenAI("La IA respondió sin contenido.");
   try {
     return { datos: JSON.parse(msg.content), bruto: msg.content };
   } catch {
-    throw new ErrorOpenAI("OpenAI respondió con un JSON que no se puede leer.");
+    throw new ErrorOpenAI("La IA respondió con un JSON que no se puede leer.");
   }
 }
 
@@ -160,7 +160,7 @@ export async function manejarIA(req: Request, d: DependenciasIA): Promise<Respon
   const rutas = Array.isArray(cuerpo.rutas) ? cuerpo.rutas.filter((r): r is string => typeof r === "string" && RE_RUTA.test(r)).slice(0, MAX_FOTOS) : [];
   if (accion === "textos" && (!esRed(cuerpo.red) || !esFormato(cuerpo.formato))) return json({ ok: false, error: "Falta la red o el formato" }, 400);
   if (accion === "textos" && cuerpo.formato === "story") return json({ ok: false, error: "Las historias no llevan texto." }, 400);
-  if (!d.clave) return json({ ok: false, tipo: "ia_no_disponible", error: "La IA no está disponible: falta OPENAI_API_KEY en los secretos de Supabase." }, 503);
+  if (!d.clave) return json({ ok: false, tipo: "ia_no_disponible", error: "La IA no está disponible: falta la clave (ANTHROPIC_API_KEY) en los secretos de Supabase." }, 503);
 
   const f = d.fetch ?? fetch;
   const ahora = (d.ahora ?? Date.now)();

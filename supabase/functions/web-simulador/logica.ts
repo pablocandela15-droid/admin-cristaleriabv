@@ -90,6 +90,8 @@ export type Reserva =
 
 export interface DependenciasSimulador {
   clave: string;
+  /** Modelo que mira la foto del cliente (Claude con ANTHROPIC_API_KEY; si no, MODELO_ANALISIS). La imagen la genera siempre OpenAI. */
+  modeloAnalisis?: () => Promise<string>;
   fetch?: typeof fetch;
   ip: (req: Request) => string;
   sal: string;
@@ -277,12 +279,12 @@ async function llamar<T>(f: typeof fetch, url: string, clave: string, cuerpo: un
 }
 
 /** Cuerpo del análisis de la escena (chat/completions con visión y salida JSON estricta). */
-export function cuerpoAnalisis(foto: string): Record<string, unknown> {
-  const params = parametrosChat(MODELO_ANALISIS, 700, 0);
+export function cuerpoAnalisis(foto: string, modelo: string = MODELO_ANALISIS): Record<string, unknown> {
+  const params = parametrosChat(modelo, 700, 0);
   if ("max_completion_tokens" in params) params.max_completion_tokens = 4000;
-  if (/^gpt-5/i.test(MODELO_ANALISIS) && !("reasoning_effort" in params)) params.reasoning_effort = "low";
+  if (/^gpt-5/i.test(modelo) && !("reasoning_effort" in params)) params.reasoning_effort = "low";
   return {
-    model: MODELO_ANALISIS,
+    model: modelo,
     ...params,
     response_format: { type: "json_schema", json_schema: { name: "escena", strict: true, schema: ESQUEMA_ESCENA } },
     messages: [
@@ -295,7 +297,7 @@ export function cuerpoAnalisis(foto: string): Record<string, unknown> {
 /** Análisis de la escena. Si falla, null: la imagen se hace igual (sin la guía de ubicación). */
 export async function analizarEscena(f: typeof fetch, clave: string, foto: string, uso: AcumuladorUso): Promise<Escena | null> {
   const r = await llamar<{ choices?: Array<{ message?: { content?: unknown } }>; usage?: unknown }>(
-    f, `${OPENAI}/chat/completions`, clave, cuerpoAnalisis(foto), TIEMPO_ANALISIS_MS,
+    f, `${OPENAI}/chat/completions`, clave, cuerpoAnalisis(foto, uso.modelo), TIEMPO_ANALISIS_MS,
   );
   if (!r.ok) {
     if (r.status) uso.sumar(null);
@@ -425,7 +427,7 @@ export async function manejarSimulador(req: Request, deps: DependenciasSimulador
   }
   if (!deps.clave) {
     return e.prueba
-      ? responder(503, { error: "Falta la clave de OpenAI: añade el secreto OPENAI_API_KEY en Supabase (Edge Functions › Secrets)." })
+      ? responder(503, { error: "Falta la clave de OpenAI (la imagen la genera OpenAI): añade el secreto OPENAI_API_KEY en Supabase (Edge Functions › Secrets)." })
       : responder(200, { ok: false, motivo: "apagado", mensaje: MENSAJES_LIMITE.apagado });
   }
 
@@ -459,7 +461,8 @@ export async function manejarSimulador(req: Request, deps: DependenciasSimulador
     if (reserva.ok && reserva.id !== null) await deps.marcar(reserva.id, r).catch(() => {});
   };
 
-  const usoAnalisis = new AcumuladorUso(FUNCION, MODELO_ANALISIS, "vision");
+  const modeloAnalisis = await (deps.modeloAnalisis?.() ?? Promise.resolve(MODELO_ANALISIS)).catch(() => MODELO_ANALISIS);
+  const usoAnalisis = new AcumuladorUso(FUNCION, modeloAnalisis, "vision");
   const usos: AcumuladorUso[] = [];
   const t0 = Date.now();
   try {

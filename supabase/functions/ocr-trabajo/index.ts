@@ -1,9 +1,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { claveOpenAI } from "../_shared/clave-openai.ts";
+import { claveIA } from "../_shared/ia/modelos.ts";
+import { crearFetchIA } from "../_shared/ia/proveedor.ts";
 import { createClient as createClientBase } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsonResponse, verificarSecreto } from "../_shared/secreto-servidor.ts";
 import { configModelo } from "../procesar-factura/modelo.ts";
-import { type ClienteSupabase, modeloDeFuncion } from "../_shared/modelo-funcion.ts";
+import { type ClienteSupabase } from "../_shared/modelo-funcion.ts";
+import { configuracionesOcr } from "../procesar-factura/modelosOcr.ts";
 import { crearClienteOpenAI } from "../procesar-factura/openai.ts";
 import { cargarIndicaciones, conIndicaciones } from "../procesar-factura/indicaciones.ts";
 import { crearRegistroUso } from "../procesar-factura/registroUso.ts";
@@ -55,20 +57,16 @@ let cfgModeloUnico = configModelo(envModelo, "unico");
 
 // Manda ia_modelo_funcion: «ocr-trabajo» = OCR_MODELO_PIEZAS
 // y «procesar-factura» = OCR_MODELO (trabajos de una pieza). Sin modelo en la
-// tabla, los secretos de siempre; el resto lo decide modelo.ts.
+// tabla, el de Claude del reparto si hay ANTHROPIC_API_KEY y, si no, los
+// secretos de siempre (modelosOcr.ts); el resto lo decide modelo.ts.
 async function refrescarModelos(cliente: ClienteSupabase): Promise<void> {
-  const [unico, piezas] = await Promise.all([
-    modeloDeFuncion("procesar-factura", "", { cliente }),
-    modeloDeFuncion("ocr-trabajo", "", { cliente }),
-  ]);
-  const env = {
-    ...envModelo,
-    OCR_MODELO: unico || envModelo.OCR_MODELO,
-    OCR_MODELO_PIEZAS: piezas || envModelo.OCR_MODELO_PIEZAS,
-  };
-  cfgModelo = configModelo(env, "piezas");
-  cfgModeloUnico = configModelo(env, "unico");
+  const c = await configuracionesOcr(envModelo, { cliente });
+  cfgModelo = c.piezas;
+  cfgModeloUnico = c.unico;
 }
+
+/** `fetch` que manda a Claude los modelos claude-… y a OpenAI el resto (ver _shared/ia). */
+const fetchIA = crearFetchIA({ funcion: "ocr-trabajo" });
 declare const EdgeRuntime: { waitUntil?: (p: Promise<unknown>) => void } | undefined;
 
 async function enSegundoPlano(tarea: Promise<unknown>, etiqueta: string): Promise<void> {
@@ -96,7 +94,7 @@ serve(conAuditoriaDePeticion("ocr-trabajo", createClientBase, async (req) => {
   }
   const supabase = createClient(URL_SB, SERVICE);
   await refrescarModelos(supabase);
-  // Cada llamada a OpenAI deja su fila en ia_uso (funcion 'ocr-trabajo',
+  // Cada llamada a la IA deja su fila en ia_uso (funcion 'ocr-trabajo',
   // disparador `trabajo:<uuid>#<etapa>`). El INSERT no bloquea la lectura; se
   // espera al final de la tarea en segundo plano.
   const clientes = (trabajoId: string) => {
@@ -106,7 +104,7 @@ serve(conAuditoriaDePeticion("ocr-trabajo", createClientBase, async (req) => {
     let notas: ReturnType<typeof cargarIndicaciones> | null = null;
     const obtenerNotas = () => (notas ??= cargarIndicaciones(supabase));
     const crear = (config: typeof cfgModelo) =>
-      conIndicaciones(crearClienteOpenAI({ apiKey: claveOpenAI("ocr"), config, alUsar: registro.alUsar }), obtenerNotas);
+      conIndicaciones(crearClienteOpenAI({ apiKey: claveIA("ocr"), config, fetch: fetchIA, alUsar: registro.alUsar }), obtenerNotas);
     return { registro, openai: crear(cfgModelo), openaiUnico: crear(cfgModeloUnico) };
   };
 

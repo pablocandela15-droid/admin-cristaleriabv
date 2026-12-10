@@ -45,6 +45,65 @@ function openaiFalso(vision: unknown[]) {
 
 const B64 = Buffer.from("factura").toString("base64");
 
+describe("cliente del OCR con Claude de principal y OpenAI de respaldo", () => {
+  const errorClaude = (status: number, mensaje: string) =>
+    new Response(JSON.stringify({ error: { message: mensaje, type: "rate_limit_error", code: "rate_limit_error", proveedor: "anthropic" } }), { status, headers: { "retry-after": "0" } });
+  const bien = (contenido: unknown) => new Response(JSON.stringify({
+    choices: [{ message: { content: JSON.stringify(contenido) }, finish_reason: "stop" }],
+    usage: { prompt_tokens: 1000, completion_tokens: 200 },
+  }), { status: 200 });
+
+  it("si Claude responde, no se toca el respaldo y se anota con su modelo y su tarifa", async () => {
+    const eventos: UsoLlamada[] = [];
+    const modelos: string[] = [];
+    const cliente = crearClienteOpenAI({
+      apiKey: "k",
+      config: { ...configModelo({ OCR_MODELO: "claude-haiku-5-5" }), respaldo: "gpt-5.6-luna" },
+      fetch: (async (_u: string, init: { body: string }) => {
+        modelos.push(JSON.parse(init.body).model);
+        return bien(doc());
+      }) as never,
+      alUsar: (u) => eventos.push(u),
+    });
+    await cliente.llamarVision([{ role: "user", content: "x" }]);
+    expect(modelos).toEqual(["claude-haiku-5-5"]);
+    expect(eventos.map((e) => e.modelo)).toEqual(["claude-haiku-5-5"]);
+    // 1.000 de entrada a 0,10 $/M + 200 de salida a 0,50 $/M
+    expect(cliente.uso.costeUsd).toBeCloseTo(0.0002, 6);
+  });
+
+  it("si Claude falla, la misma lectura se repite con el modelo de OpenAI y se anota con ESE modelo", async () => {
+    const eventos: UsoLlamada[] = [];
+    const modelos: string[] = [];
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const cliente = crearClienteOpenAI({
+      apiKey: "k",
+      config: { ...configModelo({ OCR_MODELO: "claude-haiku-5-5" }), respaldo: "gpt-5.6-luna" },
+      fetch: (async (_u: string, init: { body: string }) => {
+        const m = JSON.parse(init.body).model as string;
+        modelos.push(m);
+        return m.startsWith("claude-") ? errorClaude(401, "invalid x-api-key") : bien(doc());
+      }) as never,
+      alUsar: (u) => eventos.push(u),
+    });
+    const leido = await cliente.llamarVision([{ role: "user", content: "x" }]) as { numero_documento: string };
+    expect(leido.numero_documento).toBe("F-001");
+    expect(modelos).toEqual(["claude-haiku-5-5", "gpt-5.6-luna"]);
+    expect(eventos.map((e) => e.modelo)).toEqual(["gpt-5.6-luna"]);
+    // Tarifa de gpt-5.6-luna (0,20 / 1,20), no la de Claude.
+    expect(cliente.uso.costeUsd).toBeCloseTo(0.00044, 6);
+  });
+
+  it("sin respaldo, el error de Claude llega tal cual", async () => {
+    const cliente = crearClienteOpenAI({
+      apiKey: "k",
+      config: configModelo({ OCR_MODELO: "claude-haiku-5-5" }),
+      fetch: (async () => errorClaude(401, "invalid x-api-key")) as never,
+    });
+    await expect(cliente.llamarVision([{ role: "user", content: "x" }])).rejects.toThrow(/Vision 401/);
+  });
+});
+
 describe("cliente OpenAI del OCR: cada llamada avisa a alUsar", () => {
   it("lectura + relectura por cuadre + pie", async () => {
     const eventos: UsoLlamada[] = [];
