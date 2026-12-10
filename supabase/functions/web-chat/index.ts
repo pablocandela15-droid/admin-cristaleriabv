@@ -3,11 +3,12 @@
 // Secreto: OPENAI_API_KEY_CHATWEB o, si no está, OPENAI_API_KEY. Sin clave, la web responde en local con las FAQ.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
 import { exigirPermiso } from "../_shared/autorizacion.ts";
-import { claveOpenAI } from "../_shared/clave-openai.ts";
+import { claveIA, modeloUtilizable } from "../_shared/ia/modelos.ts";
+import { crearFetchIA } from "../_shared/ia/proveedor.ts";
 import { ipCliente } from "../_shared/ip-cliente.ts";
 import { registrarUso } from "../_shared/registrar-uso-ia.ts";
 import { fotoDeBook, fotoDeCatalogo, FUENTES_FOTOS, type FotoConocimiento, type FuenteFotos } from "./fotos.ts";
-import { CORS, FUNCION, manejarWebChat, MAX_FRAGMENTOS, SIN_FOTOS, type AjustesFotos, type Contenido, type Fragmento, type Reserva } from "./logica.ts";
+import { CORS, FUNCION, manejarWebChat, MAX_FRAGMENTOS, MODELO_POR_DEFECTO, SIN_FOTOS, type AjustesFotos, type Contenido, type Fragmento, type Reserva } from "./logica.ts";
 
 const URL_SB = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -86,9 +87,13 @@ function ajustesFotos(r: { fotos_fuente?: unknown; fotos_catalogos?: unknown } |
   return { fuente: r.fotos_fuente as FuenteFotos, catalogos };
 }
 
+/** `fetch` que manda a Claude los modelos claude-… y a OpenAI el resto (ver _shared/ia). */
+const fetchIA = crearFetchIA({ funcion: FUNCION });
+
 Deno.serve((req: Request) =>
   manejarWebChat(req, {
-    clave: claveOpenAI("chatweb"),
+    clave: claveIA("chatweb"),
+    fetch: fetchIA,
     ip: ipCliente,
     sal: SERVICIO,
     autorizarPrueba: (r) => exigirPermiso(r, "web_contenido", "edit", { crearCliente: createClient, corsHeaders: CORS }),
@@ -102,7 +107,10 @@ Deno.serve((req: Request) =>
       const mensajeLimite = typeof r?.mensaje_limite === "string" ? r.mensaje_limite : null;
       const fotos = ajustesFotos(r);
       if (r?.ok === true && typeof r.modelo === "string") {
-        return { ok: true, id: typeof r.id === "number" ? r.id : null, modelo: r.modelo, instrucciones: r.instrucciones ?? "", mensajeLimite, fotos };
+        // El modelo guardado en Web › Asistente, si su proveedor tiene clave; si es de Claude y aún no hay
+        // ANTHROPIC_API_KEY, el de OpenAI de siempre (y al revés).
+        const modelo = modeloUtilizable(FUNCION, r.modelo, MODELO_POR_DEFECTO, "chatweb").modelo;
+        return { ok: true, id: typeof r.id === "number" ? r.id : null, modelo, instrucciones: r.instrucciones ?? "", mensajeLimite, fotos };
       }
       if (r?.ok === false && (r.motivo === "apagado" || r.motivo === "limite_ip" || r.motivo === "limite_dia" || r.motivo === "limite_gasto")) {
         return { ok: false, motivo: r.motivo, mensajeLimite, fotos };

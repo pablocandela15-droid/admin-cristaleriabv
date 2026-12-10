@@ -39,6 +39,7 @@
 //  de lectura de facturas («procesar-factura»), con el del chat de respaldo.
 // ============================================================================
 
+import { esModeloClaude } from "../_shared/ia/claude.ts";
 import { esErrorDeModelo, parametrosChat } from "../_shared/modelo-funcion.ts";
 import { motivoErrorOpenAI } from "../_shared/error-openai.ts";
 import { AcumuladorUso, type OpcionesRegistro, type UsageBruto } from "../_shared/registrar-uso-ia.ts";
@@ -745,7 +746,7 @@ export async function manejarChat(req: Request, deps: DependenciasChat): Promise
   } catch {
     return responder(400, { error: "La petición no es válida." });
   }
-  const sinClave = () => responder(503, { error: "Falta la clave de OpenAI del chat: añade el secreto OPENAI_API_KEY_CHAT en Supabase (Edge Functions › Secrets)." });
+  const sinClave = () => responder(503, { error: "Falta la clave de la IA del chat: añade el secreto ANTHROPIC_API_KEY en Supabase (Edge Functions › Secrets)." });
   const accion = (cuerpo as { accion?: unknown } | null)?.accion;
   if (accion === "transcribir") return deps.clave ? transcribirAudio(cuerpo, deps, auth.userId) : sinClave();
   if (accion === "leer_imagen") return deps.clave ? leerImagen(cuerpo, deps, auth.userId) : sinClave();
@@ -795,12 +796,18 @@ export async function manejarChat(req: Request, deps: DependenciasChat): Promise
           res = await f(OPENAI, {
             method: "POST",
             headers: { Authorization: `Bearer ${deps.clave}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ model: modelo, messages: mensajes, ...(ultimo ? {} : { tools: herramientas }), ...parametrosChat(modelo, maxTokens, 0.2) }),
+            // Último paso: sin herramientas. Claude exige que sigan declaradas si la conversación ya las usó
+            // (y cambiarlas invalida su razonamiento anterior): se le dejan, con tool_choice «none».
+            body: JSON.stringify({
+              model: modelo, messages: mensajes,
+              ...(ultimo ? (esModeloClaude(modelo) ? { tools: herramientas, tool_choice: "none" } : {}) : { tools: herramientas }),
+              ...parametrosChat(modelo, maxTokens, 0.2),
+            }),
             signal: ctrl.signal,
           });
         } catch {
           uso.marcarError();
-          return responder(502, { error: "OpenAI no ha respondido a tiempo. Prueba otra vez." });
+          return responder(502, { error: "La IA no ha respondido a tiempo. Prueba otra vez." });
         } finally {
           clearTimeout(corte);
         }
@@ -821,7 +828,7 @@ export async function manejarChat(req: Request, deps: DependenciasChat): Promise
           return responder(502, { error: motivoErrorOpenAI(res.status, crudo) });
         }
         const msg = datos?.choices?.[0]?.message;
-        if (!msg) return responder(502, { error: "OpenAI ha devuelto una respuesta vacía." });
+        if (!msg) return responder(502, { error: "La IA ha devuelto una respuesta vacía." });
         if (msg.tool_calls?.length && !ultimo) {
           mensajes.push({ role: "assistant", content: msg.content ?? null, tool_calls: msg.tool_calls });
           for (const t of msg.tool_calls) {

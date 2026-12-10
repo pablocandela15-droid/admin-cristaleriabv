@@ -1,11 +1,14 @@
 // proyectos-chat: chat interno de facturas y proyectos (Proyectos › Chat). Lógica en ./logica.ts.
 // Auth: verify_jwt + «Ver» en Proyectos o en Facturas. Las facturas solo las consulta el super admin (09/12/2026):
-// a los demás no se les ofrecen las herramientas de facturas (conFacturas: false). Secreto: OPENAI_API_KEY_CHAT (o OPENAI_API_KEY).
+// a los demás no se les ofrecen las herramientas de facturas (conFacturas: false).
+// Secretos: ANTHROPIC_API_KEY (el chat y la lectura de fotos van con Claude; sin ella, con OpenAI como antes) y
+// OPENAI_API_KEY_CHAT u OPENAI_API_KEY (el dictado por voz sigue en OpenAI: Claude no pasa voz a texto).
 // Opcionales: CHAT_DICTADO_MODELO (modelo del dictado por voz) y OCR_MODELO (el de leer fotos, como en Facturas).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
 import { exigirPermiso } from "../_shared/autorizacion.ts";
-import { claveOpenAI } from "../_shared/clave-openai.ts";
-import { configModeloFuncion, esNombreDeModelo } from "../_shared/modelo-funcion.ts";
+import { claveIA, configModeloIA } from "../_shared/ia/modelos.ts";
+import { crearFetchIA } from "../_shared/ia/proveedor.ts";
+import { esNombreDeModelo } from "../_shared/modelo-funcion.ts";
 import { registrarUso } from "../_shared/registrar-uso-ia.ts";
 import { CORS, FUNCION, MODELO_DICTADO, MODELO_LECTURA, MODELO_POR_DEFECTO, RESPALDO_DICTADO, manejarChat, type PaginaCatalogo } from "./logica.ts";
 
@@ -13,6 +16,9 @@ const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUP
   auth: { persistSession: false, autoRefreshToken: false },
   global: { headers: { "x-audit-source": FUNCION } },
 });
+
+/** `fetch` que manda a Claude los modelos claude-… y a OpenAI el resto (dictado incluido). Ver _shared/ia. */
+const fetchIA = crearFetchIA({ funcion: FUNCION });
 
 async function rpc<T>(nombre: string, args: Record<string, unknown>): Promise<T[]> {
   const { data, error } = await admin.rpc(nombre, args);
@@ -22,7 +28,8 @@ async function rpc<T>(nombre: string, args: Record<string, unknown>): Promise<T[
 
 Deno.serve((req: Request) =>
   manejarChat(req, {
-    clave: claveOpenAI("chat"),
+    clave: claveIA("chat"),
+    fetch: fetchIA,
     autorizar: async (r) => {
       const auth = await exigirPermiso(r, ["proyectos", "facturas"], "view", { crearCliente: createClient, corsHeaders: CORS });
       if (!auth.ok) return auth;
@@ -31,7 +38,7 @@ Deno.serve((req: Request) =>
       return { ok: true as const, userId: auth.userId, conFacturas: !error && data === true };
     },
     modelo: async () => {
-      const e = await configModeloFuncion(FUNCION, MODELO_POR_DEFECTO, { cliente: admin });
+      const e = await configModeloIA(FUNCION, MODELO_POR_DEFECTO, { cliente: admin, proceso: "chat" });
       return { modelo: e.modelo, respaldo: e.respaldo };
     },
     buscarCatalogos: (texto) => rpc<PaginaCatalogo>("chat_buscar_catalogos", { p_texto: texto, p_n: 6 }),
@@ -64,7 +71,7 @@ Deno.serve((req: Request) =>
     // «procesar-factura»; si no, el secreto OCR_MODELO; si no, el de por defecto).
     modeloLectura: async () => {
       const secreto = (Deno.env.get("OCR_MODELO") ?? "").trim();
-      const e = await configModeloFuncion("procesar-factura", esNombreDeModelo(secreto) ? secreto : MODELO_LECTURA, { cliente: admin });
+      const e = await configModeloIA("procesar-factura", esNombreDeModelo(secreto) ? secreto : MODELO_LECTURA, { cliente: admin, proceso: "chat" });
       return { modelo: e.modelo, respaldo: e.respaldo };
     },
     // Proveedores con más facturas: nombres propios que el dictado acierta mejor si los conoce.
