@@ -1,8 +1,13 @@
 // ============================================================================
-//  Llamadas a OpenAI de procesar-factura / ocr-trabajo
+//  Llamadas a la IA de procesar-factura / ocr-trabajo
 // ----------------------------------------------------------------------------
 //  Parametrizado: NO lee Deno.env al cargarse. Recibe { apiKey, config,
 //  fetch } para que los tests usen el mismo código que se despliega.
+//
+//  El proveedor lo decide el `fetch` que inyectan los index.ts (crearFetchIA,
+//  _shared/ia): un modelo claude-… va a la API de Claude y el resto a OpenAI,
+//  siempre con esta misma forma de petición y de respuesta. Si el modelo
+//  principal falla y hay `config.respaldo`, la llamada se repite con él.
 //
 //  Cada cliente lleva un acumulador de uso (tokens, coste estimado, llamadas)
 //  que ocr-trabajo guarda por página.
@@ -15,7 +20,8 @@ import {
   VERIFICACION_PIE_SCHEMA,
   type VerificacionPie,
 } from "./esquema.ts";
-import { type ConfigModelo, costeUsd } from "./modelo.ts";
+import { esErrorDeModelo } from "../_shared/modelo-funcion.ts";
+import { type ConfigModelo, costeUsd, precioDe } from "./modelo.ts";
 import {
   CONTADOR_SYSTEM_PROMPT,
   PIE_SYSTEM_PROMPT,
@@ -110,34 +116,46 @@ export function crearClienteOpenAI(deps: DependenciasOpenAI): ClienteOpenAI {
   };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const anotar = (json: any, etapa: EtapaOcr, t0: number) => {
-    avisar(etapa, "vision", cfg.modelo, json?.usage, t0);
+  const anotar = (json: any, etapa: EtapaOcr, t0: number, modelo: string = cfg.modelo) => {
+    avisar(etapa, "vision", modelo, json?.usage, t0);
     uso.llamadas++;
     uso.tokensEntrada += Number(json?.usage?.prompt_tokens ?? 0);
     uso.tokensSalida += Number(json?.usage?.completion_tokens ?? 0);
-    uso.costeUsd = Math.round((uso.costeUsd + costeUsd(cfg, json?.usage)) * 1e6) / 1e6;
+    const tarifa = modelo === cfg.modelo ? cfg : { precio: precioDe(modelo) };
+    uso.costeUsd = Math.round((uso.costeUsd + costeUsd(tarifa, json?.usage)) * 1e6) / 1e6;
   };
 
   /** POST con hasta 2 reintentos ante 429/500/502/503 (límite de tokens por
    *  minuto al leer varias páginas en paralelo). Espera lo que pida la API,
    *  con techo de 8 s: el reloj del worker es de 150 s. */
-  async function postConReintento(url: string, body: string): Promise<Response> {
+  async function postDeModelo(url: string, body: string): Promise<Response> {
     for (let intento = 0; ; intento++) {
       const res = await f(url, { method: "POST", headers: cabeceras, body });
       if (intento >= 2 || ![429, 500, 502, 503].includes(res.status)) return res;
       const texto = await res.text();
       const pedido = Number(/try again in ([\d.]+)s/i.exec(texto)?.[1] ?? res.headers.get("retry-after") ?? 2);
       const ms = Math.min(8000, Math.max(500, Math.ceil((Number.isFinite(pedido) ? pedido : 2) * 1000) + 250));
-      console.warn(`[openai] HTTP ${res.status}; reintento ${intento + 1} en ${ms} ms`);
+      console.warn(`[ia] HTTP ${res.status}; reintento ${intento + 1} en ${ms} ms`);
       await new Promise((r) => setTimeout(r, ms));
     }
+  }
+
+  /** La petición con el modelo principal y, si este falla y hay respaldo (Claude → OpenAI), con el de respaldo.
+   *  Devuelve también el modelo que ha respondido: es el que se anota en ia_uso y el que marca la tarifa. */
+  async function postConReintento(url: string, cuerpo: Record<string, unknown>): Promise<{ res: Response; modelo: string }> {
+    const res = await postDeModelo(url, JSON.stringify({ model: cfg.modelo, ...cuerpo }));
+    const respaldo = cfg.respaldo && cfg.respaldo !== cfg.modelo ? cfg.respaldo : null;
+    if (res.ok || !respaldo || typeof res.clone !== "function") return { res, modelo: cfg.modelo };
+    const texto = await res.clone().text().catch(() => "");
+    if (!esErrorDeModelo(res.status, texto)) return { res, modelo: cfg.modelo };
+    console.warn(`[ia] ${cfg.modelo} ha fallado (HTTP ${res.status}): se repite con el modelo de respaldo ${respaldo}.`);
+    return { res: await postDeModelo(url, JSON.stringify({ model: respaldo, ...cuerpo })), modelo: respaldo };
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async function llamarVision(mensajes: any[], esquema?: unknown, maxTokens?: number, etapa: EtapaOcr = "lectura"): Promise<unknown> {
     const t0 = Date.now();
-    const res = await postConReintento(`${OPENAI}/chat/completions`, JSON.stringify({
-        model: cfg.modelo,
+    const { res, modelo } = await postConReintento(`${OPENAI}/chat/completions`, {
         // 54 filas de concepto (la factura mensual ML/101511 de un proveedor)
         // mas el razonamiento no caben en 16k: la respuesta se cortaba por el
         // limite y el documento se perdia entero. El coste no sube por subir el
@@ -145,11 +163,11 @@ export function crearClienteOpenAI(deps: DependenciasOpenAI): ClienteOpenAI {
         max_completion_tokens: maxTokens ?? cfg.maxTokensExtraccion,
         response_format: { type: "json_schema", json_schema: esquema ?? DOCUMENTO_JSON_SCHEMA },
         messages: mensajes,
-      }));
+      });
     if (!res.ok) throw new Error(`Vision ${res.status}: ${await res.text()}`);
 
     const json = await res.json();
-    anotar(json, etapa, t0);
+    anotar(json, etapa, t0, modelo);
     const choice = json?.choices?.[0];
 
     // Con Structured Outputs una negativa del modelo llega en su propio campo,
@@ -179,21 +197,20 @@ export function crearClienteOpenAI(deps: DependenciasOpenAI): ClienteOpenAI {
   async function verificarPie(bloque: BloqueContenido): Promise<VerificacionPie | null> {
     const t0 = Date.now();
     try {
-      const resp = await postConReintento(`${OPENAI}/chat/completions`, JSON.stringify({
-        model: cfg.modelo,
+      const { res: resp, modelo } = await postConReintento(`${OPENAI}/chat/completions`, {
         max_completion_tokens: cfg.maxTokensPie,
         response_format: { type: "json_schema", json_schema: VERIFICACION_PIE_SCHEMA },
         messages: [
           { role: "system", content: PIE_SYSTEM_PROMPT },
           { role: "user", content: [bloque, { type: "text", text: TEXTO_PIE }] },
         ],
-      }));
+      });
       if (!resp.ok) {
         console.warn(`[verificador-pie] HTTP ${resp.status}: se sigue sin verificar.`);
         return null;
       }
       const json = await resp.json();
-      anotar(json, "pie", t0);
+      anotar(json, "pie", t0, modelo);
       const choice = json?.choices?.[0];
       if (choice?.finish_reason === "length") {
         console.warn("[verificador-pie] respuesta cortada: se sigue sin verificar.");
@@ -222,21 +239,20 @@ export function crearClienteOpenAI(deps: DependenciasOpenAI): ClienteOpenAI {
   async function contarFilas(bloque: BloqueContenido, texto?: string): Promise<RecuentoFilas | null> {
     const t0 = Date.now();
     try {
-      const resp = await postConReintento(`${OPENAI}/chat/completions`, JSON.stringify({
-        model: cfg.modelo,
+      const { res: resp, modelo } = await postConReintento(`${OPENAI}/chat/completions`, {
         max_completion_tokens: cfg.maxTokensContador,
         response_format: { type: "json_schema", json_schema: RECUENTO_FILAS_SCHEMA },
         messages: [
           { role: "system", content: CONTADOR_SYSTEM_PROMPT },
           { role: "user", content: [bloque, { type: "text", text: texto ?? TEXTO_CONTADOR }] },
         ],
-      }));
+      });
       if (!resp.ok) {
         console.warn(`[contador-filas] HTTP ${resp.status}: se sigue sin contar.`);
         return null;
       }
       const json = await resp.json();
-      anotar(json, "contador", t0);
+      anotar(json, "contador", t0, modelo);
       const choice = json?.choices?.[0];
       if (choice?.finish_reason === "length") {
         console.warn("[contador-filas] respuesta cortada: se sigue sin contar.");

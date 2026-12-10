@@ -93,8 +93,19 @@ export function normalizarCentro(raw: unknown): CentroModelos {
   };
 }
 
-/** ¿Es un modelo de texto que nuestras funciones pueden usar con chat/completions? */
+/** ¿Es de Claude (API de Anthropic)? El resto de la lista es de OpenAI. */
+export function esModeloClaude(id: string): boolean {
+  return /^claude-/i.test(id);
+}
+
+/** «Claude» u «OpenAI», para enseñar de quién es cada modelo. */
+export function proveedorModelo(id: string): "Claude" | "OpenAI" {
+  return esModeloClaude(id) ? "Claude" : "OpenAI";
+}
+
+/** ¿Es un modelo de texto que nuestras funciones pueden usar (los de Claude, y los de chat de OpenAI)? */
 export function esModeloDeChat(id: string): boolean {
+  if (esModeloClaude(id)) return true;
   return /^(gpt-|o[0-9]|chatgpt-)/.test(id) &&
     !/(embedding|tts|whisper|transcribe|audio|realtime|image|dall-e|moderation|search-api|computer-use|codex)/i.test(id);
 }
@@ -130,7 +141,7 @@ export function avisosFuncion(f: FuncionModelo, disponibles: ModeloDisponible[])
   for (const [m, etiqueta] of [[f.modelo, "El modelo"], [f.modelo_respaldo, "El respaldo"]] as const) {
     if (!m) continue;
     const d = porId.get(m);
-    if (!d || d.retirado_en) avisos.push(`${etiqueta} ${m} ya no está en la cuenta de OpenAI.`);
+    if (!d || d.retirado_en) avisos.push(`${etiqueta} ${m} ya no está en la cuenta de ${proveedorModelo(m)}.`);
     else if (d.usd_por_m_input == null) avisos.push(`${etiqueta} ${m} no tiene precio: su gasto sale sin datos.`);
     else if (motivoNoElegible(f, d)) avisos.push(`${etiqueta} ${m} no sirve para esta función: ${motivoNoElegible(f, d)}`);
   }

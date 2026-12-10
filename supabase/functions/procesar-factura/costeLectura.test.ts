@@ -225,24 +225,26 @@ describe("las Edge Functions del extractor usan SIEMPRE la clave 'ocr' y registr
   const ocr = leer("../ocr-trabajo/index.ts");
   const clasificar = leer("../clasificar-productos/index.ts");
 
-  it("procesar-factura y ocr-trabajo crean TODOS sus clientes de OpenAI con claveOpenAI('ocr') y alUsar", () => {
+  it("procesar-factura y ocr-trabajo crean TODOS sus clientes de IA con claveIA('ocr'), el fetch de Claude y alUsar", () => {
     for (const [nombre, src] of [["procesar-factura", procesar], ["ocr-trabajo", ocr]] as const) {
       const llamadas = src.match(/crearClienteOpenAI\(\{[^}]*\}\)/g) ?? [];
       expect(llamadas.length, nombre).toBeGreaterThan(0);
       for (const l of llamadas) {
-        expect(l, nombre).toContain('apiKey: claveOpenAI("ocr")');
+        expect(l, nombre).toContain('apiKey: claveIA("ocr")');
+        expect(l, nombre).toContain("fetch: fetchIA");
         expect(l, nombre).toContain("alUsar: registro.alUsar");
       }
     }
   });
 
   it("clasificar-productos usa la clave 'ocr' y registra su uso", () => {
-    expect(clasificar).toContain('claveOpenAI("ocr")');
+    expect(clasificar).toContain('claveIA("ocr")');
+    expect(clasificar).toContain("fetchIA(");
     expect(clasificar).toContain("registrarUso(");
   });
 
-  it("ninguna lee OPENAI_API_KEY directamente (se saltaría la clave del proceso)", () => {
-    for (const src of [procesar, ocr, clasificar]) expect(src).not.toMatch(/Deno\.env\.get\(\s*["']OPENAI_API_KEY/);
+  it("ninguna lee OPENAI_API_KEY ni ANTHROPIC_API_KEY directamente (se saltaría la clave del proceso)", () => {
+    for (const src of [procesar, ocr, clasificar]) expect(src).not.toMatch(/Deno\.env\.get\(\s*["'](OPENAI|ANTHROPIC)_API_KEY/);
   });
 
   it("cada función registra con SU nombre (ia_proceso_gasto las manda a 'ocr')", () => {

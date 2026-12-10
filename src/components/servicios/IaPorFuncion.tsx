@@ -218,8 +218,14 @@ export function IaPorFuncion({ eurPorUsd, hoy: hoyProp }: Props) {
                 <dl className="mt-2 grid min-w-0 grid-cols-[1fr_auto] gap-x-4 gap-y-1 tabular-nums">
                   <dt>Facturado por OpenAI</dt>
                   <dd className="text-right font-semibold">{formatearEur(cuadre.realEur)}</dd>
-                  <dt>Registrado por las funciones del panel y de la web</dt>
+                  <dt>Registrado por las funciones del panel y de la web{cuadre.claudeEur > 0 ? " con OpenAI" : ""}</dt>
                   <dd className="text-right">{formatearEur(cuadre.registradoEur)}</dd>
+                  {cuadre.claudeEur > 0 && (
+                    <>
+                      <dt>Registrado con Claude (va en la factura de Anthropic, no en esta)</dt>
+                      <dd className="text-right" data-testid="ia-cuadre-claude">{formatearEur(cuadre.claudeEur)}</dd>
+                    </>
+                  )}
                   {cuadre.estado === "fuera" && (
                     <>
                       <dt>Fuera de producción (demo y pruebas)</dt>
@@ -237,7 +243,7 @@ export function IaPorFuncion({ eurPorUsd, hoy: hoyProp }: Props) {
               </div>
             )}
             <p className="text-xs text-muted-foreground">
-              Sale de lo que apunta cada función cada vez que usa la IA (tokens × tarifa de su modelo), sin IVA. En el total del mes la IA ya va dentro de OpenAI: no se cuenta dos veces.
+              Sale de lo que apunta cada función cada vez que usa la IA (tokens × tarifa de su modelo), sin IVA. En el total del mes la IA no se cuenta dos veces.
               Recortar fotos se hace en nuestro servidor y no gasta IA de pago.
             </p>
           </>

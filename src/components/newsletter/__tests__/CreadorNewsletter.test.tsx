@@ -1,6 +1,6 @@
 /**
  * Newsletter › Crear y enviar. Lo importante: sin la configuración del envío (clave de Resend, remitente) no se puede
- * enviar ni probar y se dice qué falta; sin la clave de OpenAI «Crear con IA» sale desactivado y se explica; la IA
+ * enviar ni probar y se dice qué falta; sin la clave de la IA «Crear con IA» sale desactivado y se explica; la IA
  * solo propone; enviar pide confirmación avisando de los huecos; la vista previa se ve como en el móvil.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -117,11 +117,11 @@ describe("CreadorNewsletter", () => {
     expect(screen.getByRole("button", { name: /Guardar como plantilla/ })).toBeEnabled();
   });
 
-  it("sin la clave de OpenAI «Crear con IA» sale desactivado y lo explica", () => {
+  it("sin la clave de la IA «Crear con IA» sale desactivado y lo explica", () => {
     h.estado = { ...ESTADO_LISTO, configurado: { ...ESTADO_LISTO.configurado, ia: false } };
     pintar();
     expect(screen.getByRole("button", { name: /Crear con IA/ })).toBeDisabled();
-    expect(screen.getByTestId("newsletter-ia-desactivada")).toHaveTextContent(/OPENAI_API_KEY/);
+    expect(screen.getByTestId("newsletter-ia-desactivada")).toHaveTextContent(/ANTHROPIC_API_KEY/);
     expect(screen.queryByTestId("newsletter-falta-configurar")).toBeNull();
   });
 

@@ -4,14 +4,14 @@
 // Solo propone (ver ia.ts). JWT de usuario + «Editar» en RRSS. Lo que lee (estilo,
 // fechas, métricas, «qué funciona») y escribe (tope diario, campañas) va con el
 // JWT del usuario: manda la RLS. Las fotos que ve la IA, con URL firmadas de
-// pocos minutos. Secreto: OPENAI_API_KEY (el general). Opcional: RRSS_IA_MODEL.
+// pocos minutos. Secreto: ANTHROPIC_API_KEY (Claude; sin ella, OPENAI_API_KEY). Opcional: RRSS_IA_MODEL.
 // ============================================================================
 
 import { createClient as createClientBase } from "https://esm.sh/@supabase/supabase-js@2";
 import { clienteConAuditoria, conAuditoriaDePeticion } from "../_shared/audit-client.ts";
 import { exigirPermiso, tokenBearer } from "../_shared/autorizacion.ts";
-import { claveOpenAI } from "../_shared/clave-openai.ts";
-import { configModeloFuncion } from "../_shared/modelo-funcion.ts";
+import { claveIA, modeloIA } from "../_shared/ia/modelos.ts";
+import { crearFetchIA } from "../_shared/ia/proveedor.ts";
 import { registrarUso } from "../_shared/registrar-uso-ia.ts";
 import { negocioDesdeContenido } from "../_shared/newsletter/negocio.ts";
 import { CORS } from "../_shared/rrss/http.ts";
@@ -21,6 +21,8 @@ const createClient = clienteConAuditoria(createClientBase, "rrss-ia");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const servicio = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false, autoRefreshToken: false } });
+/** `fetch` que manda a Claude los modelos claude-… y a OpenAI el resto (ver _shared/ia). */
+const fetchIA = crearFetchIA({ funcion: FUNCION });
 
 Deno.serve(conAuditoriaDePeticion("rrss-ia", createClientBase, (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -29,9 +31,10 @@ Deno.serve(conAuditoriaDePeticion("rrss-ia", createClientBase, (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   return manejarIA(req, {
-    clave: claveOpenAI("otros"),
+    clave: claveIA("otros"),
+    fetch: fetchIA,
     autorizar: (r) => exigirPermiso(r, "rrss", "edit", { crearCliente: createClient, corsHeaders: CORS }),
-    modelo: async () => (await configModeloFuncion(FUNCION, (Deno.env.get("RRSS_IA_MODEL") ?? "").trim() || MODELO_POR_DEFECTO, { cliente: servicio })).modelo,
+    modelo: () => modeloIA(FUNCION, (Deno.env.get("RRSS_IA_MODEL") ?? "").trim() || MODELO_POR_DEFECTO, { cliente: servicio, proceso: "otros" }),
     async reservar(accion, modelo) {
       const { data, error, status } = await comoUsuario.from("rrss_ia_peticiones").insert({ accion, modelo }).select("id").single();
       if (error) throw errorReserva(status ?? 0, `${error.code ?? ""} ${error.message ?? ""}`);

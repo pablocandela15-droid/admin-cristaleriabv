@@ -26,8 +26,11 @@ export default defineConfig({
     },
   },
   resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
+    alias: [
+      // Las Edge Functions importan el SDK de Claude como lo pide Deno (`npm:…@versión`);
+      // en los tests se resuelve al paquete instalado (devDependency, misma versión).
+      { find: /^npm:@anthropic-ai\/sdk@[^/]+(\/.*)?$/, replacement: "@anthropic-ai/sdk$1" },
+      { find: "@", replacement: path.resolve(__dirname, "./src") },
+    ],
   },
 });

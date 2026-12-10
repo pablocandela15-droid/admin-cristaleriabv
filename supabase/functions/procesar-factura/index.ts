@@ -1,9 +1,10 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { claveOpenAI } from "../_shared/clave-openai.ts";
+import { claveIA } from "../_shared/ia/modelos.ts";
+import { crearFetchIA } from "../_shared/ia/proveedor.ts";
 import { createClient as createClientBase } from "https://esm.sh/@supabase/supabase-js@2";
 import { autenticar, type ConfigAuth, corsHeaders, esDocumentoPropio, jsonResponse, MENSAJE_SOLO_LO_PROPIO } from "./auth.ts";
 import { configModelo } from "./modelo.ts";
-import { modeloDeFuncion } from "../_shared/modelo-funcion.ts";
+import { configuracionesOcr } from "./modelosOcr.ts";
 import { crearClienteOpenAI } from "./openai.ts";
 import { cargarIndicaciones, conIndicaciones } from "./indicaciones.ts";
 import { crearRegistroUso, type RegistroUsoOcr } from "./registroUso.ts";
@@ -66,24 +67,20 @@ let modeloPiezas = configModelo(envModelo, "piezas").modelo;
 
 // Manda ia_modelo_funcion (Super Admin › Servicios › Modelos):
 // «procesar-factura» hace de OCR_MODELO y «ocr-trabajo» de
-// OCR_MODELO_PIEZAS. Sin modelo en la tabla, los secretos de siempre. El resto
+// OCR_MODELO_PIEZAS. Sin modelo en la tabla, el de Claude del reparto si hay
+// ANTHROPIC_API_KEY y, si no, los secretos de siempre (modelosOcr.ts). El resto
 // (detail, techos, esquema) lo sigue decidiendo modelo.ts. Caché de 60 s.
 async function refrescarModelos(): Promise<void> {
   const cliente = createClient(cfgAuth.supabaseUrl, cfgAuth.serviceKey);
-  const [unico, piezas] = await Promise.all([
-    modeloDeFuncion("procesar-factura", "", { cliente }),
-    modeloDeFuncion("ocr-trabajo", "", { cliente }),
-  ]);
-  const env = {
-    ...envModelo,
-    OCR_MODELO: unico || envModelo.OCR_MODELO,
-    OCR_MODELO_PIEZAS: piezas || envModelo.OCR_MODELO_PIEZAS,
-  };
-  cfgModelo = configModelo(env, "unico");
-  modeloPiezas = configModelo(env, "piezas").modelo;
+  const c = await configuracionesOcr(envModelo, { cliente });
+  cfgModelo = c.unico;
+  modeloPiezas = c.piezas.modelo;
 }
 
-// Cada llamada a OpenAI deja su fila en ia_uso (registroUso.ts), con el
+/** `fetch` que manda a Claude los modelos claude-… y a OpenAI el resto (ver _shared/ia). */
+const fetchIA = crearFetchIA({ funcion: "procesar-factura" });
+
+// Cada llamada a la IA deja su fila en ia_uso (registroUso.ts), con el
 // documento en el disparador: `trabajo:<uuid>` al sustituir, `subida:<uuid>`
 // (uno nuevo por petición) en el camino síncrono.
 function contexto(disparador = `subida:${crypto.randomUUID()}`): ContextoGuardado & { registro: RegistroUsoOcr } {
@@ -93,7 +90,7 @@ function contexto(disparador = `subida:${crypto.randomUUID()}`): ContextoGuardad
     supabase,
     // Indicaciones por proveedor (proveedores.notas_ia) en el prompt de extracción.
     openai: conIndicaciones(
-      crearClienteOpenAI({ apiKey: claveOpenAI("ocr"), config: cfgModelo, alUsar: registro.alUsar }),
+      crearClienteOpenAI({ apiKey: claveIA("ocr"), config: cfgModelo, fetch: fetchIA, alUsar: registro.alUsar }),
       () => cargarIndicaciones(supabase),
     ),
     registro,
@@ -104,7 +101,7 @@ serve(conAuditoriaDePeticion("procesar-factura", createClientBase, async (req) =
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   await refrescarModelos();
 
-  // Autenticación ANTES de tocar OpenAI o la base de datos.
+  // Autenticación ANTES de tocar la IA o la base de datos.
   const auth = await autenticar(req, cfgAuth, "subir");
   if (!auth.ok) return auth.response;
 

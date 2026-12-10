@@ -76,11 +76,11 @@ describe("RRSS › Crear", () => {
     expect(screen.queryByLabelText("Texto")).toBeNull();
   });
 
-  it("sin la clave de OpenAI, la ayuda de la IA lo explica", () => {
+  it("sin la clave de la IA, la ayuda de la IA lo explica", () => {
     h.conexion = CONECTADA;
     render(<CrearPublicacion puedeEditar />);
     fireEvent.click(screen.getByRole("button", { name: /Ayuda de la IA/ }));
-    expect(screen.getByTestId("rrss-ia-no-disponible")).toHaveTextContent(/OPENAI_API_KEY/);
+    expect(screen.getByTestId("rrss-ia-no-disponible")).toHaveTextContent(/ANTHROPIC_API_KEY/);
   });
 
   it("con una foto de Web › Fotos y texto: guarda una pieza por red y publica", async () => {

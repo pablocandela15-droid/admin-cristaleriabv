@@ -5,11 +5,12 @@
 // SIMULADOR_URL_WEB (opcional): la web de la que se descargan las fotos del catálogo (por defecto, la de producción).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.117.2";
 import { exigirPermiso } from "../_shared/autorizacion.ts";
-import { claveOpenAI } from "../_shared/clave-openai.ts";
+import { claveIA, modeloIA } from "../_shared/ia/modelos.ts";
+import { crearFetchIA } from "../_shared/ia/proveedor.ts";
 import { ipCliente } from "../_shared/ip-cliente.ts";
 import { registrarUso } from "../_shared/registrar-uso-ia.ts";
 import { verificarSecreto } from "../_shared/secreto-servidor.ts";
-import { CORS, FUNCION, fotoDeFila, manejarSimulador, type FotoCatalogo, type Reserva, type VistaColor } from "./logica.ts";
+import { CORS, FUNCION, MODELO_ANALISIS, fotoDeFila, manejarSimulador, type FotoCatalogo, type Reserva, type VistaColor } from "./logica.ts";
 
 const URL_SB = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -73,9 +74,15 @@ const rutaVista = (modeloId: string, color: string) => {
   return `${limpio(catalogo ?? "")}/${limpio(modelo ?? modeloId)}--${color}.jpg`;
 };
 
+/** `fetch` que manda a Claude los modelos claude-… y a OpenAI el resto (la edición de imagen). Ver _shared/ia. */
+const fetchIA = crearFetchIA({ funcion: FUNCION });
+
 Deno.serve((req: Request) =>
   manejarSimulador(req, {
-    clave: claveOpenAI("chatweb"),
+    // La imagen la genera OpenAI (Claude no genera imágenes); el análisis de la foto va con Claude si hay clave.
+    clave: claveIA("chatweb"),
+    fetch: fetchIA,
+    modeloAnalisis: () => modeloIA(FUNCION, MODELO_ANALISIS, { cliente: admin, proceso: "chatweb" }),
     ip: ipCliente,
     sal: SERVICIO,
     urlWeb: URL_WEB,
