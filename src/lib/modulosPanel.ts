@@ -95,7 +95,7 @@ export const MODULOS_PANEL: readonly ModuloPanel[] = [
   },
   {
     clave: "ventas",
-    nombre: "Ventas",
+    nombre: "FactuGlass",
     descripcion: "Lo que se hacía en Factusol: clientes, artículos con su tarifa, presupuestos, albaranes, facturas con su numeración y cobros, con PDF de cada documento e importación de los datos de Factusol.",
     rutas: ["/ventas"],
     icono: Receipt,
