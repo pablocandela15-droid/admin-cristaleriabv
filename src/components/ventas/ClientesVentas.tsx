@@ -37,18 +37,19 @@ export function ClientesVentas({ puedeEditar }: { puedeEditar: boolean }) {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-16">Código</TableHead>
+                  {/* En el móvil solo el nombre, con el NIF y el teléfono debajo (sin scroll horizontal). */}
+                  <TableHead className="hidden w-16 md:table-cell">Código</TableHead>
                   <TableHead>Nombre</TableHead>
-                  <TableHead>NIF</TableHead>
-                  <TableHead>Población</TableHead>
-                  <TableHead>Teléfono</TableHead>
+                  <TableHead className="hidden md:table-cell">NIF</TableHead>
+                  <TableHead className="hidden md:table-cell">Población</TableHead>
+                  <TableHead className="hidden md:table-cell">Teléfono</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filas.map((c) => (
                   <TableRow key={c.id} className={c.activo ? "cursor-pointer" : "cursor-pointer opacity-60"} onClick={() => setEditar(c)}>
-                    <TableCell className="tabular-nums text-muted-foreground">{c.codigo ?? "—"}</TableCell>
-                    <TableCell className="max-w-[340px]">
+                    <TableCell className="hidden tabular-nums text-muted-foreground md:table-cell">{c.codigo ?? "—"}</TableCell>
+                    <TableCell className="w-full max-w-0">
                       <button type="button" className="block max-w-full truncate text-left font-medium underline-offset-2 hover:underline" onClick={(e) => { e.stopPropagation(); setEditar(c); }}>{c.nombre}</button>
                       <span className="flex flex-wrap gap-1 text-xs text-muted-foreground">
                         {c.nombre_comercial && <span className="truncate">{c.nombre_comercial}</span>}
@@ -56,10 +57,13 @@ export function ClientesVentas({ puedeEditar }: { puedeEditar: boolean }) {
                         {c.recargo_equivalencia && <Etiqueta tono="azul">Recargo de equivalencia</Etiqueta>}
                         {c.regimen_iva !== "general" && <Etiqueta tono="azul">{REGIMENES_IVA.find((r) => r.valor === c.regimen_iva)?.etiqueta}</Etiqueta>}
                       </span>
+                      <span className="block truncate text-xs text-muted-foreground md:hidden">
+                        {[c.nif, c.poblacion, c.telefono ?? c.movil].filter(Boolean).join(" · ")}
+                      </span>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">{c.nif ?? "—"}</TableCell>
-                    <TableCell>{c.poblacion ?? "—"}</TableCell>
-                    <TableCell className="whitespace-nowrap">{c.telefono ?? c.movil ?? "—"}</TableCell>
+                    <TableCell className="hidden whitespace-nowrap md:table-cell">{c.nif ?? "—"}</TableCell>
+                    <TableCell className="hidden md:table-cell">{c.poblacion ?? "—"}</TableCell>
+                    <TableCell className="hidden whitespace-nowrap md:table-cell">{c.telefono ?? c.movil ?? "—"}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

@@ -13,6 +13,14 @@ import { CajaBusqueda, EtiquetaCobro, EtiquetaEstado, Etiqueta, Paginacion, useR
  * Lista de presupuestos, albaranes o facturas: buscar por cliente, NIF, referencia o número; filtrar por año y
  * estado; abrir uno o crear uno nuevo. En Albaranes se marcan varios pendientes del mismo cliente y se facturan juntos.
  */
+const etiquetas = (d: DocumentoLista) => (
+  <>
+    <EtiquetaEstado d={d} />
+    <EtiquetaCobro d={d} />
+    {d.origen === "factusol" && <Etiqueta tono="gris">Factusol</Etiqueta>}
+  </>
+);
+
 export function DocumentosVentas({ tipo, ejercicios, puedeEditar, onAbrir, onNuevo }: {
   tipo: TipoDocumento; ejercicios: number[]; puedeEditar: boolean; onAbrir: (id: string) => void; onNuevo: (tipo: TipoDocumento) => void;
 }) {
@@ -77,10 +85,12 @@ export function DocumentosVentas({ tipo, ejercicios, puedeEditar, onAbrir, onNue
               <TableHeader>
                 <TableRow>
                   {tipo === "albaran" && puedeEditar && <TableHead className="w-8"><span className="sr-only">Marcar para facturar</span></TableHead>}
-                  <TableHead>Número</TableHead>
-                  <TableHead>Fecha</TableHead>
-                  <TableHead>Cliente</TableHead>
-                  <TableHead>Estado</TableHead>
+                  {/* En el móvil la fila es una ficha: número, fecha y estado van dentro de la celda del cliente. Esa celda («w-full max-w-0»)
+                      se queda con el hueco que sobra y corta el texto: la tabla nunca es más ancha que la página. */}
+                  <TableHead className="hidden sm:table-cell">Número</TableHead>
+                  <TableHead className="hidden sm:table-cell">Fecha</TableHead>
+                  <TableHead><span className="sm:hidden">{nombre.uno}</span><span className="hidden sm:inline">Cliente</span></TableHead>
+                  <TableHead className="hidden sm:table-cell">Estado</TableHead>
                   <TableHead className="text-right">Total</TableHead>
                 </TableRow>
               </TableHeader>
@@ -95,21 +105,22 @@ export function DocumentosVentas({ tipo, ejercicios, puedeEditar, onAbrir, onNue
                         )}
                       </TableCell>
                     )}
-                    <TableCell className="whitespace-nowrap font-medium">
+                    <TableCell className="hidden whitespace-nowrap font-medium sm:table-cell">
                       <button type="button" className="text-left underline-offset-2 hover:underline" onClick={(e) => { e.stopPropagation(); onAbrir(d.id); }}>{numeroDocumento(d)}</button>
                       {d.rectifica_id && <span className="ml-1 text-xs text-muted-foreground">rectificativa</span>}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">{fechaCorta(d.fecha)}</TableCell>
-                    <TableCell className="max-w-[320px]">
+                    <TableCell className="hidden whitespace-nowrap sm:table-cell">{fechaCorta(d.fecha)}</TableCell>
+                    <TableCell className="w-full max-w-0">
+                      <span className="flex flex-wrap items-baseline gap-x-2 sm:hidden">
+                        <span className="font-medium">{numeroDocumento(d)}</span>
+                        <span className="text-xs text-muted-foreground">{fechaCorta(d.fecha)}{d.rectifica_id ? " · rectificativa" : ""}</span>
+                      </span>
                       <span className="block truncate">{d.cliente_nombre}</span>
                       {d.referencia && <span className="block truncate text-xs text-muted-foreground">{d.referencia}</span>}
+                      <span className="mt-1 flex flex-wrap gap-1 sm:hidden">{etiquetas(d)}</span>
                     </TableCell>
-                    <TableCell>
-                      <span className="flex flex-wrap gap-1">
-                        <EtiquetaEstado d={d} />
-                        <EtiquetaCobro d={d} />
-                        {d.origen === "factusol" && <Etiqueta tono="gris">Factusol</Etiqueta>}
-                      </span>
+                    <TableCell className="hidden sm:table-cell">
+                      <span className="flex flex-wrap gap-1">{etiquetas(d)}</span>
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right tabular-nums">{euros(d.total)}</TableCell>
                   </TableRow>

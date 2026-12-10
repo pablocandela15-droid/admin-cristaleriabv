@@ -132,8 +132,11 @@ export function vencimientosDe(total: number, fecha: string, dias: number[]): Ve
   return dias.map((d, i) => ({ fecha: sumarDias(fecha, d), importe: aEuros(i < n - 1 ? parte : t - parte * BigInt(n - 1)) }));
 }
 
-const FORMATO_EUROS = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
-const FORMATO_NUMERO = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// En español los miles solo se separan a partir de 10.000 («3026,20» pero «12.345,00»). En un presupuesto o una
+// factura se espera el punto siempre («3.026,20»): por eso `useGrouping: "always"`.
+const SIEMPRE_MILES = { useGrouping: "always" } as unknown as Intl.NumberFormatOptions;
+const FORMATO_EUROS = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", ...SIEMPRE_MILES });
+const FORMATO_NUMERO = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2, ...SIEMPRE_MILES });
 
 export const euros = (n: number): string => FORMATO_EUROS.format(n);
 /** Importe con dos decimales y sin símbolo («1.234,50»). */

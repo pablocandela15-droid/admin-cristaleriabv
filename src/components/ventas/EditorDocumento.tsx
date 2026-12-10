@@ -460,9 +460,10 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
                   {abierto && <Button size="sm" variant="outline" onClick={() => setF((x) => ({ ...x, lineas: [...x.lineas, lineaVacia(config.iva_general)] }))}><Plus />Línea libre</Button>}
                   <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={medidas} onChange={(e) => setMedidas(e.target.checked)} />Medidas</label>
                 </div>
-                <div className="overflow-x-auto rounded-md border">
-                  <table className="w-full min-w-[760px] text-sm">
-                    <thead className="bg-muted/50 text-xs text-muted-foreground">
+                {/* Con menos de 1024 px cada línea es una ficha (campos apilados, sin scroll horizontal); desde ahí, una tabla. */}
+                <div className="rounded-md border">
+                  <table className="block w-full text-sm lg:table">
+                    <thead className="hidden bg-muted/50 text-xs text-muted-foreground lg:table-header-group">
                       <tr>
                         <th className="w-24 px-2 py-1.5 text-left font-medium">Código</th>
                         <th className="px-2 py-1.5 text-left font-medium">Descripción</th>
@@ -475,60 +476,69 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
                         {abierto && <th className="w-24 px-1 py-1.5"><span className="sr-only">Acciones</span></th>}
                       </tr>
                     </thead>
-                    <tbody className="divide-y">
-                      {f.lineas.length === 0 && <tr><td colSpan={9} className="px-2 py-3 text-muted-foreground">Sin líneas.</td></tr>}
+                    <tbody className="block divide-y lg:table-row-group">
+                      {f.lineas.length === 0 && <tr className="block lg:table-row"><td colSpan={9} className="block px-2 py-3 text-muted-foreground lg:table-cell">Sin líneas.</td></tr>}
                       {f.lineas.map((l, i) => {
                         const imp = abierto || !completo?.lineas[i] ? importeLinea(lineasCalculo[i]) : completo.lineas[i].importe;
                         const m2 = leerNumero(l.alto) * leerNumero(l.ancho);
-                        const celda = "h-9 px-2";
+                        const celda = "h-11 px-2 lg:h-9";
+                        // Ficha (móvil y tablet): rejilla de 6 columnas con el nombre de cada campo encima. Tabla (lg): celdas normales.
+                        const fila = "grid grid-cols-6 gap-x-2 gap-y-1.5 p-2 align-top lg:table-row lg:p-0";
+                        const td = (ancho: string, orden: string, extra = "p-0 lg:p-1") => cn("block lg:table-cell", ancho, orden, extra);
+                        const rotulo = (t: string) => <span className="mb-0.5 block text-xs text-muted-foreground lg:hidden" aria-hidden="true">{t}</span>;
                         return abierto ? (
-                          <tr key={l.clave} className="align-top">
-                            <td className="p-1"><Input aria-label={`Código de la línea ${i + 1}`} className={celda} value={l.codigo} onChange={(e) => setLinea(l.clave, { codigo: e.target.value, articulo_id: null })} /></td>
-                            <td className="p-1">
-                              <Textarea aria-label={`Descripción de la línea ${i + 1}`} rows={Math.min(Math.max(l.descripcion.split("\n").length, 1), 6)} className="min-h-9 resize-y px-2 py-1.5"
+                          <tr key={l.clave} className={fila}>
+                            <td className={td("col-span-3", "order-2")}>{rotulo("Código")}<Input aria-label={`Código de la línea ${i + 1}`} className={celda} value={l.codigo} onChange={(e) => setLinea(l.clave, { codigo: e.target.value, articulo_id: null })} /></td>
+                            <td className={td("col-span-6", "order-1")}>
+                              {rotulo(`Línea ${i + 1}`)}
+                              <Textarea aria-label={`Descripción de la línea ${i + 1}`} rows={Math.min(Math.max(l.descripcion.split("\n").length, 1), 6)} className="min-h-11 resize-y px-2 py-1.5 lg:min-h-9"
                                 value={l.descripcion} onChange={(e) => setLinea(l.clave, { descripcion: e.target.value })} />
                             </td>
                             {medidas && (
-                              <td className="p-1">
+                              <td className={td("col-span-6", "order-4")}>
+                                {rotulo("Alto × ancho")}
                                 <div className="flex items-center gap-1">
                                   <Input aria-label={`Alto de la línea ${i + 1}`} inputMode="decimal" className={cn(celda, "text-right")} value={l.alto} onChange={(e) => setLinea(l.clave, { alto: e.target.value })} />
                                   <span aria-hidden="true">×</span>
                                   <Input aria-label={`Ancho de la línea ${i + 1}`} inputMode="decimal" className={cn(celda, "text-right")} value={l.ancho} onChange={(e) => setLinea(l.clave, { ancho: e.target.value })} />
                                 </div>
                                 {m2 > 0 && Math.abs(m2 - leerNumero(l.cantidad)) > 0.00005 && (
-                                  <button type="button" className="mt-0.5 text-xs text-primary underline-offset-2 hover:underline" onClick={() => setLinea(l.clave, { cantidad: String(Math.round(m2 * 10000) / 10000).replace(".", ",") })}>
+                                  <button type="button" className="mt-0.5 py-1 text-xs text-primary underline-offset-2 hover:underline lg:py-0" onClick={() => setLinea(l.clave, { cantidad: String(Math.round(m2 * 10000) / 10000).replace(".", ",") })}>
                                     Poner {cantidad(m2)} como cantidad
                                   </button>
                                 )}
                               </td>
                             )}
-                            <td className="p-1"><Input aria-label={`Cantidad de la línea ${i + 1}`} inputMode="decimal" className={cn(celda, "text-right")} value={l.cantidad} onChange={(e) => setLinea(l.clave, { cantidad: e.target.value })} /></td>
-                            <td className="p-1"><Input aria-label={`Precio de la línea ${i + 1}`} inputMode="decimal" className={cn(celda, "text-right")} value={l.precio} onChange={(e) => setLinea(l.clave, { precio: e.target.value })} /></td>
-                            <td className="p-1"><Input aria-label={`Descuento de la línea ${i + 1}`} inputMode="decimal" className={cn(celda, "text-right")} placeholder="0" value={l.dto1} onChange={(e) => setLinea(l.clave, { dto1: e.target.value })} /></td>
-                            <td className="p-1">
-                              <select aria-label={`IVA de la línea ${i + 1}`} className="h-9 w-full rounded-md border bg-background px-1 text-right text-sm" value={l.iva_pct} onChange={(e) => setLinea(l.clave, { iva_pct: Number(e.target.value) })}>
+                            <td className={td("col-span-2", "order-5")}>{rotulo("Cantidad")}<Input aria-label={`Cantidad de la línea ${i + 1}`} inputMode="decimal" className={cn(celda, "text-right")} value={l.cantidad} onChange={(e) => setLinea(l.clave, { cantidad: e.target.value })} /></td>
+                            <td className={td("col-span-2", "order-6")}>{rotulo("Precio")}<Input aria-label={`Precio de la línea ${i + 1}`} inputMode="decimal" className={cn(celda, "text-right")} value={l.precio} onChange={(e) => setLinea(l.clave, { precio: e.target.value })} /></td>
+                            <td className={td("col-span-2", "order-7")}>{rotulo("Dto. %")}<Input aria-label={`Descuento de la línea ${i + 1}`} inputMode="decimal" className={cn(celda, "text-right")} placeholder="0" value={l.dto1} onChange={(e) => setLinea(l.clave, { dto1: e.target.value })} /></td>
+                            <td className={td("col-span-3", "order-3")}>
+                              {rotulo("IVA")}
+                              <select aria-label={`IVA de la línea ${i + 1}`} className="h-11 w-full rounded-md border bg-background px-1 text-right text-base lg:h-9 lg:text-sm" value={l.iva_pct} onChange={(e) => setLinea(l.clave, { iva_pct: Number(e.target.value) })}>
                                 {tiposIva.map((t) => <option key={t} value={t}>{cantidad(t, 2)} %</option>)}
                               </select>
                             </td>
-                            <td className="px-2 py-2.5 text-right tabular-nums">{importe(imp)}</td>
-                            <td className="p-1">
+                            <td className={td("col-span-2 self-center", "order-8", "px-0 py-1 text-left font-medium tabular-nums lg:px-2 lg:py-2.5 lg:text-right lg:font-normal")}>
+                              <span className="font-normal text-muted-foreground lg:hidden">Importe </span>{importe(imp)}
+                            </td>
+                            <td className={td("col-span-4", "order-9")}>
                               <div className="flex justify-end">
-                                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Subir la línea ${i + 1}`} disabled={i === 0} onClick={() => mover(i, -1)}><ArrowUp /></Button>
-                                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Bajar la línea ${i + 1}`} disabled={i === f.lineas.length - 1} onClick={() => mover(i, 1)}><ArrowDown /></Button>
-                                <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" aria-label={`Quitar la línea ${i + 1}`} onClick={() => setF((x) => ({ ...x, lineas: x.lineas.filter((o) => o.clave !== l.clave) }))}><X /></Button>
+                                <Button size="icon" variant="ghost" className="h-11 w-11 lg:h-8 lg:w-8" aria-label={`Subir la línea ${i + 1}`} disabled={i === 0} onClick={() => mover(i, -1)}><ArrowUp /></Button>
+                                <Button size="icon" variant="ghost" className="h-11 w-11 lg:h-8 lg:w-8" aria-label={`Bajar la línea ${i + 1}`} disabled={i === f.lineas.length - 1} onClick={() => mover(i, 1)}><ArrowDown /></Button>
+                                <Button size="icon" variant="ghost" className="h-11 w-11 text-destructive lg:h-8 lg:w-8" aria-label={`Quitar la línea ${i + 1}`} onClick={() => setF((x) => ({ ...x, lineas: x.lineas.filter((o) => o.clave !== l.clave) }))}><X /></Button>
                               </div>
                             </td>
                           </tr>
                         ) : (
-                          <tr key={l.clave} className="align-top">
-                            <td className="px-2 py-1.5 text-xs text-muted-foreground">{l.codigo}</td>
-                            <td className="whitespace-pre-line px-2 py-1.5">{l.descripcion}</td>
-                            {medidas && <td className="px-2 py-1.5">{[l.alto, l.ancho].filter(Boolean).join(" × ")}</td>}
-                            <td className="px-2 py-1.5 text-right tabular-nums">{cantidad(leerNumero(l.cantidad))}</td>
-                            <td className="px-2 py-1.5 text-right tabular-nums">{cantidad(leerNumero(l.precio))}</td>
-                            <td className="px-2 py-1.5 text-right tabular-nums">{[leerNumero(l.dto1), l.dto2, l.dto3].filter(Boolean).map((x) => cantidad(x, 2)).join(" + ")}</td>
-                            <td className="px-2 py-1.5 text-right tabular-nums">{cantidad(l.iva_pct, 2)} %</td>
-                            <td className="px-2 py-1.5 text-right tabular-nums">{importe(imp)}</td>
+                          <tr key={l.clave} className={fila}>
+                            <td className={td("col-span-6", "order-2", "p-0 text-xs text-muted-foreground lg:px-2 lg:py-1.5")}>{l.codigo}</td>
+                            <td className={td("col-span-6", "order-1", "whitespace-pre-line p-0 lg:px-2 lg:py-1.5")}>{l.descripcion}</td>
+                            {medidas && <td className={td("col-span-6", "order-3", "p-0 lg:px-2 lg:py-1.5")}>{[l.alto, l.ancho].filter(Boolean).join(" × ")}</td>}
+                            <td className={td("col-span-2", "order-4", "p-0 tabular-nums lg:px-2 lg:py-1.5 lg:text-right")}>{rotulo("Cantidad")}{cantidad(leerNumero(l.cantidad))}</td>
+                            <td className={td("col-span-2", "order-5", "p-0 tabular-nums lg:px-2 lg:py-1.5 lg:text-right")}>{rotulo("Precio")}{cantidad(leerNumero(l.precio))}</td>
+                            <td className={td("col-span-2", "order-6", "p-0 tabular-nums lg:px-2 lg:py-1.5 lg:text-right")}>{rotulo("Dto. %")}{[leerNumero(l.dto1), l.dto2, l.dto3].filter(Boolean).map((x) => cantidad(x, 2)).join(" + ") || <span className="lg:hidden">—</span>}</td>
+                            <td className={td("col-span-2", "order-7", "p-0 tabular-nums lg:px-2 lg:py-1.5 lg:text-right")}>{rotulo("IVA")}{cantidad(l.iva_pct, 2)} %</td>
+                            <td className={td("col-span-4", "order-8", "p-0 text-right font-medium tabular-nums lg:px-2 lg:py-1.5 lg:font-normal")}>{rotulo("Importe")}{importe(imp)}</td>
                           </tr>
                         );
                       })}
@@ -583,10 +593,12 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
               )}
 
               {/* ── Acciones ── */}
-              <div className="sticky bottom-0 z-10 -mx-3 -mb-3 flex flex-wrap items-center gap-2 border-t bg-card px-3 py-2 sm:-mx-5 sm:-mb-5 sm:px-5">
-                {d && abierto && <Button variant="ghost" className="text-destructive" onClick={borrarDocumento} disabled={trabajando}><Trash2 />Borrar</Button>}
-                {d && <Button variant="outline" onClick={() => pdf(false)} disabled={trabajando}><Eye />Ver PDF</Button>}
-                {d && <Button variant="outline" onClick={() => pdf(true)} disabled={trabajando}><Download />Descargar</Button>}
+              {/* Pegada al borde de abajo del diálogo: el `-bottom-*` compensa su relleno (si no, se ve contenido por debajo).
+                  En el móvil, Borrar, Ver PDF y Descargar van solo con icono para que la barra no se coma la pantalla. */}
+              <div className="sticky -bottom-3 z-10 -mx-3 -mb-3 flex flex-wrap items-center gap-2 border-t bg-card px-3 py-2 sm:-bottom-5 sm:-mx-5 sm:-mb-5 sm:px-5">
+                {d && abierto && <Button variant="ghost" className="text-destructive" aria-label="Borrar" onClick={borrarDocumento} disabled={trabajando}><Trash2 /><span className="hidden sm:inline">Borrar</span></Button>}
+                {d && <Button variant="outline" aria-label="Ver PDF" onClick={() => pdf(false)} disabled={trabajando}><Eye /><span className="hidden sm:inline">Ver PDF</span></Button>}
+                {d && <Button variant="outline" aria-label="Descargar el PDF" onClick={() => pdf(true)} disabled={trabajando}><Download /><span className="hidden sm:inline">Descargar</span></Button>}
                 <span className="ml-auto" aria-hidden="true" />
                 {d && puedeEditar && tipo === "presupuesto" && <Button variant="outline" onClick={() => pasarA("albaran")} disabled={trabajando}><Copy />Pasar a albarán</Button>}
                 {d && puedeEditar && tipo === "presupuesto" && <Button variant="outline" onClick={() => pasarA("factura")} disabled={trabajando}><FileText />Pasar a factura</Button>}

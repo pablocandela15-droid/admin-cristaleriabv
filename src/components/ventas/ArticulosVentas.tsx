@@ -54,26 +54,28 @@ export function ArticulosVentas({ puedeEditar }: { puedeEditar: boolean }) {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-28">Código</TableHead>
+                  {/* En el móvil solo la descripción (con el código debajo) y el precio (sin scroll horizontal). */}
+                  <TableHead className="hidden w-28 md:table-cell">Código</TableHead>
                   <TableHead>Descripción</TableHead>
-                  <TableHead>Familia</TableHead>
-                  <TableHead className="text-right">Coste</TableHead>
+                  <TableHead className="hidden md:table-cell">Familia</TableHead>
+                  <TableHead className="hidden text-right md:table-cell">Coste</TableHead>
                   <TableHead className="text-right">Precio</TableHead>
-                  <TableHead className="text-right">Stock</TableHead>
+                  <TableHead className="hidden text-right md:table-cell">Stock</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filas.map((a) => (
                   <TableRow key={a.id} className={a.activo ? "cursor-pointer" : "cursor-pointer opacity-60"} onClick={() => setEditar(a)}>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{a.codigo}</TableCell>
-                    <TableCell className="max-w-[380px]">
+                    <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">{a.codigo}</TableCell>
+                    <TableCell className="w-full max-w-0">
                       <button type="button" className="block max-w-full truncate text-left font-medium underline-offset-2 hover:underline" onClick={(e) => { e.stopPropagation(); setEditar(a); }}>{a.descripcion}</button>
+                      <span className="block truncate text-xs text-muted-foreground md:hidden">{[a.codigo, nombreFamilia(a.familia_id)].filter(Boolean).join(" · ")}</span>
                       {!a.activo && <Etiqueta tono="gris">Desactivado</Etiqueta>}
                     </TableCell>
-                    <TableCell>{nombreFamilia(a.familia_id) || "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{a.coste ? euros(a.coste) : "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{euros(a.precio)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{a.controla_stock ? cantidad(a.stock) : "—"}</TableCell>
+                    <TableCell className="hidden md:table-cell">{nombreFamilia(a.familia_id) || "—"}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums md:table-cell">{a.coste ? euros(a.coste) : "—"}</TableCell>
+                    <TableCell className="whitespace-nowrap text-right tabular-nums">{euros(a.precio)}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums md:table-cell">{a.controla_stock ? cantidad(a.stock) : "—"}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

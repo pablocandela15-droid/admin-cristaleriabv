@@ -72,7 +72,7 @@ export const medidas = (l: Pick<LineaVenta, "alto" | "ancho">): string =>
 
 export async function crearPdfDocumento({ documento: d, lineas, config, formaPago, rectificada }: DatosPdf): Promise<jsPDF> {
   const { jsPDF: JsPDF } = await import("jspdf");
-  const doc = new JsPDF({ unit: "mm", format: "a4" });
+  const doc = new JsPDF({ unit: "mm", format: "a4", compress: true });
   const [regular, negrita, logo] = await Promise.all([base64("/branding/fonts/DejaVuSans.ttf"), base64("/branding/fonts/DejaVuSans-Bold.ttf"), logotipoPng()]);
   doc.addFileToVFS("DejaVuSans.ttf", regular);
   doc.addFont("DejaVuSans.ttf", "Ventas", "normal");

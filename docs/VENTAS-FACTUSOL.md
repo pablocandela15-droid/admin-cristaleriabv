@@ -110,24 +110,26 @@ Decisiones tomadas:
 - Durante la importación no se escribe en el registro de auditoría del panel, para no generar decenas de miles de apuntes.
 - Los documentos del panel se numeran `A-2026-0001`; los de Factusol conservan su serie y número (`1-000123`).
 
-## 7. Estado del trabajo a 10/12/2026, 8:30
+## 7. Estado del trabajo (primera fase, 10/12/2026)
 
-Todo está en la copia de trabajo del repositorio `admin-cristaleriabv`, rama `claude/project-thread-28swdo`, **sin subir ni publicar todavía**.
+La primera fase está hecha: módulo **Ventas** en `/ventas`, sección de permisos `ventas`.
 
-Hecho y probado:
+- **Base de datos:** `supabase/migrations/20261210100000_ventas.sql` y su vuelta atrás en `supabase/rollbacks/`. Prueba `scripts/test-ventas.mjs` (118 comprobaciones), dentro de `npm run test:nucleo:db`.
+- **Cálculos e importador:** `src/lib/ventas/` (`tipos.ts`, `calculos.ts`, `factusol.ts`, `leerMdb.ts`, `sinCifrado.ts`), con sus pruebas en `__tests__/` y un `.mdb` de pruebas con datos inventados (lo genera `scripts/ventas/GenerarMdbPrueba.java`).
+- **Acceso a datos:** `src/hooks/useVentas.ts`.
+- **Pantallas:** `src/pages/Ventas.tsx` y `src/components/ventas/`: listas de presupuestos, albaranes y facturas, editor de documentos con cobros, clientes, artículos con familias, ajustes (empresa, IVA, series, formas de pago) e importación de Factusol.
+- **PDF** de presupuesto, albarán y factura: `src/lib/ventas/pdfDocumento.ts`.
 
-- Base de datos: `supabase/migrations/20261210100000_ventas.sql` y su vuelta atrás en `supabase/rollbacks/`. Prueba `scripts/test-ventas.mjs` con 118 comprobaciones en verde.
-- Cálculos e importador: `src/lib/ventas/` (`tipos.ts`, `calculos.ts`, `factusol.ts`, `leerMdb.ts`), con 27 pruebas en verde y un `.mdb` de pruebas con datos inventados.
-- Acceso a datos: `src/hooks/useVentas.ts`.
-- Pantallas ya escritas: listas de documentos y de clientes, ficha de cliente y editor de documentos (`src/components/ventas/`).
-- PDF de presupuesto, albarán y factura escrito (`src/lib/ventas/pdfDocumento.ts`), pendiente de verlo con datos.
+Cómo se importa: en Ventas › Ajustes › Importar de Factusol se elige **la carpeta de Factusol entera o una copia suya** (o los `.MDB` sueltos). De todo lo que trae la carpeta, `ficherosDeEjercicio` se queda con los `Datos\EEEAAAA.MDB` de una empresa (la que tiene más ejercicios; si hay varias se puede cambiar) y no lee nada más. El año de cada fichero lo da su nombre. Los ficheros se leen en el navegador y al panel viajan los datos convertidos, por bloques: fichas, documentos de cada año y, al final, el rastro entre documentos.
 
-Pendiente:
+Comprobado a mano el 10/12/2026 en Chromium, con datos inventados: lectura del `.MDB` con el build de producción, importación de una carpeta, alta de una factura, emisión, cobro y rectificativa contra la base de pruebas, PDF de los tres tipos de documento, y ninguna pantalla con scroll horizontal entre 320 y 1440 px.
 
-- Pantallas de cobros, artículos, ajustes e importación de Factusol, y la página `/ventas`.
-- Dar de alta el módulo en el menú y en los permisos del panel.
-- Comprobar en un navegador real la lectura del `.MDB` y el aspecto del PDF.
-- Pasar todas las pruebas, publicar en producción con una release y aplicar la migración en Supabase.
+Dos cosas que conviene saber al tocar esto:
+
+- `mdb-reader` trae `browserify-aes` y `create-hash` para bases cifradas, y en el navegador rompen al cargarse («process is not defined»). `vite.config.ts` las cambia por `src/lib/ventas/sinCifrado.ts`. Los `.MDB` de Factusol no van cifrados.
+- Las listas y las líneas del editor cambian de tabla a ficha por debajo de `sm`, `md` o `lg`; la celda principal lleva `w-full max-w-0` para que la tabla nunca sea más ancha que la página.
+
+Fuera de esta fase (ver la sección 6): compras y proveedores de Factusol, pedidos, recibos y remesas, stock por almacén, TPV, y el envío a Verifactu.
 
 ## 8. Preguntas abiertas para Pablo
 
