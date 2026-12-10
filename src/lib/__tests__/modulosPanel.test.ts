@@ -114,7 +114,7 @@ describe("forma del catálogo", () => {
   });
 
   it("el menú lateral, en el orden de siempre", () => {
-    expect(MODULOS_MENU.map((m) => m.nombre)).toEqual(["Dashboard", "Proyectos", "Ventas", "Web", "Visitas técnicas", "Newsletter", "Usuarios", "Nueva petición", "Ayuda"]);
+    expect(MODULOS_MENU.map((m) => m.nombre)).toEqual(["Dashboard", "Proyectos", "FactuGlass", "Web", "Visitas técnicas", "Newsletter", "Usuarios", "Nueva petición", "Ayuda"]);
   });
 
   it("Facturas es del Super Admin (09/12/2026): fuera del catálogo; /facturas redirige a /super-admin/facturas", () => {

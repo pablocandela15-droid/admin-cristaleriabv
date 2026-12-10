@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.46.0] - 2026-12-10
+
+Objetivo: El módulo Ventas pasa a llamarse FactuGlass
+
+### Añadido
+- Ventas: el módulo pasa a llamarse FactuGlass ([9cee775](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/9cee775a109fa7c8b5abac18b85ccc7b3f97006c))
+
 ## [1.45.0] - 2026-12-10
 
 Objetivo: Ventas: presupuestos, albaranes, facturas y cobros en el panel, con importación de la carpeta de Factusol

@@ -42,7 +42,7 @@ describe("SECCIONES_CONFIGURABLES", () => {
     expect(SECCIONES_CONFIGURABLES.map((s) => [s.key, s.label])).toEqual([
       ["dashboard", "Dashboard"],
       ["proyectos", "Proyectos"],
-      ["ventas", "Ventas"],
+      ["ventas", "FactuGlass"],
       ["web_fotos", "Web · Fotos"],
       ["web_tarifas", "Web · Tarifas"],
       ["web_contenido", "Web · Contenido"],
