@@ -71,13 +71,18 @@ export interface ModeloAsistente {
   /** Dólares por millón de tokens (entrada / salida), de ia_precios. */
   entrada: number;
   salida: number;
-  /** Los gpt-5 razonan un poco antes de responder (tokens de salida extra). */
+  /** Los gpt-5 y los de Claude razonan un poco antes de responder (tokens de salida extra). */
   razona: boolean;
 }
 
-/** Modelos «mini» y baratos de OpenAI que tienen sentido para un chat de web. El primero es el recomendado. */
+/**
+ * Modelos que tienen sentido para un chat de web. El primero es el recomendado. Los de Claude necesitan la clave
+ * de Claude (secreto ANTHROPIC_API_KEY): sin ella, el asistente responde con GPT-5.4 mini.
+ */
 export const MODELOS_ASISTENTE: ModeloAsistente[] = [
-  { id: "gpt-5.4-mini", nombre: "GPT-5.4 mini", nota: "Recomendado: el «mini» más reciente, buen equilibrio entre calidad y precio.", entrada: 0.25, salida: 2, razona: true },
+  { id: "claude-sonnet-5-5", nombre: "Claude Sonnet 5.5", nota: "Recomendado: el de Claude que mejor conversa y sigue las instrucciones.", entrada: 2, salida: 10, razona: true },
+  { id: "claude-haiku-5-5", nombre: "Claude Haiku 5.5", nota: "El más barato y rápido de Claude; suficiente para preguntas sencillas.", entrada: 0.1, salida: 0.5, razona: true },
+  { id: "gpt-5.4-mini", nombre: "GPT-5.4 mini", nota: "De OpenAI: el «mini» más reciente, buen equilibrio entre calidad y precio.", entrada: 0.25, salida: 2, razona: true },
   { id: "gpt-5.4-nano", nombre: "GPT-5.4 nano", nota: "Aún más barato y rápido; algo menos fino con preguntas raras.", entrada: 0.2, salida: 1.25, razona: true },
   { id: "gpt-4.1-mini", nombre: "GPT-4.1 mini", nota: "Generación anterior, sin razonamiento: responde muy rápido.", entrada: 0.4, salida: 1.6, razona: false },
   { id: "gpt-4o-mini", nombre: "GPT-4o mini", nota: "El clásico más barato; correcto para preguntas sencillas.", entrada: 0.15, salida: 0.6, razona: false },
@@ -96,7 +101,7 @@ export const LIMITES = {
 
 /**
  * Coste orientativo (USD) de 1.000 preguntas: ~3.500 tokens de entrada (reglas, datos del negocio y la conversación)
- * y ~150 de respuesta (+ ~250 de razonamiento en los gpt-5). Es una estimación: el gasto real sale en Costes.
+ * y ~150 de respuesta (+ ~250 de razonamiento en los gpt-5 y en los de Claude). Es una estimación: el gasto real sale en Costes.
  */
 export function costePorMil(m: Pick<ModeloAsistente, "entrada" | "salida" | "razona">): number {
   const salida = 150 + (m.razona ? 250 : 0);

@@ -65,8 +65,8 @@ export function ConfiguracionNewsletter({ puedeEditar }: { puedeEditar: boolean 
       texto: `Para las estadísticas y las bajas automáticas (rebotes y spam). En Resend › Webhooks, añade la dirección ${estado?.url_webhook ?? "…/functions/v1/resend-webhook"} y guarda su «Signing secret» como secreto de Supabase.`,
     },
     {
-      clave: "ia", titulo: "IA para «Crear con IA» (OPENAI_API_KEY)", ok: estado ? estado.configurado.ia : null, opcional: true,
-      texto: "La misma clave de OpenAI que usa el resto del panel. Sin ella, «Crear con IA» sale desactivado.",
+      clave: "ia", titulo: "IA para «Crear con IA» (ANTHROPIC_API_KEY)", ok: estado ? estado.configurado.ia : null, opcional: true,
+      texto: "La misma clave de IA que usa el resto del panel (la de Claude, ANTHROPIC_API_KEY; o la de OpenAI). Sin ella, «Crear con IA» sale desactivado.",
     },
     {
       clave: "cron", titulo: "Tareas programadas (Vault y OCR_TRABAJOS_SECRET)", ok: estado ? estado.configurado.cron_secret : null, opcional: true,

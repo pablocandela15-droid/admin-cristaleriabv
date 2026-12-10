@@ -250,7 +250,7 @@ describe("Super Admin › Servicios · pestañas y URL", () => {
     pintar("/super-admin/costes");
     await waitFor(() => expect(ubicacion()).toBe("/super-admin/servicios?tab=costes"));
     expect(pestana("Costes")).toHaveAttribute("aria-selected", "true");
-    expect(await screen.findByRole("region", { name: "Inteligencia artificial (OpenAI)" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Inteligencia artificial (Claude y OpenAI)" })).toBeInTheDocument();
   });
 
   it("App.tsx redirige la ruta vieja y ya no carga la página Costes", () => {
@@ -560,7 +560,7 @@ describe("Super Admin › Servicios › Costes", () => {
     expect(within(bloque).getByText(/no tiene precio apuntado: Loading/)).toBeInTheDocument();
     expect(t(within(bloque).getByText(/Lo que se paga en dólares/).textContent)).toContain("1 US$ = 0,9000 € (se cambia en «Configurar»)");
     // La IA (lo que era la pantalla Costes), con su tope, «Sincronizar ahora» y «Detalles».
-    const ia = screen.getByRole("region", { name: "Inteligencia artificial (OpenAI)" });
+    const ia = screen.getByRole("region", { name: "Inteligencia artificial (Claude y OpenAI)" });
     expect(within(ia).getByTestId("boton-sincronizar")).toBeInTheDocument();
     expect(within(ia).getByTestId("boton-detalles")).toBeInTheDocument();
     expect(await within(ia).findByTestId("kpi-ia-mes")).toBeInTheDocument();
@@ -950,6 +950,6 @@ describe("Super Admin › Servicios · sin migraciones o con fallos", () => {
     expect(h.invoke).not.toHaveBeenCalled();
     abrirPestana("Costes");
     expect(await screen.findByText(/Falta aplicar en Supabase la migración de Servicios/)).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Inteligencia artificial (OpenAI)" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Inteligencia artificial (Claude y OpenAI)" })).toBeInTheDocument();
   });
 });

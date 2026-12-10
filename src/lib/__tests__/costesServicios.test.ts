@@ -284,7 +284,9 @@ describe("cuadre con la factura de OpenAI", () => {
   it("normaliza lo que devuelve la RPC (numeric como texto) y descarta lo que no es un cuadre", async () => {
     const { normalizarCuadreOpenai } = await import("@/lib/costesServicios");
     expect(normalizarCuadreOpenai({ dias: 16, ultimo_dia: "2026-11-16", real_usd: "5.7154", registrado_usd: 4.45 }))
-      .toEqual({ dias: 16, ultimoDia: "2026-11-16", realUsd: 5.7154, registradoUsd: 4.45 });
+      .toEqual({ dias: 16, ultimoDia: "2026-11-16", realUsd: 5.7154, registradoUsd: 4.45, registradoClaudeUsd: 0 });
+    // Con Claude en uso, la base separa lo registrado con sus modelos (lo factura Anthropic).
+    expect(normalizarCuadreOpenai({ dias: 2, ultimo_dia: "2026-12-11", real_usd: 1, registrado_usd: 1, registrado_claude_usd: "0.75" })?.registradoClaudeUsd).toBe(0.75);
     expect(normalizarCuadreOpenai(null)).toBeNull();
     expect(normalizarCuadreOpenai({ dias: 0 })).toBeNull();
   });
@@ -293,7 +295,10 @@ describe("cuadre con la factura de OpenAI", () => {
     const { resumirCuadreOpenai } = await import("@/lib/costesServicios");
     // Noviembre de 2026: 5,72 US$ facturados, 4,45 registrados en producción.
     expect(resumirCuadreOpenai({ dias: 16, ultimoDia: "2026-11-16", realUsd: 5.7154, registradoUsd: 4.45 }, 0.9))
-      .toEqual({ estado: "fuera", realEur: 5.14, registradoEur: 4.01, fueraEur: 1.14, fueraPct: 22 });
+      .toEqual({ estado: "fuera", realEur: 5.14, registradoEur: 4.01, fueraEur: 1.14, fueraPct: 22, claudeEur: 0 });
+    // Lo de Claude no descuadra la factura de OpenAI: se enseña aparte.
+    expect(resumirCuadreOpenai({ dias: 3, ultimoDia: "2026-12-11", realUsd: 2, registradoUsd: 2, registradoClaudeUsd: 1.5 }, 0.9))
+      .toMatchObject({ estado: "cuadra", claudeEur: 1.35 });
     // Diferencias de redondeo de tarifas (céntimos o menos de un 3 %): cuadra.
     expect(resumirCuadreOpenai({ dias: 3, ultimoDia: "2026-11-03", realUsd: 1, registradoUsd: 0.96 }, 1).estado).toBe("cuadra");
     expect(resumirCuadreOpenai({ dias: 3, ultimoDia: "2026-11-03", realUsd: 10, registradoUsd: 10.2 }, 1).estado).toBe("cuadra");

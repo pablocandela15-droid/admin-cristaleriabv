@@ -67,7 +67,7 @@ export function DialogoTextosIA({ abierto, onCerrar, red, formato, servicio, rut
         </DialogHeader>
         {!iaDisponible ? (
           <p className="rounded-md border p-3 text-sm text-muted-foreground" data-testid="rrss-ia-no-disponible">
-            La IA no está disponible: falta configurar la clave de OpenAI (OPENAI_API_KEY) en Supabase. Puedes escribir el texto a mano.
+            La IA no está disponible: falta configurar la clave de la IA (ANTHROPIC_API_KEY) en Supabase. Puedes escribir el texto a mano.
           </p>
         ) : (
           <div className="space-y-3">

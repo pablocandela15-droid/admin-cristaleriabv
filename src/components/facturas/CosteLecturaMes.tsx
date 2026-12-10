@@ -23,7 +23,7 @@ export function CosteLecturaMes({ className }: { className?: string }) {
     <p
       className={cn("flex min-w-0 items-center gap-1.5 text-xs tabular-nums text-muted-foreground", className)}
       data-testid="coste-lectura-mes"
-      title="Lo que ha costado leer las facturas con IA (OpenAI) en los últimos 30 días."
+      title="Lo que ha costado leer las facturas con IA en los últimos 30 días."
     >
       <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span className="truncate">

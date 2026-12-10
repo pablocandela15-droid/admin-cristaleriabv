@@ -167,7 +167,7 @@ export function CreadorNewsletter({ onIrAConfiguracion }: { onIrAConfiguracion?:
                     <span tabIndex={0} aria-describedby="ia-no-disponible">{botonIA}</span>
                   </TooltipTrigger>
                   <TooltipContent id="ia-no-disponible" className="max-w-xs">
-                    {cargandoEstado ? "Comprobando si la IA está disponible…" : "La IA no está disponible: falta la clave de OpenAI (OPENAI_API_KEY) en Supabase."}
+                    {cargandoEstado ? "Comprobando si la IA está disponible…" : "La IA no está disponible: falta la clave de la IA (ANTHROPIC_API_KEY) en Supabase."}
                   </TooltipContent>
                 </Tooltip>
               )}
@@ -175,7 +175,7 @@ export function CreadorNewsletter({ onIrAConfiguracion }: { onIrAConfiguracion?:
             <CardContent className="space-y-4 p-4 pt-2">
               {!cargandoEstado && !iaDisponible && (
                 <p className="text-xs text-muted-foreground" data-testid="newsletter-ia-desactivada">
-                  «Crear con IA» está desactivado: falta la clave de OpenAI (OPENAI_API_KEY) en los secretos de Supabase.
+                  «Crear con IA» está desactivado: falta la clave de la IA (ANTHROPIC_API_KEY) en los secretos de Supabase.
                 </p>
               )}
               <div className="space-y-2" data-tour="newsletter-plantillas">

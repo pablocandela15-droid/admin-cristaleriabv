@@ -51,7 +51,7 @@ describe("PestanaModelos", () => {
     expect(within(ig).getByText(/fijo en el código/)).toBeInTheDocument();
     expect(within(ig).queryByRole("button", { name: "Guardar" })).toBeNull();
 
-    const lista = screen.getByRole("region", { name: /Modelos de la cuenta/ });
+    const lista = screen.getByRole("region", { name: /Modelos de las cuentas de IA/ });
     expect(within(lista).getAllByText("Nuevo").length).toBeGreaterThan(0);
     expect(within(lista).queryByText("dall-e-3")).toBeNull(); // filtro «solo GPT, o y embeddings»
     expect(screen.getByText("barato")).toBeInTheDocument();
