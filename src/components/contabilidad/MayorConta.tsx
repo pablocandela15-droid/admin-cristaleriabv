@@ -5,10 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useMayor, usePuntear } from "@/hooks/useContabilidad";
-import { csv, descargarTexto, saldosAcumulados } from "@/lib/contabilidad/calculos";
+import { csv, saldosAcumulados } from "@/lib/contabilidad/calculos";
 import type { CuentaConta } from "@/lib/contabilidad/tipos";
 import { euros, fechaCorta } from "@/lib/ventas/calculos";
-import { CajaCuenta } from "./comunes";
+import { CajaCuenta, exportarCsvConta } from "./comunes";
 
 const importe = (n: number) => (n ? euros(n) : "");
 
@@ -31,7 +31,7 @@ export function MayorConta({ ejercicio, digitos, cuenta, onCuenta, puedeEditar, 
   const saldoFinal = saldos.length ? saldos[saldos.length - 1] : data?.saldo_anterior ?? 0;
   const deGrupo = cuenta.length > 0 && cuenta.length < digitos;
 
-  const exportar = () => descargarTexto(`mayor-${cuenta}-${ejercicio}.csv`, csv(
+  const exportar = () => exportarCsvConta(`mayor-${cuenta}-${ejercicio}.csv`, csv(
     ["Fecha", "Asiento", ...(deGrupo ? ["Cuenta"] : []), "Concepto", "Documento", "Debe", "Haber", "Saldo"],
     apuntes.map((a, i) => [a.fecha, a.numero, ...(deGrupo ? [a.cuenta] : []), a.concepto, a.documento, a.debe, a.haber, saldos[i]]),
   ));

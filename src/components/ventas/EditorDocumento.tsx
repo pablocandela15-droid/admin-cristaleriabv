@@ -12,7 +12,8 @@ import {
   useGuardarDocumento, useRectificar, type DocumentoGuardar, type DocumentoLista,
 } from "@/hooks/useVentas";
 import { calcularTotales, cantidad, euros, fechaCorta, hoy, importe, importeLinea, ivaDeTipo, vencimientosDe } from "@/lib/ventas/calculos";
-import { abrirPdfDocumento, descargarPdfDocumento } from "@/lib/ventas/pdfDocumento";
+import { abrirPdfDocumento, descargarPdfDocumento, nombreArchivo } from "@/lib/ventas/pdfDocumento";
+import { anotarExportacionVentas } from "@/lib/candadoVentas";
 import {
   CONFIG_VENTAS_POR_DEFECTO, ESTADOS, NOMBRE_TIPO, REGIMENES_IVA, documentoAbierto, numeroDocumento, type Articulo, type ClienteVentas, type DocumentoVenta,
   type LineaVenta, type RegimenIva, type TipoDocumento,
@@ -279,6 +280,7 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
     if (sucio) { toast.error("Guarda los cambios antes de sacar el PDF."); return; }
     const datos = { documento: d, lineas: completo.lineas, config, formaPago: formas.find((x) => x.id === d.forma_pago_id) ?? null, rectificada: completo.rectificada };
     await (descargar ? descargarPdfDocumento(datos) : abrirPdfDocumento(datos));
+    anotarExportacionVentas(`FactuGlass: ${nombreArchivo(d)} (${descargar ? "descargado" : "abierto"})`);
   });
 
   async function cerrar() {

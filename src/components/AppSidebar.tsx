@@ -28,6 +28,8 @@ import { MODULOS_MENU, moduloActivo, tienePermisoModulo } from "@/lib/modulosPan
 import { NEGOCIO } from "@/config/negocio";
 import { Logotipo } from "@/components/marca/Logotipo";
 import { IndicadorSubidasFacturas } from "@/components/facturas/IndicadorSubidasFacturas";
+import { MenuVentas } from "@/components/candado/MenuVentas";
+import { CLAVES_MODULOS_VENTAS } from "@/lib/candadoVentas";
 
 // Las entradas del menú salen del catálogo de módulos (`lib/modulosPanel.ts`, 14/11/2026), en su orden:
 // el mismo que manda en Control del Panel y en las rutas. Cada una se ve si el usuario tiene alguno de
@@ -35,6 +37,8 @@ import { IndicadorSubidasFacturas } from "@/components/facturas/IndicadorSubidas
 // El super admin las ve todas, también las desactivadas, marcadas «Desactivado para el equipo».
 // Lo del Super Admin (Control del Panel, Auditoría, Servicios, Gestor Gasto…) vive en /super-admin.
 // «Avisos» va por la campana del pie del menú y su página /avisos.
+// FactuGlass y ContaGlass no salen sueltos: van dentro del desplegable «Ventas», que pide una contraseña extra
+// (`MenuVentas`, 10/12/2026), en el sitio del primero de los dos.
 const AVISO_DESACTIVADO = "Desactivado para el equipo";
 
 export function AppSidebar() {
@@ -70,12 +74,57 @@ export function AppSidebar() {
   })
     // Facturas ya no está en el menú del equipo: vive en Super Admin › Facturas (09/12/2026).
     .map((modulo) => ({
+    clave: modulo.clave,
     title: modulo.nombre,
     url: modulo.rutas[0],
     icon: modulo.icono,
     conOrigen: modulo.conOrigen,
     desactivado: !moduloActivo(modulo, isEnabled),
   }));
+
+  type Entrada = (typeof visibleItems)[number];
+  const deVentas = visibleItems.filter((item) => CLAVES_MODULOS_VENTAS.includes(item.clave));
+  const entrada = (item: Entrada) => (
+    <SidebarMenuItem key={item.title}>
+      <SidebarMenuButton
+        asChild
+        isActive={isActive(item.url)}
+        tooltip={item.desactivado ? `${item.title} · ${AVISO_DESACTIVADO}` : item.title}
+        className="rounded-lg"
+      >
+        <NavLink
+          to={item.url}
+          state={item.conOrigen && !isActive(item.url) ? { desde: `${currentPath}${location.search}` } : undefined}
+          aria-label={item.desactivado ? `${item.title} (${AVISO_DESACTIVADO.toLocaleLowerCase("es")})` : item.title}
+          data-desactivado={item.desactivado || undefined}
+          // Al acercar el ratón o el dedo, empieza a bajar el fichero de la sección (07/11/2026).
+          onMouseEnter={() => precargarSeccion(item.url)}
+          onTouchStart={() => precargarSeccion(item.url)}
+          onFocus={() => precargarSeccion(item.url)}
+          className={cn(
+            "flex items-center gap-3 rounded-lg hover:bg-sidebar-accent",
+            // Solo lo ve el super admin: atenuado y con su marca (el equipo no lo ve).
+            item.desactivado && "text-sidebar-foreground/60",
+          )}
+        >
+          <item.icon
+            className="h-5 w-5 shrink-0"
+            aria-hidden="true"
+          />
+          <span className="truncate">{item.title}</span>
+          {item.desactivado && (
+            <span
+              aria-hidden="true"
+              title={AVISO_DESACTIVADO}
+              className="ml-auto shrink-0 rounded-full border border-dashed group-data-[collapsible=icon]:hidden border-sidebar-foreground/40 px-1.5 py-px text-[10px] font-medium leading-4"
+            >
+              Desactivado
+            </span>
+          )}
+        </NavLink>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
 
   return (
     <Sidebar collapsible="icon">
@@ -124,47 +173,12 @@ export function AppSidebar() {
           <SidebarGroupLabel>Gestión</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {visibleItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActive(item.url)}
-                    tooltip={item.desactivado ? `${item.title} · ${AVISO_DESACTIVADO}` : item.title}
-                    className="rounded-lg"
-                  >
-                    <NavLink
-                      to={item.url}
-                      state={item.conOrigen && !isActive(item.url) ? { desde: `${currentPath}${location.search}` } : undefined}
-                      aria-label={item.desactivado ? `${item.title} (${AVISO_DESACTIVADO.toLocaleLowerCase("es")})` : item.title}
-                      data-desactivado={item.desactivado || undefined}
-                      // Al acercar el ratón o el dedo, empieza a bajar el fichero de la sección (07/11/2026).
-                      onMouseEnter={() => precargarSeccion(item.url)}
-                      onTouchStart={() => precargarSeccion(item.url)}
-                      onFocus={() => precargarSeccion(item.url)}
-                      className={cn(
-                        "flex items-center gap-3 rounded-lg hover:bg-sidebar-accent",
-                        // Solo lo ve el super admin: atenuado y con su marca (el equipo no lo ve).
-                        item.desactivado && "text-sidebar-foreground/60",
-                      )}
-                    >
-                      <item.icon
-                        className="h-5 w-5 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{item.title}</span>
-                      {item.desactivado && (
-                        <span
-                          aria-hidden="true"
-                          title={AVISO_DESACTIVADO}
-                          className="ml-auto shrink-0 rounded-full border border-dashed group-data-[collapsible=icon]:hidden border-sidebar-foreground/40 px-1.5 py-px text-[10px] font-medium leading-4"
-                        >
-                          Desactivado
-                        </span>
-                      )}
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {visibleItems.map((item) => {
+                if (!CLAVES_MODULOS_VENTAS.includes(item.clave)) return entrada(item);
+                // El desplegable «Ventas» ocupa el sitio del primero de sus módulos.
+                if (item !== deVentas[0]) return null;
+                return <MenuVentas key="ventas-desplegable" items={deVentas} colapsado={isCollapsed} esActiva={isActive} renderPlano={(m) => entrada(m as Entrada)} />;
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
