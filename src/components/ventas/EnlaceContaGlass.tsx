@@ -11,13 +11,14 @@ import type { DocumentoVenta } from "@/lib/ventas/tipos";
  * (y lo abre) o deja pasarla en el momento, con sus cobros. No pinta nada si ContaGlass no está en marcha o si quien
  * mira no puede ni verlo ni editarlo.
  */
-export function EnlaceContaGlass({ documento: d, hayCobros }: { documento: DocumentoVenta; hayCobros: boolean }) {
+export function EnlaceContaGlass({ documento: d }: { documento: DocumentoVenta }) {
   const { canAccess: puedeVer } = useCanAccessSection("contabilidad");
   const { canAccess: puedeEditar } = useCanAccessSection("contabilidad", "edit");
   const { data: config } = useConfigConta(puedeVer);
   const { data: traspasados } = useTraspasados([d.id]);
   const traspasar = useTraspasarFactura();
   const asiento = traspasados?.[d.id];
+  const pendientes = Number(asiento?.cobros_pendientes ?? 0);
 
   if (!asiento && !(puedeEditar && config)) return null;
 
@@ -36,9 +37,11 @@ export function EnlaceContaGlass({ documento: d, hayCobros }: { documento: Docum
       {asiento ? (
         <>
           <span>En ContaGlass: asiento {asiento.numero} de {asiento.ejercicio}.</span>
-          {puedeVer && <Link to={`/contabilidad?asiento=${asiento.asiento_id}`} className="font-medium text-primary underline-offset-2 hover:underline">Ver el asiento</Link>}
-          {puedeEditar && config && hayCobros && (
-            <Button size="sm" variant="outline" className="ml-auto" onClick={pasar} disabled={traspasar.isPending}>Pasar los cobros nuevos</Button>
+          {puedeVer && <Link to={`/contabilidad?asiento=${asiento.asiento_id}`} className="inline-flex items-center font-medium text-primary underline-offset-2 hover:underline pointer-coarse:min-h-11">Ver el asiento</Link>}
+          {puedeEditar && config && pendientes > 0 && (
+            <Button size="sm" variant="outline" className="ml-auto" onClick={pasar} disabled={traspasar.isPending}>
+              {pendientes === 1 ? "Pasar el cobro que falta" : `Pasar los ${pendientes} cobros que faltan`}
+            </Button>
           )}
         </>
       ) : (

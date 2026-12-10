@@ -141,10 +141,10 @@ function registrosIva(filas: Fila[], s: "IVR" | "IVS", libro: LibroIva, asientos
       asiento: asientos.get(`${s === "IVR" ? "R" : "S"}|${n}`) ?? null,
     });
   }
-  if (sinFecha) avisos.push(`${sinFecha} registros del libro de IVA ${libro} no tienen número o fecha y no se traen.`);
+  if (sinFecha) avisos.push(sinFecha === 1 ? `1 registro del libro de IVA ${libro} no tiene número o fecha y no se trae.` : `${sinFecha} registros del libro de IVA ${libro} no tienen número o fecha y no se traen.`);
   // El año del registro manda en el panel: uno con fecha de otro año se guardaría en otro ejercicio.
   const fuera = salida.filter((r) => Number(r.fecha.slice(0, 4)) !== ejercicio).length;
-  if (fuera) avisos.push(`${fuera} registros del libro de IVA ${libro} tienen fecha de otro año: se guardan en el ejercicio de su fecha.`);
+  if (fuera) avisos.push(fuera === 1 ? `1 registro del libro de IVA ${libro} tiene fecha de otro año: se guarda en el ejercicio de su fecha.` : `${fuera} registros del libro de IVA ${libro} tienen fecha de otro año: se guardan en el ejercicio de su fecha.`);
   return salida;
 }
 
@@ -199,14 +199,14 @@ export function convertirContasol(tablas: TablasFactusol, ejercicio: number): Da
     const codigoIva = numero(f.CIVAPU);
     if ((tipoIva === "R" || tipoIva === "S") && codigoIva > 0 && !asientoDeIva.has(`${tipoIva}|${codigoIva}`)) asientoDeIva.set(`${tipoIva}|${codigoIva}`, { diario, fecha: fechaApunte, numero: n });
   }
-  if (rotos) avisos.push(`${rotos} apuntes no tienen fecha, número de asiento o cuenta y no se traen.`);
+  if (rotos) avisos.push(rotos === 1 ? "1 apunte no tiene fecha, número de asiento o cuenta y no se trae." : `${rotos} apuntes no tienen fecha, número de asiento o cuenta y no se traen.`);
   const asientos: AsientoContasol[] = [...porAsiento.values()].map(({ orden, ...a }) => {
     const indices = a.apuntes.map((_, i) => i).sort((x, y) => orden[x] - orden[y] || x - y);
     const apuntes = indices.map((i) => a.apuntes[i]);
     return { ...a, apuntes, concepto: apuntes.find((p) => p.concepto)?.concepto ?? "" };
   }).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.diario - b.diario || a.numero - b.numero);
   const descuadrados = asientos.filter((a) => redondear(a.apuntes.reduce((t, p) => t + p.debe - p.haber, 0)) !== 0).length;
-  if (descuadrados) avisos.push(`${descuadrados} asientos no cuadran en ContaSOL: se traen tal cual.`);
+  if (descuadrados) avisos.push(descuadrados === 1 ? "1 asiento no cuadra en ContaSOL: se trae tal cual." : `${descuadrados} asientos no cuadran en ContaSOL: se traen tal cual.`);
 
   // Dígitos de las auxiliares: los de las cuentas con apuntes (o, sin apuntes, la más larga del plan).
   const digitos = Math.min(Math.max(largos.size ? Math.max(...largos.keys()) : Math.max(0, ...[...cuentas.keys()].map((c) => c.length)), 5), 12);

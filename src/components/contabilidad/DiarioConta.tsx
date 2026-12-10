@@ -34,6 +34,7 @@ export function DiarioConta({ ejercicio, resumen, puedeEditar, onAbrir, onNuevo 
   const filas = data?.filas ?? [];
   useEffect(() => setPagina(0), [texto, origen, desde, hasta, ejercicio]);
   const pendientes = (resumen?.facturas_sin_traspasar ?? 0) + (resumen?.cobros_sin_traspasar ?? 0);
+  const descuadre = resumen?.ejercicios.find((e) => e.ejercicio === ejercicio)?.descuadre ?? 0;
 
   return (
     <div className="space-y-2">
@@ -60,9 +61,9 @@ export function DiarioConta({ ejercicio, resumen, puedeEditar, onAbrir, onNuevo 
           {puedeEditar && <> Pulsa «Traer de FactuGlass».</>}
         </p>
       )}
-      {resumen && resumen.descuadre !== 0 && (
+      {!!descuadre && (
         <p className="rounded-md border border-amber-600/40 bg-amber-500/10 px-3 py-2 text-sm">
-          El diario de {resumen.ejercicio} está descuadrado en {euros(resumen.descuadre)}. Suele venir de asientos importados de ContaSOL que ya no cuadraban allí.
+          El diario de {ejercicio} está descuadrado en {euros(Math.abs(descuadre))}. Suele venir de asientos importados de ContaSOL que ya no cuadraban allí.
         </p>
       )}
 
@@ -89,12 +90,13 @@ export function DiarioConta({ ejercicio, resumen, puedeEditar, onAbrir, onNuevo 
                   <TableRow key={a.id} className="cursor-pointer" onClick={() => onAbrir(a.id)}>
                     <TableCell className="hidden whitespace-nowrap font-medium tabular-nums sm:table-cell">
                       <button type="button" className="underline-offset-2 hover:underline" onClick={(e) => { e.stopPropagation(); onAbrir(a.id); }}>{a.numero}</button>
+                      {a.diario !== 1 && <span className="ml-1 text-xs font-normal text-muted-foreground">diario {a.diario}</span>}
                     </TableCell>
                     <TableCell className="hidden whitespace-nowrap sm:table-cell">{fechaCorta(a.fecha)}</TableCell>
                     <TableCell className="w-full max-w-0">
                       <span className="flex flex-wrap items-baseline gap-x-2 sm:hidden">
                         <span className="font-medium">N.º {a.numero}</span>
-                        <span className="text-xs text-muted-foreground">{fechaCorta(a.fecha)}</span>
+                        <span className="text-xs text-muted-foreground">{fechaCorta(a.fecha)}{a.diario !== 1 ? ` · diario ${a.diario}` : ""}</span>
                       </span>
                       <span className="block truncate">{a.concepto || "Sin concepto"}</span>
                       <span className="mt-1 flex flex-wrap gap-1 md:hidden">{etiquetas(a)}</span>

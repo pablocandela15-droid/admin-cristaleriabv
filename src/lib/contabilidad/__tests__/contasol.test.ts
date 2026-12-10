@@ -126,9 +126,9 @@ describe("convertir", () => {
   it("avisa de lo que no se trae tal cual", () => {
     expect(d.avisos).toEqual([
       "2 apuntes no tienen fecha, número de asiento o cuenta y no se traen.",
-      "1 asientos no cuadran en ContaSOL: se traen tal cual.",
-      "1 registros del libro de IVA repercutido no tienen número o fecha y no se traen.",
-      "1 registros del libro de IVA repercutido tienen fecha de otro año: se guardan en el ejercicio de su fecha.",
+      "1 asiento no cuadra en ContaSOL: se trae tal cual.",
+      "1 registro del libro de IVA repercutido no tiene número o fecha y no se trae.",
+      "1 registro del libro de IVA repercutido tiene fecha de otro año: se guarda en el ejercicio de su fecha.",
     ]);
   });
 

@@ -238,7 +238,7 @@ export function EditorAsiento({ id, config, ejercicios, puedeEditar, onCerrar }:
                   <h3 className="text-sm font-medium">Libro de IVA</h3>
                   {iva ? (
                     <>
-                      <Selector value={iva.libro} disabled={!editable} className="w-auto" onChange={(v) => setIva((x) => x && { ...x, libro: v as LibroIva })}>
+                      <Selector value={iva.libro} disabled={!editable} className="w-auto max-w-full" onChange={(v) => setIva((x) => x && { ...x, libro: v as LibroIva })}>
                         <option value="repercutido">Factura emitida (IVA repercutido)</option>
                         <option value="soportado">Factura recibida (IVA soportado)</option>
                       </Selector>
@@ -324,8 +324,9 @@ export function EditorAsiento({ id, config, ejercicios, puedeEditar, onCerrar }:
             </div>
           )}
 
-        <DialogFooter className="gap-2 sm:justify-between">
-          {asiento && editable ? <Button variant="ghost" className="text-destructive" onClick={borrarAsiento} disabled={borrar.isPending}><Trash2 />Borrar</Button> : <span />}
+        {/* En táctil el pie va pegado al borde de abajo del diálogo: el `-bottom-6` compensa su relleno (si no, se ve contenido por debajo). */}
+        <DialogFooter className="flex-row items-center justify-between gap-2 sm:justify-between pointer-coarse:-mx-6 pointer-coarse:-mb-6 pointer-coarse:-bottom-6 pointer-coarse:border-t pointer-coarse:px-6 pointer-coarse:pb-3">
+          {asiento && editable ? <Button variant="ghost" className="text-destructive" onClick={borrarAsiento} disabled={borrar.isPending}><Trash2 /><span className="hidden sm:inline">Borrar</span><span className="sr-only sm:hidden">Borrar el asiento</span></Button> : <span />}
           <div className="flex gap-2">
             <Button variant="outline" onClick={onCerrar}>{editable ? "Cancelar" : "Cerrar"}</Button>
             {editable && <Button onClick={guardarAsiento} disabled={guardar.isPending || (!!id && isLoading)}>Guardar</Button>}

@@ -280,6 +280,7 @@ igual(totalF2, 111.2, "F2: 100 + 21 de IVA + 5,20 de recargo − 15 de retenció
 await q("insert into public.ventas_cobros (documento_id, fecha, importe) values ($1, '2026-03-05', $2)", [f2, totalF2]);
 
 igual((await uno("select public.conta_resumen() r")).r.facturas_sin_traspasar, 2, "el resumen avisa de 2 facturas sin traspasar");
+ok((await uno("select public.conta_resumen() r")).r.ejercicios.every((e) => Number(e.descuadre) === 0), "y dice que ningún ejercicio está descuadrado");
 await comoUsuario(VENTAS);
 await falla(q("select public.conta_traspasar_ventas('2026-03-01', '2026-03-31')"), /conta_sin_permiso/, "quien solo tiene FactuGlass no traspasa");
 await falla(q("select public.conta_traspasar_factura($1)", [f1]), /conta_sin_permiso/, "ni una factura suelta");
@@ -327,6 +328,7 @@ igual(t, { facturas: 0, cobros: 0, omitidos: [] }, "al repetir el traspaso no se
 await comoUsuario(VENTAS);
 const tras = (await q("select documento_id, ejercicio, numero from public.conta_traspasados($1::uuid[]) order by numero", [[f1, f2, borrador]])).rows;
 igual(tras, [{ documento_id: f1, ejercicio: 2026, numero: 3 }, { documento_id: f2, ejercicio: 2026, numero: 4 }], "FactuGlass sabe qué facturas están traspasadas y a qué asiento");
+igual((await q("select cobros_pendientes from public.conta_traspasados($1::uuid[])", [[f1, f2]])).rows.map((r) => r.cobros_pendientes), [0, 0], "y que no les quedan cobros por pasar");
 await comoUsuario(STAFF);
 igual((await q("select * from public.conta_traspasados($1::uuid[])", [[f1]])).rows, [], "sin ninguna de las dos secciones, no");
 
@@ -369,6 +371,7 @@ const f3 = await factura("2026-05-04", { cliente_id: cli.id, cliente_nombre: "Ca
 await q("insert into public.ventas_cobros (documento_id, fecha, importe) values ($1, '2026-05-05', 60.5)", [f3]);
 t = (await uno("select public.conta_traspasar_ventas('2026-05-01', '2026-05-31', true, false) r")).r;
 igual(t, { facturas: 1, cobros: 0, omitidos: [] }, "se puede traspasar solo las facturas");
+igual((await q("select cobros_pendientes from public.conta_traspasados($1::uuid[])", [[f3]])).rows.map((r) => r.cobros_pendientes), [1], "FactuGlass ve que a esa factura le falta un cobro por pasar");
 igual((await uno("select public.conta_resumen() r")).r.cobros_sin_traspasar, 1, "y el resumen avisa del cobro que falta");
 igual((await uno("select public.conta_traspasar_factura($1) id", [f3])).id, (await asientoDeDoc(f3)).id, "«Pasar a ContaGlass» en la factura pasa también sus cobros");
 igual(await cuenta("select count(*)::int n from public.conta_asientos a join public.ventas_cobros c on c.id = a.ventas_cobro_id where c.documento_id = $1", [f3]), 1, "(su cobro ya tiene asiento)");

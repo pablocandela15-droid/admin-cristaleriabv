@@ -150,7 +150,7 @@ function EjerciciosConta({ ejercicios, puedeEditar }: { ejercicios: EjercicioCon
   return (
     <section className="space-y-3 rounded-md border p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[14rem] flex-1">
           <h3 className="font-medium">Ejercicios</h3>
           <p className="text-sm text-muted-foreground">Cada año se crea solo, de enero a diciembre, al apuntar su primer asiento. Cierra un ejercicio cuando esté presentado para que nadie lo cambie sin querer.</p>
         </div>

@@ -911,9 +911,10 @@ begin
 end;
 $$;
 
--- Qué documentos de FactuGlass están traspasados y a qué asiento (para la marca «Traspasada» de sus listas).
+-- Qué documentos de FactuGlass están traspasados y a qué asiento (para la marca «ContaGlass» de sus listas), y
+-- cuántos cobros suyos faltan por pasar.
 create or replace function public.conta_traspasados(p_documentos uuid[])
-returns table (documento_id uuid, asiento_id uuid, ejercicio smallint, numero integer)
+returns table (documento_id uuid, asiento_id uuid, ejercicio smallint, numero integer, cobros_pendientes integer)
 language plpgsql stable security definer set search_path = public
 as $$
 begin
@@ -921,7 +922,11 @@ begin
     return;
   end if;
   return query
-    select a.ventas_documento_id, a.id, a.ejercicio, a.numero from public.conta_asientos a where a.ventas_documento_id = any(p_documentos);
+    select a.ventas_documento_id, a.id, a.ejercicio, a.numero,
+           (select count(*)::integer from public.ventas_cobros c
+             where c.documento_id = a.ventas_documento_id
+               and not exists (select 1 from public.conta_asientos x where x.ventas_cobro_id = c.id))
+      from public.conta_asientos a where a.ventas_documento_id = any(p_documentos);
 end;
 $$;
 
@@ -978,7 +983,8 @@ begin
                   (select max(e.ejercicio) from public.conta_ejercicios e)) into v_ej;
   return jsonb_build_object(
     'ejercicio', v_ej,
-    'ejercicios', (select coalesce(jsonb_agg(jsonb_build_object('ejercicio', e.ejercicio, 'inicio', e.inicio, 'fin', e.fin, 'cerrado', e.cerrado) order by e.ejercicio desc), '[]'::jsonb)
+    'ejercicios', (select coalesce(jsonb_agg(jsonb_build_object('ejercicio', e.ejercicio, 'inicio', e.inicio, 'fin', e.fin, 'cerrado', e.cerrado,
+                       'descuadre', (select coalesce(sum(a.debe - a.haber), 0) from public.conta_apuntes a where a.ejercicio = e.ejercicio)) order by e.ejercicio desc), '[]'::jsonb)
                      from public.conta_ejercicios e),
     'cuentas', (select count(*) from public.conta_cuentas where auxiliar),
     'asientos', (select count(*) from public.conta_asientos a where a.ejercicio = v_ej),

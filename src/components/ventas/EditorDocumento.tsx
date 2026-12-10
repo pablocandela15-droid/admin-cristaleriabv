@@ -594,7 +594,7 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
               )}
 
               {/* ── Enlace con ContaGlass ── */}
-              {d && tipo === "factura" && d.estado === "emitida" && completo && <EnlaceContaGlass documento={d} hayCobros={completo.cobros.length > 0} />}
+              {d && tipo === "factura" && d.estado === "emitida" && completo && <EnlaceContaGlass documento={d} />}
 
               {/* ── Acciones ── */}
               {/* Pegada al borde de abajo del diálogo: el `-bottom-*` compensa su relleno (si no, se ve contenido por debajo).
