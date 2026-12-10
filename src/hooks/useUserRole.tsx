@@ -41,6 +41,10 @@ export const SECTIONS = [
   // tarifa, presupuestos, albaranes, facturas y cobros. «Ver» consulta y saca los PDF; «Editar» crea, cambia, emite
   // facturas, apunta cobros, cambia los ajustes e importa de Factusol.
   { key: "ventas", label: "FactuGlass" },
+  // ContaGlass (migración 20261210200000_contaglass, página /contabilidad): lo que se hacía en ContaSOL. Plan de
+  // cuentas, diario, mayor, sumas y saldos y libros de IVA. «Ver» consulta; «Editar» crea y cambia asientos y cuentas,
+  // trae las facturas y los cobros de FactuGlass, cambia los ajustes, cierra ejercicios e importa de ContaSOL.
+  { key: "contabilidad", label: "ContaGlass" },
   // Facturas de proveedores con lectura automática (migración 20261121100000_facturas): «Ver» consulta
   // Compras; «Editar» además modifica, verifica, clasifica y sube.
   { key: "facturas", label: "Facturas" },
