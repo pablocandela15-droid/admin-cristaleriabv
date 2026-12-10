@@ -15,10 +15,11 @@ import {
 const ver = (...secciones: string[]) => secciones.map((section_key) => ({ section_key, can_view: true, can_edit: false }));
 
 describe("OPCIONES_INICIO", () => {
-  it("son las entradas del menú, en su orden: Dashboard, Proyectos, Web, Visitas técnicas, Newsletter, Usuarios y Ayuda", () => {
+  it("son las entradas del menú, en su orden: Dashboard, Proyectos, Ventas, Web, Visitas técnicas, Newsletter, Usuarios y Ayuda", () => {
     expect(OPCIONES_INICIO.map((o) => [o.clave, o.ruta])).toEqual([
       ["dashboard", "/dashboard"],
       ["proyectos", "/proyectos"],
+      ["ventas", "/ventas"],
       ["web", "/web"],
       ["visitas", "/visitas"],
       ["newsletter", "/newsletter"],
@@ -68,7 +69,7 @@ describe("opcionesInicio", () => {
   });
 
   it("el super admin las ve todas", () => {
-    expect(opcionesInicio([], true).map((o) => o.clave)).toEqual(["dashboard", "proyectos", "web", "visitas", "newsletter", "usuarios", "ayuda"]);
+    expect(opcionesInicio([], true).map((o) => o.clave)).toEqual(["dashboard", "proyectos", "ventas", "web", "visitas", "newsletter", "usuarios", "ayuda"]);
   });
 });
 

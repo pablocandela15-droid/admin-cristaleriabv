@@ -138,6 +138,7 @@ Pendiente:
 
 ## 9. Otros sitios donde hay información
 
-- En PCSRV1, fuera de `C:\FACTUSOL`: `C:\Users\SRV1\Documents\Factusol_estructura.md` (unos 270 KB), con el esquema columna a columna sin agrupar, incluidos `Terminal.mdb`, `FactusolWeb.mdb` y `FactuSolPedidosWeb.mdb`.
+- En la carpeta de archivos del proyecto de Claude, `contexto/Factusol_estructura.md` (unos 144 KB): la copia detallada del esquema de las cinco bases de datos (`0012026.MDB`, `General.mdb`, `Terminal.mdb`, `FactusolWeb.mdb` y `FactuSolPedidosWeb.mdb`), con las descripciones que Factusol guarda de cada columna, los valores de cada lista y los índices. No contiene ningún dato real.
+- En PCSRV1, fuera de `C:\FACTUSOL`: `C:\Users\SRV1\Documents\Factusol_estructura.md` (unos 270 KB), el original sin abreviar del que sale la copia anterior. Solo está en ese ordenador.
 - En la carpeta del proyecto, `factusol/01…07-*.md`: las notas originales, y `contexto/factusol-y-ventas.md`: este mismo documento con el esquema completo de las 137 tablas.
 - Reglas de trabajo del repositorio: `CLAUDE.md` y `docs/PROCESO-DE-CAMBIOS.md` en `admin-cristaleriabv`.

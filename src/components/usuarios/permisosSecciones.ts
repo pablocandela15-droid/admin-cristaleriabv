@@ -45,6 +45,8 @@ export const AYUDA_EDICION: Record<SeccionConfigurable["key"], string> = {
   dashboard: "sin efecto aquí: con «Ver» se entra en la portada del panel.",
   proyectos:
     "crear y cambiar proyectos y clientes, el presupuesto al cliente, las horas, los viajes y las facturas asignadas, y los ajustes de precios (mano de obra, desplazamiento, mínimo ×2). Con solo «Ver» se consultan proyectos, clientes, costes y beneficio.",
+  ventas:
+    "crear y cambiar clientes, artículos, presupuestos, albaranes y facturas, emitir facturas, apuntar cobros, cambiar los ajustes (datos de la empresa, IVA, series y formas de pago) e importar de Factusol. Con solo «Ver» se consultan los documentos y se sacan sus PDF.",
   web_fotos:
     "subir, ordenar, ocultar y borrar las fotos de cada tipo de trabajo de la web, elegir las del inicio (★) y gestionar los otros books. Con solo «Ver» se consultan.",
   web_tarifas:
