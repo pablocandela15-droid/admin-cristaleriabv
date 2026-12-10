@@ -1,0 +1,143 @@
+# Factusol de la cristalería y módulo «Ventas» del panel: contexto completo
+
+Documento de contexto para cualquier conversación de este proyecto. Reúne todo lo averiguado sobre el Factusol de Cristalería BV y lo decidido y construido para sustituirlo dentro del panel de administración.
+
+- **Escrito:** jueves 10/12/2026, 8:30 (hora de Madrid). Si lees esto más tarde, comprueba el apartado 7 (estado del trabajo) contra el repositorio, porque es lo que antes caduca.
+- **Origen:** lectura en solo lectura del servidor PCSRV1 (`C:\FACTUSOL`) el 10/12/2026 y trabajo en el repositorio `admin-cristaleriabv`.
+- **Qué NO contiene:** ningún dato de clientes, facturas ni importes. Solo estructura (tablas, columnas, tipos, claves) y decisiones de diseño.
+
+## 1. Qué pidió Pablo y qué se decidió
+
+1. Pidió hacer ingeniería inversa de Factusol y tener «una aplicación igual pero para uso y ajuste mío».
+2. Conectó el servidor PCSRV1 (Windows, carpeta `C:\FACTUSOL`) para que se pudiera leer la estructura del programa.
+3. Entre las opciones eligió **«Dentro del panel, por fases»**: el equivalente a Factusol se construye como un módulo del panel de administración (`admin-cristaleriabv`), no como programa aparte.
+4. Primera fase: clientes, artículos con su tarifa, presupuestos, albaranes, facturas y cobros, más la importación de sus datos de Factusol.
+5. El módulo se llama **Ventas** (ruta `/ventas`, sección de permisos `ventas`, tablas `ventas_*`).
+
+«REA» era el repositorio `morluto/rea` que Pablo pidió descargar. Se descargó (queda troceado en la carpeta del proyecto `rea/`) pero al final no hizo falta para este trabajo.
+
+## 2. Límites que puso Pablo (siguen en vigor)
+
+- **PCSRV1 es de solo lectura.** No se modifica, instala ni ejecuta nada dentro de `C:\FACTUSOL`.
+- **Solo estructura, no conclusiones sobre sus datos.** Se analizan tablas y columnas; no se leen ni se comentan las filas de clientes o facturas.
+- Los ficheros copiados para leerlos no se guardan en la carpeta del proyecto ni en GitHub, y nada sale a terceros.
+- Los datos de prueba del código son siempre inventados (el `.mdb` de pruebas se genera con datos falsos).
+- Orden del proyecto: **no enviar nada a staging; todo se publica directamente en producción (`main`)**, siguiendo el proceso de releases del repositorio (PR `release/X.Y.Z → main`, nunca push directo a `main`).
+
+## 3. El programa
+
+- **FactuSOL 2015** de Software DELSOL (`FactuSOL.exe`, versión de archivo 2015.00.0001, 48,6 MB). Programa nativo de 32 bits hecho en Visual Basic 6 con DAO 3.6/Jet. No tiene nada de .NET.
+- Otros ejecutables: Revisiones, Copia de seguridad, Descargas_FactuSol_Web, Gestor de actualizaciones, chkDLLOCX, Limpia, `Datos\Reparador.exe`, `Utiles\LimpiaInst.exe`.
+- Unos 2.600 archivos y 1,1 GB. Lo que más pesa son copias `.bak` (703 MB) y PDF de documentos enviados (`Informes\Envios`, 172 MB).
+- Carpetas: `Ayuda`, `Componentes`, `Datos`, `Fondos`, `HTML`, `img`, `Informes\Envios`, `Modelos`, `pwc` (plantillas de tienda web), `Remesas`, `temp`, `Utiles`, `Descargas`.
+
+## 4. Dónde están los datos
+
+Bases de datos **Access (Jet 4, `.MDB`) sin contraseña**. El nombre es código de empresa (3 cifras) + año. La empresa real es la **001**; la 999 era de prueba.
+
+| Fichero | Qué es |
+|---|---|
+| `Datos\0012026.MDB` … `Datos\0012017.MDB` | Un fichero por ejercicio, de 2017 a 2026 (entre 6,5 y 11,4 MB cada uno). El actual es `0012026.MDB`. |
+| `Datos\General.mdb` | Base general, común a empresas y años: empresas, usuarios, códigos postales, bancos. 28 tablas. |
+| `Datos\Ficheros.mdb`, `Datos\Modelos.mdb` | Las mismas 137 tablas de un ejercicio (plantilla vacía y modelos de impresión). |
+| `Terminal.mdb` (raíz) | 43 tablas temporales o por puesto. |
+| `Datos\FactusolWeb.mdb`, `Datos\FactuSolPedidosWeb.mdb` | Intercambio con la tienda web (17 y 2 tablas). |
+| `Datos\0012020[Conflicto].MDB`, `Terminal[Conflicto].mdb` | Copias en conflicto de sincronización. |
+| `Datos\9992019.MDB`, `Datos\XD12014.mdb` | Empresa de prueba y una base antigua. |
+| `Datos\csi\c1..c7…bak` | Copias rotativas de 7 días. |
+
+**El esquema es idéntico en todos los ejercicios**: 137 tablas con las mismas columnas en el mismo orden (comprobado entre 2017, 2025 y 2026). Hay un solo modelo de datos.
+
+Para copiar «todas las facturas de siempre» basta con copiar los diez ficheros `Datos\001AAAA.MDB` (y `General.mdb` si se quieren los datos generales).
+
+## 5. Cómo está hecho el modelo de datos
+
+- Tablas `F_XXX`. Cada columna se llama con 3 letras + el sufijo de su tabla: en `F_CLI`, `CODCLI`, `NOFCLI`, `NIFCLI`…
+- **Documentos con cabecera y líneas.** La clave de la cabecera es (`TIPxxx` = serie, `CODxxx` = número) y las líneas añaden `POSxxx`.
+
+| Documento | Cabecera | Líneas |
+|---|---|---|
+| Presupuestos | `F_PRE` | `F_LPS` |
+| Pedidos de cliente | `F_PCL` | `F_LPC` |
+| Albaranes | `F_ALB` | `F_LAL` |
+| Facturas emitidas | `F_FAC` | `F_LFA` |
+| Facturas recibidas | `F_FRE` | `F_LFR` |
+| Entradas de género | `F_ENT` | `F_LEN` |
+| Pedidos a proveedor | `F_PPR` | `F_LPP` |
+
+- **Maestros:** `F_CLI` clientes, `F_PRO` proveedores, `F_ART` artículos, `F_FAM` familias, `F_TAR`/`F_LTA` tarifas y sus precios, `F_STO` stock, `F_FPA` formas de pago, `F_AGE` agentes, `F_ALM` almacenes, `F_EMP` empresa.
+- **Cobros:** `F_LCO` cobros de facturas emitidas, `F_LAC` cobros de albaranes, `F_COB` cobros, `F_LPF` pagos de facturas recibidas, `F_REC` recibos.
+- **Trazabilidad:** `F_REF` enlaza cada documento con el que salió de él (presupuesto, pedido, albarán, factura).
+- **Configuración dentro de la base:** `F_AUT` (parámetros del ejercicio: tipos de IVA y de recargo, numeración), `F_CFG` (clave/valor), `F_DOC` (diseños de impresión).
+- **No hay claves ajenas definidas**: la integridad la lleva el programa. Algunas tablas no tienen clave primaria (`F_CFG`, `F_CIN`, `F_REF`, `F_AUT`).
+- **Pie de documento con tres tipos de IVA.** Cada cabecera guarda, para los tipos 1, 2 y 3: neto, descuento, pronto pago, portes, financiación, base, % e importe de IVA, % e importe de recargo; aparte la retención y el total. Hay un cuarto bloque para lo exento.
+
+### Códigos que hay que conocer
+
+| Campo | Valores |
+|---|---|
+| `IVAxxx` de una línea | 0 = IVA 1, 1 = IVA 2, 2 = IVA 3, 3 = exento (los porcentajes reales están en `F_AUT`: `IVA1AUT`…`IVA3AUT`, `REQ1AUT`…`REQ3AUT`) |
+| `TIVxxx` de la cabecera | 0 con IVA, 1 sin IVA, 2 intracomunitario, 3 importación |
+| `ESTFAC` | 0 pendiente, 1 cobro parcial, 2 cobrada, 3 devuelta, 4 anulada |
+| `ESTPRE` | 0 pendiente, 1 aceptado, 2 rechazado, 3 enviado |
+| `ESTALB` | 0 pendiente, 1 facturado |
+| `COBALB` | 0 pendiente, 1 cobrado, 2 cobro parcial |
+| `TIPLCO` | 1 = devolución de un cobro |
+
+El esquema completo, tabla por tabla, está en la carpeta del proyecto (`contexto/factusol-y-ventas.md`), no en este repositorio.
+
+## 6. Cómo se traduce Factusol al panel (módulo Ventas)
+
+| Factusol | Panel |
+|---|---|
+| `F_EMP`, `F_AUT` | `ventas_config` (una fila: datos de empresa, IVA 21/10/4, recargos 5,2/1,4/0,5, series, validez de presupuestos, pies, IBAN) |
+| `F_FPA` | `ventas_formas_pago` (con los días de cada vencimiento) |
+| `F_FAM` | `ventas_familias` |
+| `F_ART` + `F_LTA` + `F_STO` | `ventas_articulos` (precio de la tarifa, coste, tipo de IVA, stock) |
+| `F_CLI` | tabla `clientes` del panel, ampliada (código, nombre comercial, CP, provincia, móvil, forma de pago, régimen de IVA, recargo, retención, descuento, IBAN) |
+| `F_PRE`/`F_LPS`, `F_ALB`/`F_LAL`, `F_FAC`/`F_LFA` | `ventas_documentos` + `ventas_lineas` |
+| `F_LCO`, `F_LAC` | `ventas_cobros` |
+| `F_REF` | `ventas_relaciones` |
+
+Decisiones tomadas:
+
+- **La importación se hace en el navegador de Pablo.** Él elige sus ficheros `.MDB`, la página los lee allí mismo (librería `mdb-reader`) y manda los datos por trozos a su base de datos. Sus datos no pasan por el asistente.
+- La importación se puede repetir sin duplicar nada y no pisa lo creado en el panel.
+- **Lo que llega de Factusol no se puede modificar**: se consulta, se cobra y se imprime.
+- Los clientes de Factusol (son miles) no aparecen en Proyectos salvo que se marque (columna `en_proyectos`), para no llenar esa lista.
+- **Numeración:** presupuestos y albaranes reciben número al guardarse. Las facturas nacen como borrador sin número y lo reciben al emitirse, correlativo y con fechas en orden. Una factura emitida no se cambia ni se borra: se corrige con una rectificativa (serie `R`).
+- Los totales se calculan igual en la base de datos y en la pantalla, con aritmética exacta, agrupando por tipo de IVA.
+- Durante la importación no se escribe en el registro de auditoría del panel, para no generar decenas de miles de apuntes.
+- Los documentos del panel se numeran `A-2026-0001`; los de Factusol conservan su serie y número (`1-000123`).
+
+## 7. Estado del trabajo a 10/12/2026, 8:30
+
+Todo está en la copia de trabajo del repositorio `admin-cristaleriabv`, rama `claude/project-thread-28swdo`, **sin subir ni publicar todavía**.
+
+Hecho y probado:
+
+- Base de datos: `supabase/migrations/20261210100000_ventas.sql` y su vuelta atrás en `supabase/rollbacks/`. Prueba `scripts/test-ventas.mjs` con 118 comprobaciones en verde.
+- Cálculos e importador: `src/lib/ventas/` (`tipos.ts`, `calculos.ts`, `factusol.ts`, `leerMdb.ts`), con 27 pruebas en verde y un `.mdb` de pruebas con datos inventados.
+- Acceso a datos: `src/hooks/useVentas.ts`.
+- Pantallas ya escritas: listas de documentos y de clientes, ficha de cliente y editor de documentos (`src/components/ventas/`).
+- PDF de presupuesto, albarán y factura escrito (`src/lib/ventas/pdfDocumento.ts`), pendiente de verlo con datos.
+
+Pendiente:
+
+- Pantallas de cobros, artículos, ajustes e importación de Factusol, y la página `/ventas`.
+- Dar de alta el módulo en el menú y en los permisos del panel.
+- Comprobar en un navegador real la lectura del `.MDB` y el aspecto del PDF.
+- Pasar todas las pruebas, publicar en producción con una release y aplicar la migración en Supabase.
+
+## 8. Preguntas abiertas para Pablo
+
+- Si calculan la cantidad a partir de alto × ancho (el editor guarda las medidas y ofrece ponerlas como cantidad).
+- Qué series quiere usar en el panel, para que no choquen con las de Factusol.
+- **Verifactu:** en el BOE la obligación sigue en 1/1/2027 para sociedades y 1/7/2027 para autónomos. El 5/10/2026 se anunció un aplazamiento a 2028 que a finales de octubre de 2026 no estaba publicado. Conviene confirmarlo con la gestoría antes de emitir facturas oficiales desde el panel.
+- Cuando termine la lectura, puede apagar el Control remoto en PCSRV1.
+
+## 9. Otros sitios donde hay información
+
+- En PCSRV1, fuera de `C:\FACTUSOL`: `C:\Users\SRV1\Documents\Factusol_estructura.md` (unos 270 KB), con el esquema columna a columna sin agrupar, incluidos `Terminal.mdb`, `FactusolWeb.mdb` y `FactuSolPedidosWeb.mdb`.
+- En la carpeta del proyecto, `factusol/01…07-*.md`: las notas originales, y `contexto/factusol-y-ventas.md`: este mismo documento con el esquema completo de las 137 tablas.
+- Reglas de trabajo del repositorio: `CLAUDE.md` y `docs/PROCESO-DE-CAMBIOS.md` en `admin-cristaleriabv`.
