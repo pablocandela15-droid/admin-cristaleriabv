@@ -513,8 +513,10 @@ export interface CuadreOpenai {
   ultimoDia: string | null;
   /** Lo que OpenAI ha facturado esos días (toda la clave: producción, demo y pruebas). */
   realUsd: number;
-  /** Lo que registraron esos mismos días las funciones de este proyecto. */
+  /** Lo que registraron esos mismos días las funciones de este proyecto con modelos de OpenAI. */
   registradoUsd: number;
+  /** Lo registrado esos días con modelos de Claude: no entra en la factura de OpenAI (0 si la base aún no lo separa). */
+  registradoClaudeUsd?: number;
 }
 
 export function normalizarCuadreOpenai(dato: unknown): CuadreOpenai | null {
@@ -528,6 +530,7 @@ export function normalizarCuadreOpenai(dato: unknown): CuadreOpenai | null {
     ultimoDia: typeof d.ultimo_dia === "string" && /^\d{4}-\d{2}-\d{2}/.test(d.ultimo_dia) ? d.ultimo_dia.slice(0, 10) : null,
     realUsd: real,
     registradoUsd: registrado,
+    registradoClaudeUsd: num(d.registrado_claude_usd) ?? 0,
   };
 }
 
@@ -544,6 +547,8 @@ export interface ResumenCuadre {
   fueraEur: number;
   /** % de la factura que no viene de este proyecto. */
   fueraPct: number | null;
+  /** Lo registrado con Claude esos días (va en la factura de Anthropic, no en la de OpenAI). */
+  claudeEur: number;
 }
 
 /**
@@ -553,7 +558,7 @@ export interface ResumenCuadre {
  * demo y las pruebas de modelos eran casi una cuarta parte de la factura).
  */
 export function resumirCuadreOpenai(c: CuadreOpenai | null, eurPorUsd: number): ResumenCuadre {
-  if (!c || c.dias === 0) return { estado: "sin_datos", realEur: 0, registradoEur: 0, fueraEur: 0, fueraPct: null };
+  if (!c || c.dias === 0) return { estado: "sin_datos", realEur: 0, registradoEur: 0, fueraEur: 0, fueraPct: null, claudeEur: 0 };
   const dif = c.realUsd - c.registradoUsd;
   const margen = Math.max(MARGEN_CUADRE_USD, c.realUsd * MARGEN_CUADRE_PCT);
   return {
@@ -562,6 +567,7 @@ export function resumirCuadreOpenai(c: CuadreOpenai | null, eurPorUsd: number): 
     registradoEur: redondear2(c.registradoUsd * eurPorUsd),
     fueraEur: redondear2(dif * eurPorUsd),
     fueraPct: c.realUsd > 0 ? Math.round((dif / c.realUsd) * 100) : null,
+    claudeEur: redondear2((c.registradoClaudeUsd ?? 0) * eurPorUsd),
   };
 }
 

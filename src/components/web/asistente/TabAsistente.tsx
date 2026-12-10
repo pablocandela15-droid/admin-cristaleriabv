@@ -180,7 +180,7 @@ export function TabAsistente({ puedeEditar }: { puedeEditar: boolean }) {
         <CardContent className="space-y-4">
           <Campo
             id="asis-modelo"
-            etiqueta="Modelo de OpenAI"
+            etiqueta="Modelo de IA"
             ayuda={modelo ? <>{modelo.nota} Unos {formatoDolares(costePorMil(modelo))} cada 1.000 preguntas (orientativo).</> : "Modelo personalizado."}
           >
             <Select value={a.modelo} disabled={dis} onValueChange={(v) => set("modelo", v)}>
@@ -302,7 +302,7 @@ export function TabAsistente({ puedeEditar }: { puedeEditar: boolean }) {
             <Input id="asis-ip" type="number" min={LIMITES.ipHora.min} max={LIMITES.ipHora.max} value={a.max_mensajes_ip_hora} disabled={dis}
               onChange={(e) => set("max_mensajes_ip_hora", Number(e.target.value))} className="w-32" />
           </Campo>
-          <Campo id="asis-gasto" etiqueta="Gasto máximo al mes ($)" ayuda="En dólares, lo que cobra OpenAI. El gasto real sale también en Costes.">
+          <Campo id="asis-gasto" etiqueta="Gasto máximo al mes ($)" ayuda="En dólares, lo que cobra el proveedor de la IA (Claude u OpenAI). El gasto real sale también en Costes.">
             <Input id="asis-gasto" type="number" step="0.5" min={LIMITES.gasto.min} max={LIMITES.gasto.max} value={a.gasto_max_mes_usd} disabled={dis}
               onChange={(e) => set("gasto_max_mes_usd", Number(e.target.value))} className="w-32" />
           </Campo>

@@ -86,8 +86,8 @@ export function useSincronizarModelos() {
       const { data, error } = await supabase.functions.invoke<{ ok: boolean; error?: string } & ResumenSincronizacion>("ia-modelos-openai", {
         body: { accion: "sincronizar" },
       });
-      if (error) throw new Error(await mensajeFuncion(error, "No se pudo leer la lista de OpenAI."));
-      if (!data?.ok) throw new Error(data?.error ?? "No se pudo leer la lista de OpenAI.");
+      if (error) throw new Error(await mensajeFuncion(error, "No se pudo leer la lista de modelos."));
+      if (!data?.ok) throw new Error(data?.error ?? "No se pudo leer la lista de modelos.");
       return data;
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: CLAVE_MODELOS_IA }),

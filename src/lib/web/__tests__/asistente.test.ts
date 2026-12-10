@@ -4,9 +4,12 @@ import { urlFotoChat, vistaMensajeLimite, MODELOS_ASISTENTE, MODELO_RECOMENDADO,
 const BASE: AjustesAsistente = { activo: true, modelo: "gpt-5.4-mini", instrucciones: "Habla de tú.", mensaje_limite: "Dudas: {whatsapp}", max_mensajes_dia: 200, max_mensajes_ip_hora: 20, gasto_max_mes_usd: 5, fotos_fuente: "catalogos", fotos_catalogos: ["a--b"] };
 
 describe("lib/web/asistente", () => {
-  it("el recomendado es el mini más reciente y todos son baratos", () => {
-    expect(MODELO_RECOMENDADO).toBe("gpt-5.4-mini");
-    for (const m of MODELOS_ASISTENTE) expect(costePorMil(m)).toBeLessThan(3);
+  it("el recomendado es Claude Sonnet y ninguno se dispara de precio", () => {
+    expect(MODELO_RECOMENDADO).toBe("claude-sonnet-5-5");
+    // Sonnet: 3.500 de entrada × 2 $ + 400 de salida × 10 $ por millón = 11 $ cada 1.000 preguntas; el resto, menos de 3 $.
+    expect(costePorMil(MODELOS_ASISTENTE[0])).toBeCloseTo(11, 5);
+    for (const m of MODELOS_ASISTENTE.slice(1)) expect(costePorMil(m)).toBeLessThan(3);
+    expect(MODELOS_ASISTENTE.map((m) => m.id)).toContain("gpt-5.4-mini");
   });
 
   it("valida como los CHECK de la base", () => {

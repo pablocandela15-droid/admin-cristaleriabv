@@ -105,8 +105,8 @@ export function CostesIa({ previsionTotalEur }: { previsionTotalEur?: number | n
     <Bloque
       id="costes-ia"
       icono={<Sparkles />}
-      titulo="Inteligencia artificial (OpenAI)"
-      descripcion="Lo que factura OpenAI por proceso, sin IVA, frente al tope del mes. Se sincroniza cada 6 horas."
+      titulo="Inteligencia artificial (Claude y OpenAI)"
+      descripcion="El gasto de IA por proceso, sin IVA, frente al tope del mes. Lo de Claude se calcula con los tokens de cada llamada; lo de OpenAI se sincroniza con su factura cada 6 horas."
       acciones={
         <>
           <BotonSincronizar />

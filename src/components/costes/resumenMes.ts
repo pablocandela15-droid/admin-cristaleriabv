@@ -157,7 +157,7 @@ export function construirResumenMes(args: {
     if (iaEur !== null) {
       partidas.push({
         clave: "ia:estimado",
-        etiqueta: "IA (OpenAI), estimada",
+        etiqueta: "IA (Claude y OpenAI), estimada",
         tipo: "ia",
         mesEur: iaEur,
         anteriorEur: null,

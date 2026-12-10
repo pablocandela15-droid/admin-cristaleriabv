@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { avisosFuncion, formatoPrecio, modeloActual, modelosSeleccionables, motivoNoElegible, normalizarCentro, type FuncionModelo, type ModeloDisponible } from "../modelosIa";
+import {
+  avisosFuncion, esModeloDeChat, formatoPrecio, modeloActual, modelosSeleccionables, motivoNoElegible, normalizarCentro, proveedorModelo,
+  type FuncionModelo, type ModeloDisponible,
+} from "../modelosIa";
 import { rutaDeAviso, TIPO_ICON } from "../avisos";
 
 const disp = (id: string, input: number | null, extra: Partial<ModeloDisponible> = {}): ModeloDisponible => ({
@@ -79,5 +82,27 @@ describe("modelos incompatibles con herramientas (20261107620000)", () => {
     expect(c.funciones.map((f) => f.usa_herramientas)).toEqual([true, false]);
     expect(c.disponibles.map((d) => d.compatible_herramientas)).toEqual([false, null]);
     expect(c.disponibles[0].compatible_motivo).toBe("x");
+  });
+});
+
+describe("modelos de Claude en el centro (10-dic-2026)", () => {
+  it("se pueden elegir como cualquier otro, ordenados por precio", () => {
+    expect(esModeloDeChat("claude-haiku-5-5")).toBe(true);
+    const ids = modelosSeleccionables([disp("claude-sonnet-5-5", 2), disp("gpt-5.4-mini", 0.25), disp("claude-haiku-5-5", 0.1), disp("claude-sin-precio", null)]).map((d) => d.id);
+    expect(ids).toEqual(["claude-haiku-5-5", "gpt-5.4-mini", "claude-sonnet-5-5"]);
+  });
+
+  it("el modelo del código es el primero del texto informativo (el de Claude)", () => {
+    expect(modeloActual(fn({ modelo_codigo: "claude-sonnet-5-5 con la clave de Claude; sin ella, gpt-5.4-mini, en código" })))
+      .toEqual({ modelo: "claude-sonnet-5-5", desdeTabla: false });
+  });
+
+  it("el aviso de modelo retirado dice de qué proveedor es", () => {
+    expect(proveedorModelo("claude-opus-5-5")).toBe("Claude");
+    expect(proveedorModelo("gpt-6-luna")).toBe("OpenAI");
+    expect(avisosFuncion(fn({ modelo: "claude-viejo", modelo_respaldo: "gpt-viejo" }), [])).toEqual([
+      "El modelo claude-viejo ya no está en la cuenta de Claude.",
+      "El respaldo gpt-viejo ya no está en la cuenta de OpenAI.",
+    ]);
   });
 });
