@@ -115,6 +115,8 @@ export function esModeloRazonamiento(modelo: string): boolean {
  * NO temperature; el resto, temperature + max_tokens.
  */
 export function parametrosChat(modelo: string, maxTokens: number, temperatura = 0.2): Record<string, unknown> {
+  // Claude (API de Anthropic, ver _shared/ia): no admite temperature y su razonamiento cuenta dentro del techo.
+  if (/^claude-/i.test(modelo.trim())) return { max_completion_tokens: Math.max(maxTokens * 4, 4096) };
   // GPT-6: las herramientas por Chat Completions exigen reasoning_effort "none".
   if (/^gpt-6/i.test(modelo.trim())) return { reasoning_effort: "none", max_completion_tokens: Math.max(maxTokens * 5, 4000) };
   if (esModeloRazonamiento(modelo)) return { max_completion_tokens: Math.max(maxTokens * 5, 4000) };
@@ -122,11 +124,14 @@ export function parametrosChat(modelo: string, maxTokens: number, temperatura = 
 }
 
 /**
- * ¿El error de OpenAI es por el MODELO (no existe, retirado, sin acceso)? Solo
- * entonces tiene sentido reintentar con el modelo de respaldo.
+ * ¿Tiene sentido reintentar con el modelo de respaldo? Con OpenAI, solo si el
+ * error es por el MODELO (no existe, retirado, sin acceso). Con Claude, ante
+ * cualquier error de su API (clave, saldo, límite, caída): su respaldo es el
+ * modelo de OpenAI de siempre y así la función sigue dando servicio.
  */
 export function esErrorDeModelo(status: number, cuerpo: unknown): boolean {
-  if (status !== 400 && status !== 403 && status !== 404) return false;
   const texto = typeof cuerpo === "string" ? cuerpo : JSON.stringify(cuerpo ?? "");
+  if (status >= 400 && /"proveedor"\s*:\s*"anthropic"/.test(texto)) return true;
+  if (status !== 400 && status !== 403 && status !== 404) return false;
   return /model_not_found|does not exist|do not have access to (the )?model|invalid model|unsupported model|model .*deprecated/i.test(texto);
 }
