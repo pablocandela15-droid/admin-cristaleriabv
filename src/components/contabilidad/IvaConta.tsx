@@ -6,7 +6,8 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { Selector } from "@/components/proyectos/comunes";
 import { Etiqueta } from "@/components/ventas/comunes";
 import { useLibroIva } from "@/hooks/useContabilidad";
-import { csv, descargarTexto, fechasTrimestre } from "@/lib/contabilidad/calculos";
+import { exportarCsvConta } from "./comunes";
+import { csv, fechasTrimestre } from "@/lib/contabilidad/calculos";
 import type { LibroIva, RegistroIva } from "@/lib/contabilidad/tipos";
 import { cantidad, euros, fechaCorta } from "@/lib/ventas/calculos";
 
@@ -51,7 +52,7 @@ export function IvaConta({ ejercicio, onAbrirAsiento }: { ejercicio: number | nu
   const cuotaDeducible = suma((soportado.data ?? []).filter((r) => r.deducible), "cuota");
   const resultado = Math.round((cuotaRepercutida - cuotaDeducible) * 100) / 100;
 
-  const exportar = () => descargarTexto(`iva-${libro}-${ejercicio}${periodo && periodo !== "fechas" ? `-${periodo}T` : ""}.csv`, csv(
+  const exportar = () => exportarCsvConta(`iva-${libro}-${ejercicio}${periodo && periodo !== "fechas" ? `-${periodo}T` : ""}.csv`, csv(
     ["N.º", "Fecha", "Factura", "Nombre", "NIF", "Base", "Cuota de IVA", "Recargo", "Retención", "Total", ...(libro === "soportado" ? ["Deducible"] : [])],
     filas.map((r) => [r.numero, r.fecha, r.factura, r.nombre, r.nif, r.base, r.cuota, r.recargo, r.retencion, r.total, ...(libro === "soportado" ? [r.deducible ? "Sí" : "No"] : [])]),
   ));
