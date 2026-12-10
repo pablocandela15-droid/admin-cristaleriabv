@@ -1,4 +1,4 @@
-# Factusol de la cristalería y módulo «Ventas» del panel: contexto completo
+# Factusol de la cristalería y módulo «FactuGlass» (antes «Ventas») del panel: contexto completo
 
 Documento de contexto para cualquier conversación de este proyecto. Reúne todo lo averiguado sobre el Factusol de Cristalería BV y lo decidido y construido para sustituirlo dentro del panel de administración.
 
@@ -144,3 +144,19 @@ Fuera de esta fase (ver la sección 6): compras y proveedores de Factusol, pedid
 - En PCSRV1, fuera de `C:\FACTUSOL`: `C:\Users\SRV1\Documents\Factusol_estructura.md` (unos 270 KB), el original sin abreviar del que sale la copia anterior. Solo está en ese ordenador.
 - En la carpeta del proyecto, `factusol/01…07-*.md`: las notas originales, y `contexto/factusol-y-ventas.md`: este mismo documento con el esquema completo de las 137 tablas.
 - Reglas de trabajo del repositorio: `CLAUDE.md` y `docs/PROCESO-DE-CAMBIOS.md` en `admin-cristaleriabv`.
+
+## 10. FactuGlass y ContaGlass (pedido de Pablo, 10/12/2026)
+
+Pablo pidió el 10/12/2026 que en la web el módulo se llame **FactuGlass** (lo que hasta la v1.45.0 se llamaba «Ventas») y que el sustituto de ContaSOL se llame **ContaGlass**, «conectados tal y como se conectan esos dos programas en la realidad». Conectará un ordenador con ContaSOL para analizarlo igual que se hizo con Factusol (mismos límites: solo lectura y solo estructura, sección 2).
+
+- **Nombre.** «FactuGlass» es solo el nombre visible (menú, título, permisos). Por dentro todo sigue igual: ruta `/ventas`, sección de permisos `ventas`, tablas y funciones `ventas_*`, carpeta `src/lib/ventas`. No renombrar lo interno sin motivo.
+- **Cómo se enlazan los dos programas de verdad** (ayuda pública de Software DELSOL, artículos C2407 y C949, y la tabla `F_ENL` del propio Factusol):
+  - El enlace se configura una vez (empresa y ejercicio enlazados, dígitos de las cuentas) y el traspaso lo lanza el usuario desde ContaSOL: *Diario › FACTUSOL › Facturas entre fechas / entre números*. No es automático al emitir.
+  - **Facturas emitidas:** un asiento por factura (cliente 430… al debe por el total; ventas 700… al haber por la base; IVA repercutido 477… y recargo; retención 473…) y un registro en el libro de IVA repercutido. Las ventas pueden ir a una sola cuenta, **desglosadas por familia** o **por artículo** (cada familia y cada artículo llevan su cuenta). Opcional: crear efectos a cobrar en Tesorería.
+  - **Facturas recibidas:** lo mismo con proveedores 400…/acreedores 410…, compras 600… e IVA soportado 472….
+  - **Cobros y pagos:** asiento contra la cuenta de caja o banco que tiene asignada cada forma de cobro o de pago (hasta 10).
+  - **Concepto del asiento:** un texto base, el concepto de la ficha del cliente o el principio de su nombre.
+  - Cada documento traspasado queda marcado (`TRAFAC`, `TRACOB`, `TRALCO`, `TRAALB`, `TRAFAB`, `TRALPF`…: «Traspasado a contabilidad») para no pasarlo dos veces.
+- **Lo que Factusol guarda para el enlace** (ya está en la estructura guardada): `F_ENL` (toda la configuración: cuentas raíz de clientes/proveedores/acreedores, IVA, recargo, retenciones, ventas, descuentos, portes, cuentas de cobro y pago 1..10, tipo de desglose, textos de los asientos, carpeta, empresa y ejercicio de ContaSOL); en el cliente `CUECLI`, `PGCCLI` y `CCOCLI`; en el proveedor `CUEPRO`, `CCOPRO` y `CCEPRO`; en la familia `CUEFAM`/`CUCFAM`; en el artículo `NCCART`/`CUCART`; en el banco `CCOBAN`.
+- **Qué falta por saber, y por eso hay que ver ContaSOL:** cómo guarda el plan de cuentas, el diario (asientos y apuntes), los libros de IVA, la tesorería (efectos), los ejercicios y la apertura/cierre, y qué deja escrito el traspaso en su lado. Al conectar: localizar la carpeta de datos (suele ser `…\CONTASOL\Datos`, con un fichero por empresa y ejercicio como en Factusol), sacar la estructura completa y guardarla como se hizo con `Factusol_estructura.md`.
+- **Idea de diseño para ContaGlass** (a confirmar cuando se vea ContaSOL): módulo aparte en el panel (sección de permisos propia), con plan de cuentas, diario, mayor, balance de sumas y saldos y libros de IVA; ajustes del enlace equivalentes a `F_ENL`; y un «Traspasar a ContaGlass» que genere los asientos desde las facturas y los cobros de FactuGlass, los marque como traspasados y permita deshacerlo. En FactuGlass habrá que añadir la cuenta contable al cliente, a la familia, al artículo y a la forma de pago (el importador ya puede traerlas de Factusol).

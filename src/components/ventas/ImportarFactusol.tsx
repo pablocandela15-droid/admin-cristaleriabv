@@ -172,7 +172,7 @@ export function ImportarFactusol({ puedeEditar }: { puedeEditar: boolean }) {
           {(leidos.length > 0 || carpeta) && !ocupado && <Button variant="ghost" onClick={quitarTodo}>Quitar todos</Button>}
           {fase.tipo === "enviando" && <Button variant="ghost" onClick={() => { parar.current = true; }}>Parar</Button>}
         </div>
-      ) : <p className="text-sm text-muted-foreground">Para importar hace falta el permiso «Editar» en Ventas.</p>}
+      ) : <p className="text-sm text-muted-foreground">Para importar hace falta el permiso «Editar» en FactuGlass.</p>}
 
       {carpeta && fase.tipo !== "hecho" && (
         <div className="space-y-1 text-sm" role="status">
