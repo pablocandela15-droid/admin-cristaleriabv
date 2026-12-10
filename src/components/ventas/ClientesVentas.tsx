@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Campo, Selector, leerNumero } from "@/components/proyectos/comunes";
 import { useClientesVentas, useFormasPago, useGuardarClienteVentas } from "@/hooks/useVentas";
+import { useConfigConta } from "@/hooks/useContabilidad";
 import { REGIMENES_IVA, type ClienteVentas, type RegimenIva } from "@/lib/ventas/tipos";
 import { CajaBusqueda, Etiqueta, Paginacion, useRetrasado } from "./comunes";
 
@@ -89,7 +90,10 @@ export function DialogoClienteVentas({ cliente, nombreInicial, puedeEditar, onCe
     regimen_iva: (cliente?.regimen_iva ?? "general") as RegimenIva, recargo_equivalencia: cliente?.recargo_equivalencia ?? false,
     retencion_pct: cliente?.retencion_pct ? String(cliente.retencion_pct) : "", descuento_pct: cliente?.descuento_pct ? String(cliente.descuento_pct) : "",
     iban: cliente?.iban ?? "", notas: cliente?.notas ?? "", activo: cliente?.activo ?? true, en_proyectos: cliente?.en_proyectos ?? true,
+    cuenta_contable: cliente?.cuenta_contable ?? "",
   });
+  /** La cuenta contable solo se enseña si ContaGlass está puesto en la base. */
+  const hayConta = !!useConfigConta().data;
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const texto = (id: string, etiqueta: string, k: keyof typeof f, extra?: { className?: string; tipo?: string; modo?: "tel" | "email" | "decimal" }) => (
     <Campo id={id} etiqueta={etiqueta} className={extra?.className}>
@@ -103,8 +107,11 @@ export function DialogoClienteVentas({ cliente, nombreInicial, puedeEditar, onCe
     const descuento = leerNumero(f.descuento_pct);
     if (retencion < 0 || retencion > 100 || descuento < 0 || descuento > 100) return toast.error("La retención y el descuento van de 0 a 100 %.");
     const o = (v: string) => v.trim() || null;
+    const cuenta = f.cuenta_contable.replace(/\D/g, "");
+    if (cuenta && (cuenta.length < 3 || cuenta.length > 12)) return toast.error("La cuenta contable tiene entre 3 y 12 dígitos.");
     try {
       const c = await guardar.mutateAsync({
+        ...(hayConta ? { cuenta_contable: cuenta || null } : {}),
         id: cliente?.id, nombre: f.nombre.trim(), nombre_comercial: o(f.nombre_comercial), nif: o(f.nif), direccion: o(f.direccion), cp: o(f.cp), poblacion: o(f.poblacion),
         provincia: o(f.provincia), pais: o(f.pais), telefono: o(f.telefono), movil: o(f.movil), email: o(f.email), contacto: o(f.contacto),
         forma_pago_id: f.forma_pago_id || null, regimen_iva: f.regimen_iva, recargo_equivalencia: f.recargo_equivalencia, retencion_pct: retencion, descuento_pct: descuento,
@@ -155,6 +162,11 @@ export function DialogoClienteVentas({ cliente, nombreInicial, puedeEditar, onCe
             {texto("cv-dto", "Descuento habitual (%)", "descuento_pct", { className: "sm:col-span-2", modo: "decimal" })}
             {texto("cv-ret", "Retención IRPF (%)", "retencion_pct", { className: "sm:col-span-2", modo: "decimal" })}
             {texto("cv-iban", "IBAN del cliente", "iban", { className: "sm:col-span-2" })}
+            {hayConta && (
+              <Campo id="cv-cuenta" etiqueta="Cuenta contable (ContaGlass)" className="sm:col-span-3" ayuda="Vacía: se crea sola al pasar su primera factura a la contabilidad.">
+                <Input id="cv-cuenta" inputMode="numeric" maxLength={12} disabled={!puedeEditar} value={f.cuenta_contable} onChange={(e) => set("cuenta_contable")(e.target.value.replace(/\D/g, ""))} />
+              </Campo>
+            )}
             <label className="flex items-center gap-2 text-sm sm:col-span-6">
               <input type="checkbox" disabled={!puedeEditar} checked={f.recargo_equivalencia} onChange={(e) => setF((x) => ({ ...x, recargo_equivalencia: e.target.checked }))} />
               Recargo de equivalencia (comercio minorista)

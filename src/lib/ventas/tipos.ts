@@ -98,6 +98,8 @@ export interface FormaPago {
   efectivo: boolean;
   activo: boolean;
   origen: OrigenDato;
+  /** Cuenta de caja o banco de ContaGlass contra la que se apuntan sus cobros (migración de ContaGlass). */
+  cuenta_cobro?: string | null;
 }
 
 export interface Familia {
@@ -105,6 +107,8 @@ export interface Familia {
   codigo: string;
   descripcion: string;
   origen: OrigenDato;
+  /** Cuenta de ventas de ContaGlass de los artículos de esta familia (migración de ContaGlass). */
+  cuenta_ventas?: string | null;
 }
 
 export interface Articulo {
@@ -126,6 +130,8 @@ export interface Articulo {
   observaciones: string | null;
   activo: boolean;
   origen: OrigenDato;
+  /** Cuenta de ventas de ContaGlass de este artículo (migración de ContaGlass). */
+  cuenta_ventas?: string | null;
 }
 
 /** Cliente con los datos fiscales que añade Ventas. */
@@ -145,6 +151,8 @@ export interface ClienteVentas extends Cliente {
   iban: string | null;
   en_proyectos: boolean;
   importado_de: "factusol" | null;
+  /** Cuenta del cliente en ContaGlass (4300…); vacía, la crea el traspaso (migración de ContaGlass). */
+  cuenta_contable?: string | null;
 }
 
 export interface GrupoIva {

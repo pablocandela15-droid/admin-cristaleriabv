@@ -20,6 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { DialogoClienteVentas } from "./ClientesVentas";
 import { CobrosDocumento } from "./CobrosDocumento";
+import { EnlaceContaGlass } from "./EnlaceContaGlass";
 import { BuscadorConLista, EtiquetaCobro, EtiquetaEstado, Etiqueta } from "./comunes";
 
 // ---------------------------------------------------------------------------
@@ -591,6 +592,9 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
               {d && (tipo === "albaran" || (tipo === "factura" && d.estado === "emitida")) && completo && (
                 <CobrosDocumento documento={d} cobros={completo.cobros} puedeEditar={puedeEditar} />
               )}
+
+              {/* ── Enlace con ContaGlass ── */}
+              {d && tipo === "factura" && d.estado === "emitida" && completo && <EnlaceContaGlass documento={d} hayCobros={completo.cobros.length > 0} />}
 
               {/* ── Acciones ── */}
               {/* Pegada al borde de abajo del diálogo: el `-bottom-*` compensa su relleno (si no, se ve contenido por debajo).
