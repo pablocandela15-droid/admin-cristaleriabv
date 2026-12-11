@@ -7,6 +7,7 @@
 //  el fichero y esto lo traduce. Estructura documentada en la carpeta del
 //  proyecto (factusol/01-resumen-estructura.md y siguientes).
 // ============================================================================
+import { cola, type Cola } from "@/lib/importarPorTandas";
 import type { EstadoCobro, GrupoIva, IvaTipo, RegimenIva, TipoDocumento } from "./tipos";
 
 export type Fila = Record<string, unknown>;
@@ -429,44 +430,40 @@ function pctValido(v: unknown): number {
   return Math.min(Math.max(redondear(numero(v)), 0), 100);
 }
 
-// ─── Envío por bloques ──────────────────────────────────────────────────────
-export interface LoteFactusol {
-  etiqueta: string;
-  carga: Record<string, unknown>;
+// ─── Envío por tandas ───────────────────────────────────────────────────────
+/** Fichas de todos los ejercicios en una sola lista por código: manda la del ejercicio más reciente. */
+function unir<T>(ejercicios: DatosFactusol[], lista: (d: DatosFactusol) => T[], codigo: (x: T) => string | number): T[] {
+  const porCodigo = new Map<string | number, T>();
+  for (const d of ejercicios) for (const x of lista(d)) porCodigo.set(codigo(x), x);
+  return [...porCodigo.values()];
 }
 
-function trozos<T>(lista: T[], tam: number): T[][] {
-  const r: T[][] = [];
-  for (let i = 0; i < lista.length; i += tam) r.push(lista.slice(i, i + tam));
-  return r;
-}
-
-/** Parte los datos en bloques que ventas_importar_factusol traga de una vez, en el orden en que hacen falta. */
-export function trocear(d: DatosFactusol): LoteFactusol[] {
-  const lotes: LoteFactusol[] = [];
-  if (d.formas_pago.length || d.familias.length) lotes.push({ etiqueta: "Formas de pago y familias", carga: { formas_pago: d.formas_pago, familias: d.familias } });
-  trozos(d.articulos, 400).forEach((t, i, todos) => lotes.push({ etiqueta: `Artículos (${i + 1} de ${todos.length})`, carga: { articulos: t } }));
-  trozos(d.clientes, 400).forEach((t, i, todos) => lotes.push({ etiqueta: `Clientes (${i + 1} de ${todos.length})`, carga: { clientes: t } }));
-  // Documentos: bloques de hasta 60 documentos o 700 líneas.
-  const bloques: DocumentoFactusol[][] = [];
-  let actual: DocumentoFactusol[] = [];
-  let lineas = 0;
-  for (const doc of d.documentos) {
-    if (actual.length && (actual.length >= 60 || lineas + doc.lineas.length > 700)) {
-      bloques.push(actual);
-      actual = [];
-      lineas = 0;
-    }
-    actual.push(doc);
-    lineas += doc.lineas.length;
+/**
+ * Lo que se manda a ventas_importar_factusol, en el orden en que hace falta: primero las fichas (una vez, la del
+ * ejercicio más reciente), luego los documentos de cada año y, al final, el rastro entre documentos de todos los años
+ * (un albarán de diciembre se puede facturar en enero: los dos tienen que estar ya). `ejercicios`, del más antiguo al
+ * más reciente. Los tamaños son los de partida: el envío los ajusta según lo que tarde el servidor.
+ */
+export function colasFactusol(ejercicios: DatosFactusol[]): Cola[] {
+  const formas_pago = unir(ejercicios, (d) => d.formas_pago, (x) => x.codigo);
+  const familias = unir(ejercicios, (d) => d.familias, (x) => x.codigo);
+  const relaciones = ejercicios.flatMap((d) => d.relaciones);
+  const colas: Cola[] = [];
+  if (formas_pago.length || familias.length) {
+    colas.push(cola<never>({ etiqueta: "Formas de pago y familias", elementos: [], inicial: 1, maximo: 1, carga: () => ({}), cabecera: { formas_pago, familias } }));
   }
-  if (actual.length) bloques.push(actual);
-  bloques.forEach((t, i) => lotes.push({ etiqueta: `Documentos de ${d.ejercicio} (${i + 1} de ${bloques.length})`, carga: { documentos: t } }));
-  trozos(d.relaciones, 1000).forEach((t) => lotes.push({ etiqueta: `Rastro entre documentos de ${d.ejercicio}`, carga: { relaciones: t } }));
-  return lotes;
+  colas.push(cola<ArticuloFactusol>({ etiqueta: "Artículos", elementos: unir(ejercicios, (d) => d.articulos, (x) => x.codigo), inicial: 150, maximo: 400, carga: (t) => ({ articulos: t }) }));
+  colas.push(cola<ClienteFactusol>({ etiqueta: "Clientes", elementos: unir(ejercicios, (d) => d.clientes, (x) => x.codigo), inicial: 100, maximo: 400, carga: (t) => ({ clientes: t }) }));
+  for (const d of ejercicios) {
+    // Un documento pesa lo que sus líneas y cobros: las tandas van de unas 150 líneas a 700 como mucho.
+    colas.push(cola<DocumentoFactusol>({ etiqueta: `Documentos de ${d.ejercicio}`, elementos: d.documentos, peso: (x) => 2 + x.lineas.length + x.cobros.length,
+      inicial: 150, maximo: 700, carga: (t) => ({ documentos: t }) }));
+  }
+  colas.push(cola<RelacionFactusol>({ etiqueta: "Rastro entre documentos", elementos: relaciones, inicial: 200, maximo: 1000, carga: (t) => ({ relaciones: t }) }));
+  return colas.filter((c) => c.elementos.length > 0 || c.cabecera);
 }
 
-/** Suma de los recuentos que devuelve cada bloque. */
+/** Suma de los recuentos que devuelve cada tanda. */
 export interface ResultadoImportacion {
   formas_pago: number; familias: number; articulos: number; clientes: number; documentos: number; lineas: number; cobros: number;
   relaciones: number; omitidos: number; detalle_omitidos: ClaveDocumento[];

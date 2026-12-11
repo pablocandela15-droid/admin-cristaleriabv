@@ -6,6 +6,7 @@ import {
   type LineaVenta, type ResumenVentas, type TipoDocumento,
 } from "@/lib/ventas/tipos";
 import type { EmpresaFactusol, ResultadoImportacion } from "@/lib/ventas/factusol";
+import { errorDeEnvio, mensajeErrorImportacion } from "@/lib/importarPorTandas";
 import { CLAVE_PROYECTOS } from "@/hooks/useProyectos";
 
 // ---------------------------------------------------------------------------
@@ -485,8 +486,9 @@ export function useBorrarCobro() {
 
 // ─── Importar de Factusol ───────────────────────────────────────────────────
 export async function importarLoteFactusol(carga: Record<string, unknown>): Promise<Partial<ResultadoImportacion>> {
-  const { data, error } = await sb.rpc("ventas_importar_factusol", { p: carga });
-  lanzar(error);
+  const { data, error, status } = await sb.rpc("ventas_importar_factusol", { p: carga });
+  // Con el código del error: el envío por tandas repite solo lo que se corta por tiempo o por la conexión.
+  if (error) throw errorDeEnvio({ ...error, status }, mensajeErrorImportacion(error, mensajeErrorVentas(error)));
   return (data ?? {}) as Partial<ResultadoImportacion>;
 }
 
