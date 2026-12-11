@@ -50,7 +50,6 @@ function ClaveVentas({ hayClave }: { hayClave: boolean }) {
 
   async function guardar(e: FormEvent) {
     e.preventDefault();
-    if (nueva.length < 8) return toast.error("La contraseña necesita al menos 8 caracteres.");
     if (nueva !== repetida) return toast.error("Las dos contraseñas nuevas no coinciden.");
     if (hayClave && !actual) return toast.error("Escribe la contraseña actual.");
     setGuardando(true);
@@ -89,14 +88,14 @@ function ClaveVentas({ hayClave }: { hayClave: boolean }) {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {hayClave && (
           <Campo id="sv-actual" etiqueta="Contraseña actual">
-            <Input id="sv-actual" type="password" autoComplete="off" maxLength={72} value={actual} onChange={(e) => setActual(e.target.value)} />
+            <Input id="sv-actual" type="password" autoComplete="off" maxLength={1000} value={actual} onChange={(e) => setActual(e.target.value)} />
           </Campo>
         )}
-        <Campo id="sv-nueva" etiqueta="Contraseña nueva" ayuda="Al menos 8 caracteres.">
-          <Input id="sv-nueva" type="password" autoComplete="new-password" maxLength={72} value={nueva} onChange={(e) => setNueva(e.target.value)} />
+        <Campo id="sv-nueva" etiqueta="Contraseña nueva" ayuda="La que quieras: cualquier carácter y cualquier largo. Cuanto más larga, más difícil de adivinar.">
+          <Input id="sv-nueva" type="password" autoComplete="new-password" maxLength={1000} value={nueva} onChange={(e) => setNueva(e.target.value)} />
         </Campo>
         <Campo id="sv-repetida" etiqueta="Repetir la nueva">
-          <Input id="sv-repetida" type="password" autoComplete="new-password" maxLength={72} value={repetida} onChange={(e) => setRepetida(e.target.value)} />
+          <Input id="sv-repetida" type="password" autoComplete="new-password" maxLength={1000} value={repetida} onChange={(e) => setRepetida(e.target.value)} />
         </Campo>
       </div>
       <div className="flex flex-wrap items-center gap-2">

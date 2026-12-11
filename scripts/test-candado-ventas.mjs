@@ -1,4 +1,5 @@
-// Candado de «Ventas» (supabase/migrations/20261210300000_candado_ventas.sql) y su vuelta atrás, encima de FactuGlass
+// Candado de «Ventas» (supabase/migrations/20261210300000_candado_ventas.sql y 20261211100000_candado_clave_libre.sql)
+// y sus vueltas atrás, encima de FactuGlass
 // y ContaGlass, contra un Postgres en memoria (PGlite). Nunca toca Supabase. Va dentro de `npm run test:nucleo:db`.
 //
 // Cubre: se aplica dos veces; las tablas son privadas; sin contraseña todo sigue como antes; solo el super admin la
@@ -6,6 +7,9 @@
 // hasta escribirla en ESA sesión: permisos, RLS y funciones de los dos módulos; las demás secciones no cambian; fallos
 // y espera tras cinco seguidos; cierre por inactividad, latido y tope; cierre a mano; cambio y retirada de la
 // contraseña; minutos de inactividad; registro de accesos (quién lo lee y qué apunta); y la vuelta atrás.
+// Del 11/12/2026: la contraseña admite cualquier carácter y cualquier largo (las de más de 72 bytes cuentan enteras), y
+// ninguna función de Ventas, ContaGlass o el candado borra o actualiza sin WHERE (en Supabase, safeupdate lo rechaza
+// en las peticiones del panel y PGlite no la tiene: por eso se mira el texto de las funciones).
 // Las contraseñas de este fichero son inventadas para la prueba.
 import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
@@ -36,6 +40,8 @@ const PREVIAS = await Promise.all([
 ].map(leer));
 const MIGRACION = await leer("supabase/migrations/20261210300000_candado_ventas.sql");
 const ROLLBACK = await leer("supabase/rollbacks/20261210300000_candado_ventas_ROLLBACK.sql");
+const LIBRE = await leer("supabase/migrations/20261211100000_candado_clave_libre.sql");
+const ROLLBACK_LIBRE = await leer("supabase/rollbacks/20261211100000_candado_clave_libre_ROLLBACK.sql");
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;
@@ -96,6 +102,17 @@ await db.exec(adaptar(NUCLEO));
 for (const m of PREVIAS) await aplicar(m);
 await aplicar(MIGRACION);
 await aplicar(MIGRACION);
+await aplicar(LIBRE);
+await aplicar(LIBRE);
+
+// En Supabase las peticiones del panel llevan safeupdate: un DELETE o un UPDATE sin WHERE dentro de una función falla
+// («DELETE requires a WHERE clause», lo que le salió al dueño al poner la contraseña el 11/12/2026).
+const sinWhere = (await q(`select n.nspname || '.' || p.proname f, p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                            where n.nspname in ('public', 'private') and p.proname ~ '^(candado|ventas|conta)_'`)).rows.flatMap(({ f, prosrc }) =>
+  [...prosrc.replace(/--[^\n]*/g, "").matchAll(/\b(?:delete\s+from|update)\s+(?:only\s+)?[a-z_]+\.[a-z_]+\b([^;]*);/gi)]
+    .filter((m) => (/^delete/i.test(m[0]) || /^\s+(?:\w+\s+)?set\b/i.test(m[1])) && !/\bwhere\b/i.test(m[1]))
+    .map((m) => `${f}: ${m[0].replace(/\s+/g, " ").slice(0, 80)}`));
+igual(sinWhere, [], "ninguna función de Ventas, ContaGlass o el candado borra o actualiza sin WHERE");
 
 const TABLAS = ["candado_ventas", "candado_desbloqueos", "candado_accesos"];
 igual(await cuenta("select count(*)::int n from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'private' and relname = any($1) and relrowsecurity", [TABLAS]),
@@ -140,8 +157,26 @@ await falla(q("select * from private.candado_accesos"), /permission denied/, "ni
 await falla(q("select private.candado_abierto()"), /permission denied/, "ni llama a las piezas internas");
 await comoUsuario(SA);
 igual((await estado()).puede_configurar, true, "el super admin puede configurarlo");
-await falla(q("select public.candado_poner_clave('corta')"), /candado_clave_corta/, "una contraseña de menos de 8 caracteres no vale");
-await falla(q("select public.candado_poner_clave($1)", ["x".repeat(73)]), /candado_clave_larga/, "ni una de más de 72");
+await falla(q("select public.candado_poner_clave($1)", ["x".repeat(1001)]), /candado_clave_larga/, "solo hay un tope técnico de 1000 caracteres");
+// Cualquier carácter y cualquier largo (dueño, 11/12/2026). Cada una se pone, abre en otra sesión y se quita.
+const LARGA = "frase larga de prueba, con eñes y acentos: cañón, pingüino… ".repeat(4);
+for (const [clave, que] of [["a", "de un solo carácter"], ["1234", "de cuatro cifras"], ["  con espacios  ", "con espacios delante y detrás"],
+  ["ñÑ áé'\"\\ %_;-- €😀", "con eñes, acentos, comillas, símbolos y emojis"], [LARGA, "de más de 72 bytes"]]) {
+  await comoUsuario(SA);
+  igual((await uno("select public.candado_poner_clave($1) r", [clave])).r, { ok: true }, `vale una contraseña ${que}`);
+  await comoUsuario(SA, otraSesion(SA));
+  igual((await desbloquear(clave + "x")).ok, false, "otra parecida no abre");
+  if (clave === LARGA) {
+    igual((await desbloquear(clave.slice(0, -1))).ok, false, "la larga cuenta entera: sin su último carácter no abre");
+    igual((await desbloquear(clave.slice(0, 40))).ok, false, "ni con solo el principio");
+  } else if (clave.trim() !== clave) igual((await desbloquear(clave.trim())).ok, false, "los espacios cuentan");
+  igual(await desbloquear(clave), { ok: true }, "y ella misma abre");
+  await comoUsuario(SA);
+  igual((await uno("select public.candado_poner_clave('', $1) r", [clave])).r, { ok: true }, "y se quita escribiéndola");
+}
+await comoServidor();
+await db.exec("delete from private.candado_accesos; delete from private.candado_desbloqueos;");
+await comoUsuario(SA);
 igual((await uno("select public.candado_poner_clave($1) r", [CLAVE])).r, { ok: true }, "el super admin la pone");
 await comoServidor();
 const guardada = await uno("select hash, actualizado_por from private.candado_ventas");
@@ -301,6 +336,12 @@ igual(await cuenta("select count(*)::int n from public.audit_log where tabla lik
   "ni la contraseña ni el candado pasan por la auditoría general");
 
 // ─── 11. Vuelta atrás y reaplicación ────────────────────────────────────────
+await db.exec(adaptar(ROLLBACK_LIBRE));
+await comoUsuario(SA);
+await falla(q("select public.candado_poner_clave('corta', $1)", [CLAVE]), /candado_clave_corta/, "la vuelta atrás de la contraseña libre devuelve el mínimo de 8 caracteres");
+igual((await uno("select public.candado_poner_clave($1, $2) r", [CLAVE2, CLAVE])).r, { ok: true }, "y sigue pudiéndose cambiar (el borrado conserva su WHERE)");
+await comoServidor();
+igual(await cuenta("select count(*)::int n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private' and proname = 'candado_entrada'"), 0, "sin la pieza de las contraseñas largas");
 await db.exec(adaptar(ROLLBACK));
 igual(await cuenta("select count(*)::int n from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'private' and relname = any($1)", [TABLAS]), 0, "la vuelta atrás quita las tablas");
 igual(await cuenta("select count(*)::int n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'private') and proname like 'candado\\_%'"), 0, "y las funciones");
@@ -309,6 +350,7 @@ ok(await lee("ventas") && await edita("contabilidad"), "y los dos módulos vuelv
 await comoUsuario(STAFF);
 ok(!(await lee("ventas")) && !(await lee("facturas")), "quien no lo tenía sigue sin él, y Facturas sigue siendo del super admin");
 await aplicar(MIGRACION);
+await aplicar(LIBRE);
 await comoUsuario(EDITA);
 igual(await estado(), { hay_clave: false, abierto: true, minutos: 15, caduca: null, puede_configurar: false }, "se vuelve a aplicar, sin contraseña");
 
