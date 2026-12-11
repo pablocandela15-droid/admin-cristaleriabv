@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.49.2] - 2026-12-11
+
+Objetivo: Que importar de Factusol y de ContaSOL no se corte por tiempo: tandas que se ajustan solas y se repiten, y más margen en la base
+
+### Cambiado
+- Ventas: importar de Factusol y de ContaSOL se cortaba por tiempo; ahora va por tandas que se ajustan solas ([3ad3dae](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/3ad3daeecbf0802a077b881184625fa682d369a1))
+
 ## [1.49.1] - 2026-12-11
 
 Objetivo: Arreglar el error al poner la contraseña extra de «Ventas» y aceptar cualquier contraseña
