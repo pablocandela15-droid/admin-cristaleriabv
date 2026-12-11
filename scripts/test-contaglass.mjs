@@ -34,6 +34,9 @@ const PREVIAS = await Promise.all([
 ].map(leer));
 const MIGRACION = await leer("supabase/migrations/20261210200000_contaglass.sql");
 const ROLLBACK = await leer("supabase/rollbacks/20261210200000_contaglass_ROLLBACK.sql");
+// La importación por tandas (más margen de tiempo y un índice para encontrar el asiento ya importado): va encima.
+const TANDAS = await leer("supabase/migrations/20261211200100_importar_contasol_tandas.sql");
+const ROLLBACK_TANDAS = await leer("supabase/rollbacks/20261211200100_importar_contasol_tandas_ROLLBACK.sql");
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;
@@ -84,6 +87,12 @@ await db.exec(adaptar(NUCLEO));
 for (const m of PREVIAS) await aplicar(m);
 await aplicar(MIGRACION);
 await aplicar(MIGRACION);
+await aplicar(TANDAS);
+await aplicar(TANDAS);
+const margenImportar = async () => (await uno("select array_to_string(proconfig, ',') c from pg_proc where oid = 'public.conta_importar_contasol(jsonb)'::regprocedure")).c;
+ok(/statement_timeout=45s/.test(await margenImportar()) && /search_path=public/.test(await margenImportar()), "importar de ContaSOL tiene 45 segundos (y conserva su search_path)");
+igual((await uno("select indexdef d from pg_indexes where indexname = 'conta_asientos_contasol_idx'")).d.replace(/^.*USING /, ""), "btree (fecha, numero, diario) WHERE (origen = 'contasol'::text)",
+  "y un índice para encontrar el asiento que ya llegó de ContaSOL");
 
 const TABLAS = ["conta_config", "conta_ejercicios", "conta_cuentas", "conta_numeracion", "conta_asientos", "conta_apuntes", "conta_iva"];
 igual(await cuenta("select count(*)::int n from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relname = any($1) and relrowsecurity", [TABLAS]),
@@ -464,6 +473,12 @@ ok(await cuenta("select count(*)::int n from public.audit_log where tabla = 'con
 igual(await cuenta("select count(*)::int n from public.audit_log where tabla in ('conta_apuntes', 'conta_numeracion', 'conta_ejercicios')"), 0, "los apuntes y los contadores no");
 
 // ─── 11. Vuelta atrás y reaplicación ────────────────────────────────────────
+await db.exec(adaptar(ROLLBACK_TANDAS));
+ok(!/statement_timeout/.test(await margenImportar()), "la vuelta atrás de las tandas quita el margen de 45 segundos");
+igual(await cuenta("select count(*)::int n from pg_indexes where indexname = 'conta_asientos_contasol_idx'"), 0, "y el índice");
+await aplicar(TANDAS);
+ok(/statement_timeout=45s/.test(await margenImportar()), "y se vuelve a aplicar");
+await db.exec(adaptar(ROLLBACK_TANDAS));
 await db.exec(adaptar(ROLLBACK));
 igual(await cuenta("select count(*)::int n from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relname = any($1)", [TABLAS]), 0,
   "la vuelta atrás quita todas las tablas");

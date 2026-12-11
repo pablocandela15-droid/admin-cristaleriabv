@@ -6,6 +6,7 @@ import {
   type LibroIva, type Mayor, type RegistroIva, type ResultadoTraspaso, type ResumenConta,
 } from "@/lib/contabilidad/tipos";
 import type { ResultadoContasol } from "@/lib/contabilidad/contasol";
+import { errorDeEnvio, mensajeErrorImportacion } from "@/lib/importarPorTandas";
 import { CLAVE_VENTAS, limpiarBusqueda } from "@/hooks/useVentas";
 
 // ---------------------------------------------------------------------------
@@ -404,7 +405,8 @@ export function useTraspasados(documentos: string[]) {
 
 // ─── Importación de ContaSOL ────────────────────────────────────────────────
 export async function importarLoteContasol(carga: Record<string, unknown>): Promise<Partial<ResultadoContasol>> {
-  const { data, error } = await sb.rpc("conta_importar_contasol", { p: carga });
-  lanzar(error);
+  const { data, error, status } = await sb.rpc("conta_importar_contasol", { p: carga });
+  // Con el código del error: el envío por tandas repite solo lo que se corta por tiempo o por la conexión.
+  if (error) throw errorDeEnvio({ ...error, status }, mensajeErrorImportacion(error, mensajeErrorConta(error)));
   return (data ?? {}) as Partial<ResultadoContasol>;
 }

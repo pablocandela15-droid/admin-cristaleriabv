@@ -14,6 +14,16 @@ import { supabase } from "@/integrations/supabase/client";
 // ---------------------------------------------------------------------------
 const sb = supabase as unknown as SupabaseClient;
 
+/** Nombre del aviso de «se está usando Ventas» que escucha el cierre automático. */
+export const EVENTO_ACTIVIDAD_VENTAS = "ventas:actividad";
+/**
+ * Un trabajo largo dentro de Ventas (una importación) cuenta como estar usándolo: sin esto, el cierre automático por
+ * inactividad lo cortaría a media faena si nadie toca el ratón mientras tanto.
+ */
+export function avisarActividadVentas(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(EVENTO_ACTIVIDAD_VENTAS));
+}
+
 /** Módulos del catálogo (`lib/modulosPanel.ts`) que van dentro de «Ventas». */
 export const CLAVES_MODULOS_VENTAS: readonly string[] = ["ventas", "contabilidad"];
 
