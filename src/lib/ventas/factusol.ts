@@ -444,10 +444,13 @@ function unir<T>(ejercicios: DatosFactusol[], lista: (d: DatosFactusol) => T[], 
  * (un albarán de diciembre se puede facturar en enero: los dos tienen que estar ya). `ejercicios`, del más antiguo al
  * más reciente. Los tamaños son los de partida: el envío los ajusta según lo que tarde el servidor.
  */
-export function colasFactusol(ejercicios: DatosFactusol[]): Cola[] {
+export function colasFactusol(ejercicios: DatosFactusol[], excluidas: string[] = []): Cola[] {
+  // Las series quitadas del panel (FactuGlass › Ajustes › «Series de Factusol») no se vuelven a traer: ni sus
+  // documentos ni el rastro que pasa por ellos. Clientes y artículos sí, enteros.
+  const fuera = new Set(excluidas.map(serie));
   const formas_pago = unir(ejercicios, (d) => d.formas_pago, (x) => x.codigo);
   const familias = unir(ejercicios, (d) => d.familias, (x) => x.codigo);
-  const relaciones = ejercicios.flatMap((d) => d.relaciones);
+  const relaciones = ejercicios.flatMap((d) => d.relaciones).filter((r) => !fuera.has(r.origen.serie) && !fuera.has(r.destino.serie));
   const colas: Cola[] = [];
   if (formas_pago.length || familias.length) {
     colas.push(cola<never>({ etiqueta: "Formas de pago y familias", elementos: [], inicial: 1, maximo: 1, carga: () => ({}), cabecera: { formas_pago, familias } }));
@@ -456,11 +459,18 @@ export function colasFactusol(ejercicios: DatosFactusol[]): Cola[] {
   colas.push(cola<ClienteFactusol>({ etiqueta: "Clientes", elementos: unir(ejercicios, (d) => d.clientes, (x) => x.codigo), inicial: 100, maximo: 400, carga: (t) => ({ clientes: t }) }));
   for (const d of ejercicios) {
     // Un documento pesa lo que sus líneas y cobros: las tandas van de unas 150 líneas a 700 como mucho.
-    colas.push(cola<DocumentoFactusol>({ etiqueta: `Documentos de ${d.ejercicio}`, elementos: d.documentos, peso: (x) => 2 + x.lineas.length + x.cobros.length,
+    colas.push(cola<DocumentoFactusol>({ etiqueta: `Documentos de ${d.ejercicio}`, elementos: fuera.size ? d.documentos.filter((x) => !fuera.has(x.serie)) : d.documentos,
+      peso: (x) => 2 + x.lineas.length + x.cobros.length,
       inicial: 150, maximo: 700, carga: (t) => ({ documentos: t }) }));
   }
   colas.push(cola<RelacionFactusol>({ etiqueta: "Rastro entre documentos", elementos: relaciones, inicial: 200, maximo: 1000, carga: (t) => ({ relaciones: t }) }));
   return colas.filter((c) => c.elementos.length > 0 || c.cabecera);
+}
+
+/** Cuántos documentos de lo leído no se envían por ser de una serie quitada del panel. */
+export function documentosExcluidos(ejercicios: DatosFactusol[], excluidas: string[]): number {
+  const fuera = new Set(excluidas.map(serie));
+  return fuera.size ? ejercicios.reduce((t, d) => t + d.documentos.filter((x) => fuera.has(x.serie)).length, 0) : 0;
 }
 
 /** Suma de los recuentos que devuelve cada tanda. */
