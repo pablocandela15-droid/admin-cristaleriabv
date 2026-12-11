@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.49.1] - 2026-12-11
+
+Objetivo: Arreglar el error al poner la contraseña extra de «Ventas» y aceptar cualquier contraseña
+
+### Cambiado
+- Ventas: poner la contraseña de «Ventas» fallaba; ahora vale cualquier contraseña ([d61eb36](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/d61eb36da5242e57ce3a53069160b6f5fbf72f16))
+
 ## [1.49.0] - 2026-12-10
 
 Objetivo: La IA de texto y lectura del panel y de la web puede usar la API de Claude, y su gasto sale en Costes. Sin la clave de Claude todo sigue en OpenAI como hasta ahora.
