@@ -1,0 +1,93 @@
+-- Vuelta atrás de 20261211100000_candado_clave_libre.sql: la contraseña de «Ventas» vuelve a pedir entre 8 caracteres
+-- y 72 bytes. El arreglo del DELETE sin WHERE se queda (sin él no se puede poner ninguna contraseña).
+-- Ojo: una contraseña puesta mientras tanto con más de 72 bytes deja de valer; habría que borrarla
+-- (update private.candado_ventas set hash = null where id = 1;) y poner otra.
+begin;
+
+create or replace function public.candado_desbloquear(p_clave text)
+returns jsonb language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_hash text;
+  v_fallos integer;
+  v_espera integer;
+begin
+  perform private.candado_exigir_sesion();
+  if not private.candado_tiene_permiso() then
+    raise exception 'candado_sin_permiso: no tienes permiso en FactuGlass ni en ContaGlass' using errcode = '42501';
+  end if;
+  select hash into v_hash from private.candado_ventas where id = 1;
+  if v_hash is null then
+    return jsonb_build_object('ok', true);
+  end if;
+  select f.fallos, f.espera into v_fallos, v_espera from private.candado_fallos() f;
+  if v_fallos >= 5 then
+    if not exists (select 1 from private.candado_accesos a
+                    where a.user_id = auth.uid() and a.evento = 'bloqueo_por_intentos' and a.en > clock_timestamp() - interval '15 minutes') then
+      perform private.candado_anotar('bloqueo_por_intentos');
+    end if;
+    return jsonb_build_object('ok', false, 'motivo', 'espera', 'minutos', v_espera);
+  end if;
+  if p_clave is null or v_hash is distinct from extensions.crypt(p_clave, v_hash) then
+    perform private.candado_anotar('intento_fallido');
+    return jsonb_build_object('ok', false, 'motivo', 'clave', 'quedan', 4 - v_fallos);
+  end if;
+  perform private.candado_abrir_sesion();
+  perform private.candado_anotar('desbloqueo');
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+create or replace function public.candado_poner_clave(p_nueva text, p_actual text default null)
+returns jsonb language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_hash text;
+  v_fallos integer;
+  v_espera integer;
+  v_nueva text := coalesce(p_nueva, '');
+begin
+  perform private.candado_exigir_sesion();
+  if not coalesce(public.is_super_admin(auth.uid()), false) then
+    raise exception 'candado_solo_super_admin: la contraseña de «Ventas» la pone el super admin' using errcode = '42501';
+  end if;
+  select hash into v_hash from private.candado_ventas where id = 1;
+  if v_hash is not null then
+    select f.fallos, f.espera into v_fallos, v_espera from private.candado_fallos() f;
+    if v_fallos >= 5 then
+      return jsonb_build_object('ok', false, 'motivo', 'espera', 'minutos', v_espera);
+    end if;
+    if p_actual is null or v_hash is distinct from extensions.crypt(p_actual, v_hash) then
+      perform private.candado_anotar('intento_fallido', jsonb_build_object('donde', 'cambio_de_clave'));
+      return jsonb_build_object('ok', false, 'motivo', 'clave', 'quedan', 4 - v_fallos);
+    end if;
+  end if;
+  if v_nueva = '' then
+    if v_hash is null then
+      return jsonb_build_object('ok', true);
+    end if;
+    update private.candado_ventas set hash = null, actualizado_en = clock_timestamp(), actualizado_por = auth.uid() where id = 1;
+    delete from private.candado_desbloqueos where true;
+    perform private.candado_anotar('clave_quitada');
+    return jsonb_build_object('ok', true);
+  end if;
+  if char_length(v_nueva) < 8 then
+    raise exception 'candado_clave_corta: la contraseña necesita al menos 8 caracteres' using errcode = '22023';
+  end if;
+  if octet_length(v_nueva) > 72 then
+    raise exception 'candado_clave_larga: la contraseña no puede pasar de 72 caracteres' using errcode = '22023';
+  end if;
+  insert into private.candado_ventas (id, hash, actualizado_en, actualizado_por)
+  values (1, extensions.crypt(v_nueva, extensions.gen_salt('bf', 10)), clock_timestamp(), auth.uid())
+  on conflict (id) do update set hash = excluded.hash, actualizado_en = excluded.actualizado_en, actualizado_por = excluded.actualizado_por;
+  -- Las demás sesiones abiertas vuelven a pedirla; la de quien la acaba de poner queda abierta.
+  delete from private.candado_desbloqueos where true;
+  perform private.candado_abrir_sesion();
+  perform private.candado_anotar(case when v_hash is null then 'clave_puesta' else 'clave_cambiada' end);
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+drop function if exists private.candado_entrada(text);
+
+commit;
