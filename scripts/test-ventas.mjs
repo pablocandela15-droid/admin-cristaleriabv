@@ -35,6 +35,9 @@ const ROLLBACK = await leer("supabase/rollbacks/20261210100000_ventas_ROLLBACK.s
 // La importación por tandas (más margen de tiempo para la función): va encima.
 const TANDAS = await leer("supabase/migrations/20261211200000_importar_factusol_tandas.sql");
 const ROLLBACK_TANDAS = await leer("supabase/rollbacks/20261211200000_importar_factusol_tandas_ROLLBACK.sql");
+// Quitar del panel series importadas de Factusol (y que la importación no las vuelva a traer).
+const SERIES = await leer("supabase/migrations/20261211300000_ventas_series_factusol.sql");
+const ROLLBACK_SERIES = await leer("supabase/rollbacks/20261211300000_ventas_series_factusol_ROLLBACK.sql");
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;
@@ -87,6 +90,8 @@ await aplicar(MIGRACION);
 await aplicar(MIGRACION);
 await aplicar(TANDAS);
 await aplicar(TANDAS);
+await aplicar(SERIES);
+await aplicar(SERIES);
 const margen = async () => (await uno("select array_to_string(proconfig, ',') c from pg_proc where oid = 'public.ventas_importar_factusol(jsonb)'::regprocedure")).c;
 ok(/statement_timeout=45s/.test(await margen()) && /search_path=public/.test(await margen()), "importar de Factusol tiene 45 segundos (y conserva su search_path)");
 igual((await uno(`select has_function_privilege('authenticated', 'public.ventas_importar_factusol(jsonb)', 'execute') a,
@@ -387,7 +392,85 @@ await comoServidor();
 ok(await cuenta("select count(*)::int n from public.audit_log where tabla = 'ventas_documentos' and accion = 'crear'") >= 8, "los documentos hechos en el panel sí se auditan");
 igual(await cuenta("select count(*)::int n from public.audit_log where tabla in ('ventas_lineas', 'ventas_numeracion', 'ventas_relaciones')"), 0, "las líneas no");
 
+// ─── 12 bis. Quitar series importadas de Factusol ───────────────────────────
+await comoUsuario(EDITA);
+const d9 = (tipo, numero, extra = {}) => ({ tipo, serie: "9", ejercicio: 2025, numero, fecha: "2025-06-01", estado: tipo === "factura" ? "emitida" : "pendiente", cliente_codigo: 8,
+  cliente_nombre: "Ana Pérez", neto: 10, base_imponible: 10, cuota_iva: 2.1, total: 12.1, lineas: [{ descripcion: "Cristal", cantidad: 1, precio: 10, iva_pct: 21, importe: 10 }], ...extra });
+await importar({ documentos: [d9("albaran", 3), d9("factura", 5, { estado_cobro: "cobrada", cobros: [{ fecha: "2025-06-02", importe: 12.1 }] }),
+    { ...d9("presupuesto", 1), serie: "8" }, { ...d9("albaran", 41), serie: "1", lineas: [{ descripcion: "a", cantidad: 1, precio: 1, importe: 1 }, { descripcion: "b", cantidad: 1, precio: 1, importe: 1 }] }],
+  relaciones: [{ origen: { tipo: "albaran", ejercicio: 2025, serie: "9", numero: 3 }, destino: { tipo: "factura", ejercicio: 2025, serie: "9", numero: 5 } }] });
+const series = async () => (await uno("select public.ventas_series_factusol() r")).r;
+const quitar = async (s, limite) => (await uno("select public.ventas_quitar_series_factusol($1::text[], $2) r", [s, limite ?? 300])).r;
+const importados = async () => (await q("select tipo || ' ' || serie || '-' || numero d from public.ventas_documentos where origen = 'factusol' order by 1")).rows.map((r) => r.d);
+let ser = await series();
+igual(ser.series.map((s) => [s.serie, s.presupuestos, s.albaranes, s.facturas, s.lineas, s.cobros]), [["1", 1, 2, 1, 5, 1], ["8", 1, 0, 0, 1, 0], ["9", 0, 1, 1, 2, 1]],
+  "lo que hay de cada serie de Factusol: documentos por tipo, líneas y cobros");
+igual([ser.excluidas, ser.puede_quitar], [[], false], "con «Editar» se ve, pero quitar series es cosa del super admin");
+await falla(quitar(["1"]), /ventas_sin_permiso/, "con «Editar» no se quitan series");
+await falla(q("insert into public.ventas_series_excluidas (serie) values ('1')"), /permission denied/, "ni se apunta una serie a mano");
+await comoUsuario(VER);
+igual((await series()).series.length, 3, "con «Ver» se ve lo que hay");
+await falla(quitar(["1"]), /ventas_sin_permiso/, "y no se quita nada");
+await comoUsuario(PROY);
+igual(await series(), {}, "sin Ventas no se ve nada");
+await comoWeb();
+await falla(q("select public.ventas_series_factusol()"), /permission denied/, "la web (anon) no llama a las series");
+await falla(q("select public.ventas_quitar_series_factusol('{1}'::text[], 10)"), /permission denied/, "ni las quita");
+await falla(q("select public.ventas_series_previsto('{1}'::text[])"), /permission denied/, "ni pregunta qué se borraría");
+await comoUsuario(EDITA);
+await falla(q("select public.ventas_series_bloqueados('{1}'::text[])"), /permission denied/, "la función interna no se llama desde el panel");
+
+await q("select public.ventas_rectificar((select id from public.ventas_documentos where origen = 'factusol' and serie = '1' and tipo = 'factura' and numero = 120), 'Prueba')");
+
+await comoServidor();
+const antesSeries = { panel: await cuenta("select count(*)::int n from public.ventas_documentos where origen = 'panel'"), clientes: await cuenta("select count(*)::int n from public.clientes"),
+  articulos: await cuenta("select count(*)::int n from public.ventas_articulos"), audit: await cuenta("select count(*)::int n from public.audit_log where tabla = 'ventas_documentos'") };
+await comoUsuario(SA);
+igual((await series()).puede_quitar, true, "el super admin sí puede");
+await falla(quitar([]), /ventas_series_vacias/, "hay que decir qué series");
+await falla(quitar([" ", ""]), /ventas_series_vacias/, "y no valen vacías");
+// De la serie 1 hay cuatro: el presupuesto 9 se queda (de él salió una factura del panel) y la factura 120 también (está rectificada desde el panel).
+igual((await uno("select public.ventas_series_previsto($1::text[]) r", [["1", " 8 "]])).r,
+  { series: ["1", "8"], documentos: 3, presupuestos: 1, albaranes: 2, facturas: 0, lineas: 4, cobros: 0, bloqueados: 2 },
+  "antes de borrar se sabe exactamente qué se va a quitar y qué no se puede");
+igual(await importados(), ["albaran 1-40", "albaran 1-41", "albaran 9-3", "factura 1-120", "factura 9-5", "presupuesto 1-9", "presupuesto 8-1"].sort(), "y mirarlo no borra nada");
+let rq = await quitar(["1", " 8 "], 1);
+igual(rq, { borrados: 1, quedan: 2, bloqueados: 2 }, "va por tandas: borra una, dice cuántas quedan y cuántas no se pueden quitar");
+igual((await series()).excluidas, ["1", "8"], "y desde la primera tanda las series quedan apuntadas para no volver a traerlas");
+rq = await quitar(["1", "8"]);
+igual(rq, { borrados: 2, quedan: 0, bloqueados: 2 }, "la siguiente termina");
+igual(await quitar(["1", "8"]), { borrados: 0, quedan: 0, bloqueados: 2 }, "repetirlo no hace nada");
+igual(await importados(), ["albaran 9-3", "factura 1-120", "factura 9-5", "presupuesto 1-9"],
+  "quedan la serie 9 entera y, de la 1, lo que tiene algo colgando en el panel (la factura rectificada y el presupuesto del que salió una factura)");
+await comoServidor();
+igual([await cuenta("select count(*)::int n from public.ventas_lineas l where not exists (select 1 from public.ventas_documentos d where d.id = l.documento_id)"),
+  await cuenta("select count(*)::int n from public.ventas_lineas l join public.ventas_documentos d on d.id = l.documento_id where d.origen = 'factusol' and d.serie = '9'"),
+  await cuenta("select count(*)::int n from public.ventas_cobros c join public.ventas_documentos d on d.id = c.documento_id where d.origen = 'factusol' and d.serie = '9'"),
+  await cuenta("select count(*)::int n from public.ventas_relaciones r join public.ventas_documentos d on d.id = r.destino_id where d.origen = 'factusol' and d.serie = '9'")], [0, 2, 1, 1],
+  "sus líneas se van con ellos; las líneas, los cobros y el rastro de la serie 9 siguen");
+igual({ panel: await cuenta("select count(*)::int n from public.ventas_documentos where origen = 'panel'"), clientes: await cuenta("select count(*)::int n from public.clientes"),
+  articulos: await cuenta("select count(*)::int n from public.ventas_articulos"), audit: await cuenta("select count(*)::int n from public.audit_log where tabla = 'ventas_documentos'") },
+  { ...antesSeries, audit: antesSeries.audit + 2 }, "no toca los documentos del panel, los clientes ni los artículos, y deja una fila de auditoría por tanda (no una por documento)");
+igual((await q("select accion, registro_id r, detalles->'series' s, (detalles->>'documentos_borrados')::int n, actor_user_id a from public.audit_log where registro_id = 'series-factusol' order by created_at, id")).rows
+  .map((r) => [r.accion, r.s, r.n, r.a]), [["eliminar", ["1", "8"], 1, SA], ["eliminar", ["1", "8"], 2, SA]], "con quién, qué series y cuántos documentos");
+igual(await cuenta("select count(*)::int n from public.audit_log where tabla = 'ventas_series_excluidas'"), 0, "la lista de series excluidas no deja más filas de auditoría que esas");
+// Readmitir: solo el super admin; no trae nada por sí solo.
+await comoUsuario(EDITA);
+await falla(q("select public.ventas_readmitir_series_factusol('{1}'::text[])"), /ventas_sin_permiso/, "readmitir una serie tampoco es de «Editar»");
+await comoUsuario(SA);
+igual((await uno("select public.ventas_readmitir_series_factusol('{8, x}'::text[]) r")).r, { readmitidas: 1 }, "el super admin readmite una serie");
+igual((await series()).excluidas, ["1"], "y deja de estar excluida");
+igual((await importados()).length, 4, "sin traer nada por sí sola");
+await comoUsuario(EDITA);
+
 // ─── 13. Vuelta atrás y reaplicación ────────────────────────────────────────
+await comoServidor();
+await db.exec(adaptar(ROLLBACK_SERIES));
+igual(await cuenta("select count(*)::int n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and proname like 'ventas\\_%series%'") +
+  await cuenta("select count(*)::int n from pg_class where relname = 'ventas_series_excluidas'"), 0, "la vuelta atrás de las series quita sus funciones y su tabla");
+await aplicar(SERIES);
+igual(await cuenta("select count(*)::int n from public.ventas_series_excluidas"), 0, "y se vuelve a aplicar");
+await db.exec(adaptar(ROLLBACK_SERIES));
 // Primero la de las tandas: la importación vuelve a ser la de antes y sigue funcionando.
 await db.exec(adaptar(ROLLBACK_TANDAS));
 ok(!/statement_timeout/.test(await margen()) && /search_path=public/.test(await margen()), "la vuelta atrás de las tandas quita el margen de 45 segundos");

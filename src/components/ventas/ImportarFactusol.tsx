@@ -2,14 +2,15 @@ import { useRef, useState } from "react";
 import { FileUp, FolderOpen, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { importarEmpresaFactusol, importarLoteFactusol, useRefrescarVentas } from "@/hooks/useVentas";
+import { importarEmpresaFactusol, importarLoteFactusol, leerSeriesFactusol, useRefrescarVentas } from "@/hooks/useVentas";
 import { avisarActividadVentas } from "@/lib/candadoVentas";
 import { enviarPorTandas } from "@/lib/importarPorTandas";
 import {
-  COLUMNAS_FACTUSOL, RESULTADO_VACIO, colasFactusol, convertirFactusol, ejercicioDe, empresaPrincipal, ficherosDeEjercicio, sumarResultado,
+  COLUMNAS_FACTUSOL, RESULTADO_VACIO, colasFactusol, convertirFactusol, documentosExcluidos, ejercicioDe, empresaPrincipal, ficherosDeEjercicio, sumarResultado,
   type DatosFactusol, type ResultadoImportacion,
 } from "@/lib/ventas/factusol";
 import { leerTablasMdb } from "@/lib/ventas/leerMdb";
+import { nombreSeries } from "@/lib/ventas/quitarSeries";
 import { NOMBRE_TIPO, TIPOS_DOCUMENTO } from "@/lib/ventas/tipos";
 
 // ---------------------------------------------------------------------------
@@ -27,7 +28,7 @@ interface Carpeta { nombre: string; total: number; empresas: { codigo: string; f
 /** Ruta del fichero dentro de la carpeta elegida (con un fichero suelto, su nombre). */
 const rutaDe = (f: File): string => (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
 type Fase = { tipo: "reposo" } | { tipo: "leyendo"; fichero: string } | { tipo: "enviando"; hecho: number; total: number; etiqueta: string; aviso?: string }
-  | { tipo: "hecho"; resultado: ResultadoImportacion };
+  | { tipo: "hecho"; resultado: ResultadoImportacion; excluidas: string[]; sinTraer: number };
 
 export function ImportarFactusol({ puedeEditar }: { puedeEditar: boolean }) {
   const entrada = useRef<HTMLInputElement>(null);
@@ -104,13 +105,16 @@ export function ImportarFactusol({ puedeEditar }: { puedeEditar: boolean }) {
       setFase({ tipo: "enviando", hecho: 0, total: 1, etiqueta: "Datos de la empresa" });
       const empresa = leidos[leidos.length - 1].datos.empresa;
       if (empresa) await importarEmpresaFactusol(empresa);
-      await enviarPorTandas(colasFactusol(leidos.map((l) => l.datos)), {
+      // Las series quitadas del panel (Ajustes › «Series de Factusol») no se vuelven a traer.
+      const datos = leidos.map((l) => l.datos);
+      const { excluidas } = await leerSeriesFactusol();
+      await enviarPorTandas(colasFactusol(datos, excluidas), {
         enviar: importarLoteFactusol,
         alRecibir: (r) => { resultado = sumarResultado(resultado, r); },
         alAvanzar: (a) => { avisarActividadVentas(); setFase({ tipo: "enviando", ...a }); },
         parar: () => parar.current,
       });
-      setFase({ tipo: "hecho", resultado });
+      setFase({ tipo: "hecho", resultado, excluidas, sinTraer: documentosExcluidos(datos, excluidas) });
       toast.success("Importación de Factusol terminada.");
     } catch (e) {
       setFase({ tipo: "reposo" });
@@ -235,6 +239,12 @@ export function ImportarFactusol({ puedeEditar }: { puedeEditar: boolean }) {
               {fase.resultado.omitidos} documentos no se han traído porque en el panel ya hay otro con su misma serie y número
               {fase.resultado.detalle_omitidos.length > 0 && <> (por ejemplo {fase.resultado.detalle_omitidos.slice(0, 5).map((o) => `${NOMBRE_TIPO[o.tipo].uno.toLowerCase()} ${o.serie}-${o.numero} de ${o.ejercicio}`).join(", ")})</>}.
               Para evitarlo, usa en el panel una serie distinta de las de Factusol (Ajustes › Series).
+            </p>
+          )}
+          {fase.sinTraer > 0 && (
+            <p className="text-muted-foreground">
+              {fase.sinTraer.toLocaleString("es-ES")} {fase.sinTraer === 1 ? "documento no se ha traído porque es" : "documentos no se han traído porque son"} de {nombreSeries(fase.excluidas)},
+              que {fase.excluidas.length === 1 ? "está quitada" : "están quitadas"} del panel (más abajo, en «Series de Factusol»).
             </p>
           )}
           <Button size="sm" variant="outline" onClick={quitarTodo}>Importar otra carpeta u otros ficheros</Button>
