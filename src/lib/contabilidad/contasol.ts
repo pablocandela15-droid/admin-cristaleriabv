@@ -13,6 +13,7 @@
 //   · F_EMP → ejercicio y sus fechas.
 //  Estructura completa: docs/CONTAGLASS-CONTASOL.md.
 // ============================================================================
+import { cola, type Cola } from "@/lib/importarPorTandas";
 import { fecha, numero, texto, type Fila, type TablasFactusol } from "@/lib/ventas/factusol";
 import type { LibroIva } from "./tipos";
 
@@ -237,49 +238,20 @@ export function ampliarDigitosContasol(d: DatosContasol, digitos: number): Datos
 }
 
 // ─── Lotes ──────────────────────────────────────────────────────────────────
-export interface LoteContasol {
-  etiqueta: string;
-  carga: {
-    digitos?: number; ejercicios?: { ejercicio: number; inicio: string; fin: string }[];
-    cuentas?: CuentaContasol[]; asientos?: AsientoContasol[]; iva?: IvaContasol[];
-  };
-}
-
-function trozos<T>(lista: T[], tam: number): T[][] {
-  const r: T[][] = [];
-  for (let i = 0; i < lista.length; i += tam) r.push(lista.slice(i, i + tam));
-  return r;
-}
-
-/** Asientos en bloques de unos `maxApuntes` apuntes (un asiento nunca se parte). */
-function trozosDeAsientos(asientos: AsientoContasol[], maxApuntes: number): AsientoContasol[][] {
-  const r: AsientoContasol[][] = [];
-  let actual: AsientoContasol[] = [];
-  let n = 0;
-  for (const a of asientos) {
-    if (actual.length && n + a.apuntes.length > maxApuntes) { r.push(actual); actual = []; n = 0; }
-    actual.push(a);
-    n += a.apuntes.length;
-  }
-  if (actual.length) r.push(actual);
-  return r;
-}
-
 /**
- * Bloques de la importación de un ejercicio: primero los dígitos, el ejercicio y las cuentas; luego los asientos; y al
- * final los registros de IVA (necesitan que su asiento ya esté).
+ * Lo que se manda a conta_importar_contasol de un ejercicio, en orden: primero los dígitos, el ejercicio y las
+ * cuentas; luego los asientos (un asiento nunca se parte); y al final los registros de IVA (necesitan que su asiento
+ * ya esté). Los tamaños son los de partida: el envío los ajusta según lo que tarde el servidor.
  */
-export function trocearContasol(d: DatosContasol): LoteContasol[] {
+export function colasContasol(d: DatosContasol): Cola[] {
   const de = ` de ${d.ejercicio}`;
-  const cuentas = trozos(d.cuentas, 500);
   return [
-    ...(cuentas.length ? cuentas : [[]]).map((c, i) => ({
-      etiqueta: `Plan de cuentas${de}`,
-      carga: i === 0 ? { digitos: d.digitos, ejercicios: [{ ejercicio: d.ejercicio, inicio: d.inicio, fin: d.fin }], cuentas: c } : { cuentas: c },
-    })),
-    ...trozosDeAsientos(d.asientos, 1200).map((a) => ({ etiqueta: `Asientos${de}`, carga: { asientos: a } })),
-    ...trozos(d.iva, 400).map((i) => ({ etiqueta: `Libros de IVA${de}`, carga: { iva: i } })),
-  ];
+    cola<CuentaContasol>({ etiqueta: `Plan de cuentas${de}`, elementos: d.cuentas, inicial: 200, maximo: 500, carga: (t) => ({ cuentas: t }),
+      cabecera: { digitos: d.digitos, ejercicios: [{ ejercicio: d.ejercicio, inicio: d.inicio, fin: d.fin }] } }),
+    // Un asiento pesa lo que sus apuntes: las tandas van de unos 150 apuntes a 1200 como mucho.
+    cola<AsientoContasol>({ etiqueta: `Asientos${de}`, elementos: d.asientos, peso: (a) => 1 + a.apuntes.length, inicial: 150, maximo: 1200, carga: (t) => ({ asientos: t }) }),
+    cola<IvaContasol>({ etiqueta: `Libros de IVA${de}`, elementos: d.iva, inicial: 100, maximo: 400, carga: (t) => ({ iva: t }) }),
+  ].filter((c) => c.elementos.length > 0 || c.cabecera);
 }
 
 export interface ResultadoContasol { cuentas: number; asientos: number; apuntes: number; iva: number; omitidos: { tipo: string; documento: string; motivo: string }[] }

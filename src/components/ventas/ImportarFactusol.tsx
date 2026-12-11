@@ -3,9 +3,11 @@ import { FileUp, FolderOpen, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { importarEmpresaFactusol, importarLoteFactusol, useRefrescarVentas } from "@/hooks/useVentas";
+import { avisarActividadVentas } from "@/lib/candadoVentas";
+import { enviarPorTandas } from "@/lib/importarPorTandas";
 import {
-  COLUMNAS_FACTUSOL, RESULTADO_VACIO, convertirFactusol, ejercicioDe, empresaPrincipal, ficherosDeEjercicio, sumarResultado, trocear,
-  type DatosFactusol, type LoteFactusol, type ResultadoImportacion,
+  COLUMNAS_FACTUSOL, RESULTADO_VACIO, colasFactusol, convertirFactusol, ejercicioDe, empresaPrincipal, ficherosDeEjercicio, sumarResultado,
+  type DatosFactusol, type ResultadoImportacion,
 } from "@/lib/ventas/factusol";
 import { leerTablasMdb } from "@/lib/ventas/leerMdb";
 import { NOMBRE_TIPO, TIPOS_DOCUMENTO } from "@/lib/ventas/tipos";
@@ -13,7 +15,8 @@ import { NOMBRE_TIPO, TIPOS_DOCUMENTO } from "@/lib/ventas/tipos";
 // ---------------------------------------------------------------------------
 // Traer los datos de Factusol. Se elige la carpeta entera de Factusol (o una copia: el panel coge de ella solo los
 // ficheros de ejercicio, Datos\0012026.MDB, 0012025.MDB…) o esos ficheros sueltos. Se leen AQUÍ, en este navegador
-// (ni la carpeta ni los .MDB se suben a ningún sitio) y al panel viajan los datos ya convertidos, por bloques.
+// (ni la carpeta ni los .MDB se suben a ningún sitio) y al panel viajan los datos ya convertidos, por tandas que se
+// ajustan solas a lo que tarde el servidor y se repiten si una se corta (src/lib/importarPorTandas.ts).
 // Se puede repetir las veces que haga falta: no duplica nada, y lo creado o cambiado en el panel no se pisa.
 // ---------------------------------------------------------------------------
 
@@ -23,33 +26,8 @@ interface Carpeta { nombre: string; total: number; empresas: { codigo: string; f
 
 /** Ruta del fichero dentro de la carpeta elegida (con un fichero suelto, su nombre). */
 const rutaDe = (f: File): string => (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
-type Fase = { tipo: "reposo" } | { tipo: "leyendo"; fichero: string } | { tipo: "enviando"; hecho: number; total: number; etiqueta: string } | { tipo: "hecho"; resultado: ResultadoImportacion };
-
-/** Fichas de todos los ejercicios en una sola lista por código: manda la del ejercicio más reciente. */
-function unir<T>(leidos: Leido[], lista: (d: DatosFactusol) => T[], codigo: (x: T) => string | number): T[] {
-  const porCodigo = new Map<string | number, T>();
-  for (const l of leidos) for (const x of lista(l.datos)) porCodigo.set(codigo(x), x);
-  return [...porCodigo.values()];
-}
-
-/**
- * Bloques de toda la importación: primero las fichas (una vez), luego los documentos de cada año y, al final, el rastro
- * entre documentos de todos los años (un albarán de diciembre se puede facturar en enero: los dos tienen que estar ya).
- */
-function lotesDe(leidos: Leido[]): LoteFactusol[] {
-  const ultimo = leidos[leidos.length - 1].datos;
-  const fichas: DatosFactusol = {
-    ...ultimo, documentos: [], relaciones: [],
-    formas_pago: unir(leidos, (d) => d.formas_pago, (x) => x.codigo), familias: unir(leidos, (d) => d.familias, (x) => x.codigo),
-    articulos: unir(leidos, (d) => d.articulos, (x) => x.codigo), clientes: unir(leidos, (d) => d.clientes, (x) => x.codigo),
-  };
-  const sinFichas = { formas_pago: [], familias: [], articulos: [], clientes: [] };
-  return [
-    ...trocear(fichas),
-    ...leidos.flatMap((l) => trocear({ ...l.datos, ...sinFichas, relaciones: [] })),
-    ...trocear({ ...ultimo, ...sinFichas, documentos: [], relaciones: leidos.flatMap((l) => l.datos.relaciones) }).map((l) => ({ ...l, etiqueta: "Rastro entre documentos" })),
-  ];
-}
+type Fase = { tipo: "reposo" } | { tipo: "leyendo"; fichero: string } | { tipo: "enviando"; hecho: number; total: number; etiqueta: string; aviso?: string }
+  | { tipo: "hecho"; resultado: ResultadoImportacion };
 
 export function ImportarFactusol({ puedeEditar }: { puedeEditar: boolean }) {
   const entrada = useRef<HTMLInputElement>(null);
@@ -120,22 +98,23 @@ export function ImportarFactusol({ puedeEditar }: { puedeEditar: boolean }) {
 
   async function importar() {
     if (!leidos.length) return;
-    const lotes = lotesDe(leidos);
     let resultado = RESULTADO_VACIO;
     parar.current = false;
     try {
+      setFase({ tipo: "enviando", hecho: 0, total: 1, etiqueta: "Datos de la empresa" });
       const empresa = leidos[leidos.length - 1].datos.empresa;
       if (empresa) await importarEmpresaFactusol(empresa);
-      for (let i = 0; i < lotes.length; i++) {
-        if (parar.current) throw new Error("Importación parada. Puedes repetirla cuando quieras: sigue por donde iba sin duplicar nada.");
-        setFase({ tipo: "enviando", hecho: i, total: lotes.length, etiqueta: lotes[i].etiqueta });
-        resultado = sumarResultado(resultado, await importarLoteFactusol(lotes[i].carga));
-      }
+      await enviarPorTandas(colasFactusol(leidos.map((l) => l.datos)), {
+        enviar: importarLoteFactusol,
+        alRecibir: (r) => { resultado = sumarResultado(resultado, r); },
+        alAvanzar: (a) => { avisarActividadVentas(); setFase({ tipo: "enviando", ...a }); },
+        parar: () => parar.current,
+      });
       setFase({ tipo: "hecho", resultado });
       toast.success("Importación de Factusol terminada.");
     } catch (e) {
       setFase({ tipo: "reposo" });
-      toast.error((e as Error).message);
+      toast.error((e as Error).message, { duration: 15000 });
     } finally {
       refrescar();
     }
@@ -194,7 +173,8 @@ export function ImportarFactusol({ puedeEditar }: { puedeEditar: boolean }) {
       {fase.tipo === "enviando" && (
         <div className="space-y-1" role="status">
           <div className="h-2 overflow-hidden rounded bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${Math.round((fase.hecho / fase.total) * 100)}%` }} /></div>
-          <p className="text-sm text-muted-foreground">{fase.etiqueta} · bloque {fase.hecho + 1} de {fase.total}. No cierres esta pestaña.</p>
+          <p className="text-sm text-muted-foreground">{fase.etiqueta} · {Math.floor((fase.hecho / fase.total) * 100)} %. No cierres esta pestaña.</p>
+          {fase.aviso && <p className="text-sm text-muted-foreground">{fase.aviso}</p>}
         </div>
       )}
 
