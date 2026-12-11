@@ -42,7 +42,7 @@ export function FormularioCandado({ id = "candado-clave", onAbierto, autoFoco = 
     <form onSubmit={enviar} className="space-y-3" data-testid="formulario-candado">
       <div className="space-y-1">
         <Label htmlFor={id}>Contraseña de Ventas</Label>
-        <Input ref={caja} id={id} type="password" autoComplete="off" value={clave} maxLength={72} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined}
+        <Input ref={caja} id={id} type="password" autoComplete="off" value={clave} maxLength={1000} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined}
           onChange={(e) => setClave(e.target.value)} />
         {error && <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
       </div>

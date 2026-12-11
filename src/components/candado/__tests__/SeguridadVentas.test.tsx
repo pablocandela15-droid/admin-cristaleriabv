@@ -57,28 +57,43 @@ describe("Seguridad de Ventas", () => {
     expect(llamadas("candado_accesos")).toEqual([]);
   });
 
-  it("sin contraseña: la pone, comprobando antes que tenga 8 caracteres y que las dos coincidan", async () => {
+  it("sin contraseña: la pone, comprobando antes que las dos coincidan; vale cualquiera, también corta o con símbolos", async () => {
     render(<SeguridadVentas />);
     expect(await screen.findByRole("heading", { name: "Poner la contraseña" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Contraseña actual")).toBeNull();
     expect(screen.queryByLabelText("Cierre automático")).toBeNull();
+    expect(screen.queryByText(/Al menos 8 caracteres/)).toBeNull();
 
-    escribir("Contraseña nueva", "corta");
-    escribir("Repetir la nueva", "corta");
-    fireEvent.click(screen.getByRole("button", { name: "Poner la contraseña" }));
-    expect(h.toast.error).toHaveBeenLastCalledWith("La contraseña necesita al menos 8 caracteres.");
-    escribir("Contraseña nueva", NUEVA);
-    escribir("Repetir la nueva", `${NUEVA}x`);
+    const CORTA = "ñ1 €";
+    escribir("Contraseña nueva", CORTA);
+    escribir("Repetir la nueva", `${CORTA}x`);
     fireEvent.click(screen.getByRole("button", { name: "Poner la contraseña" }));
     expect(h.toast.error).toHaveBeenLastCalledWith("Las dos contraseñas nuevas no coinciden.");
     expect(llamadas("candado_poner_clave")).toEqual([]);
 
-    escribir("Repetir la nueva", NUEVA);
+    escribir("Repetir la nueva", CORTA);
     fireEvent.click(screen.getByRole("button", { name: "Poner la contraseña" }));
     expect(await screen.findByRole("heading", { name: "Cambiar la contraseña" })).toBeInTheDocument();
-    expect(llamadas("candado_poner_clave")).toEqual([{ p_nueva: NUEVA, p_actual: null }]);
+    // Tal cual se escribe: ni se recorta ni se le quitan los espacios.
+    expect(llamadas("candado_poner_clave")).toEqual([{ p_nueva: CORTA, p_actual: null }]);
     expect(screen.getByLabelText("Contraseña nueva")).toHaveValue("");
+    expect(h.toast.error).toHaveBeenCalledTimes(1);
     expect(h.toast.success).toHaveBeenCalledTimes(1);
+  });
+
+  it("si la base no deja guardarla, enseña el motivo y no da la contraseña por puesta", async () => {
+    h.rpc.mockImplementation(async (nombre: string) =>
+      nombre === "candado_estado" ? { data: { ...h.base }, error: null }
+      : nombre === "candado_poner_clave" ? { data: null, error: { code: "21000", message: "DELETE requires a WHERE clause" } }
+      : { data: [], error: null });
+    render(<SeguridadVentas />);
+    await screen.findByRole("heading", { name: "Poner la contraseña" });
+    escribir("Contraseña nueva", NUEVA);
+    escribir("Repetir la nueva", NUEVA);
+    fireEvent.click(screen.getByRole("button", { name: "Poner la contraseña" }));
+    await waitFor(() => expect(h.toast.error).toHaveBeenLastCalledWith("DELETE requires a WHERE clause"));
+    expect(h.toast.success).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Poner la contraseña" })).toBeInTheDocument();
   });
 
   it("con contraseña: para cambiarla o quitarla pide la actual, y deja elegir los minutos del cierre automático", async () => {
