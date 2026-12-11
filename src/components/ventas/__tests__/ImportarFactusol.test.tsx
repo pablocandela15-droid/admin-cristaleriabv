@@ -7,10 +7,10 @@ import { EVENTO_ACTIVIDAD_VENTAS } from "@/lib/candadoVentas";
 
 // La importación de verdad, con el .MDB de prueba (datos inventados), contra una base de mentira que a veces se corta.
 const m = vi.hoisted(() => ({
-  lote: vi.fn(), empresa: vi.fn(), refrescar: vi.fn(), exito: vi.fn(), error: vi.fn(),
+  lote: vi.fn(), empresa: vi.fn(), series: vi.fn(), refrescar: vi.fn(), exito: vi.fn(), error: vi.fn(),
 }));
 vi.mock("@/hooks/useVentas", () => ({
-  importarLoteFactusol: m.lote, importarEmpresaFactusol: m.empresa, useRefrescarVentas: () => m.refrescar,
+  importarLoteFactusol: m.lote, importarEmpresaFactusol: m.empresa, leerSeriesFactusol: m.series, useRefrescarVentas: () => m.refrescar,
 }));
 vi.mock("sonner", () => ({ toast: { success: m.exito, error: m.error, info: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
@@ -37,6 +37,7 @@ describe("Importar de Factusol, por tandas", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     m.empresa.mockResolvedValue(undefined);
+    m.series.mockResolvedValue({ series: [], excluidas: [], puede_quitar: false });
     m.lote.mockImplementation(async (carga: Record<string, unknown[]>) => ({
       formas_pago: carga.formas_pago?.length ?? 0, familias: carga.familias?.length ?? 0, articulos: carga.articulos?.length ?? 0,
       clientes: carga.clientes?.length ?? 0, documentos: carga.documentos?.length ?? 0, relaciones: carga.relaciones?.length ?? 0,
@@ -75,6 +76,17 @@ describe("Importar de Factusol, por tandas", () => {
     expect(screen.getByText(new RegExp(`${guardados.length} documentos con`))).toBeTruthy();
     expect(m.error).not.toHaveBeenCalled();
   }, 40000);
+
+  it("no vuelve a traer las series quitadas del panel, y lo dice", async () => {
+    m.series.mockResolvedValue({ series: [], excluidas: ["1"], puede_quitar: true });
+    fireEvent.click(await leerFichero());
+    await screen.findByText("Importación terminada.");
+    const enviados = m.lote.mock.calls.flatMap((c) => (c[0] as { documentos?: { serie: string }[] }).documentos ?? []);
+    expect(enviados.length).toBeGreaterThan(0);
+    expect(enviados.every((d) => d.serie !== "1")).toBe(true);
+    expect(claves(), "el rastro del fichero de prueba es todo de la serie 1").not.toContain("relaciones");
+    expect(screen.getByText(/no se han traído porque son de la serie 1/)).toBeTruthy();
+  }, 30000);
 
   it("un fallo que no es pasajero (permisos) para la importación y se enseña", async () => {
     m.lote.mockRejectedValue(errorDeEnvio({ code: "42501", message: "ventas_sin_permiso" }, "No tienes permiso para cambiar Ventas (hace falta «Editar»)."));

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { COLUMNAS_FACTUSOL, colasFactusol, convertirFactusol, ejercicioDe, empresaPrincipal, fecha, ficherosDeEjercicio, numero, serie, sumarResultado, RESULTADO_VACIO, texto, type DatosFactusol, type TablasFactusol } from "../factusol";
+import { COLUMNAS_FACTUSOL, colasFactusol, convertirFactusol, documentosExcluidos, ejercicioDe, empresaPrincipal, fecha, ficherosDeEjercicio, numero, serie, sumarResultado, RESULTADO_VACIO, texto, type DatosFactusol, type TablasFactusol } from "../factusol";
 import { leerTablasMdb } from "../leerMdb";
 
 // Access de prueba con datos INVENTADOS, creado con scripts/ventas/GenerarMdbPrueba.java (Jet 4, como FactuSOL 2015).
@@ -128,6 +128,18 @@ describe("envío por tandas", () => {
     const f = d.documentos.find((x) => x.lineas.length > 0)!;
     expect(docs.peso!(f)).toBe(2 + f.lineas.length + f.cobros.length);
     expect(docs.inicial).toBeLessThan(docs.maximo);
+  });
+  it("las series quitadas del panel no se envían: ni sus documentos ni el rastro que pasa por ellas", () => {
+    const colas = colasFactusol([d], [" 1 "]);
+    const docs = colas.find((c) => c.etiqueta === "Documentos de 2025")!.elementos as DatosFactusol["documentos"];
+    expect(docs.length).toBeGreaterThan(0);
+    expect(docs.every((x) => x.serie !== "1")).toBe(true);
+    expect(docs).toHaveLength(d.documentos.filter((x) => x.serie !== "1").length);
+    expect(colas.some((c) => c.etiqueta === "Rastro entre documentos"), "todo el rastro era de la serie 1").toBe(false);
+    expect(colas.find((c) => c.etiqueta === "Clientes")!.elementos, "los clientes siguen viniendo enteros").toHaveLength(d.clientes.length);
+    expect(documentosExcluidos([d], ["1"])).toBe(d.documentos.filter((x) => x.serie === "1").length);
+    expect(documentosExcluidos([d], [])).toBe(0);
+    expect(colasFactusol([d], []).map((c) => c.elementos.length)).toEqual(colasFactusol([d]).map((c) => c.elementos.length));
   });
   it("suma los recuentos de cada bloque", () => {
     const r = sumarResultado(sumarResultado(RESULTADO_VACIO, { clientes: 400 }), { clientes: 50, documentos: 3, omitidos: 1, detalle_omitidos: [{ tipo: "factura", ejercicio: 2025, serie: "A", numero: 1 }] });

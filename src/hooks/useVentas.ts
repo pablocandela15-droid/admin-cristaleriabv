@@ -6,6 +6,7 @@ import {
   type LineaVenta, type ResumenVentas, type TipoDocumento,
 } from "@/lib/ventas/tipos";
 import type { EmpresaFactusol, ResultadoImportacion } from "@/lib/ventas/factusol";
+import type { PrevistoQuitar, TandaQuitar } from "@/lib/ventas/quitarSeries";
 import { errorDeEnvio, mensajeErrorImportacion } from "@/lib/importarPorTandas";
 import { CLAVE_PROYECTOS } from "@/hooks/useProyectos";
 
@@ -490,6 +491,44 @@ export async function importarLoteFactusol(carga: Record<string, unknown>): Prom
   // Con el código del error: el envío por tandas repite solo lo que se corta por tiempo o por la conexión.
   if (error) throw errorDeEnvio({ ...error, status }, mensajeErrorImportacion(error, mensajeErrorVentas(error)));
   return (data ?? {}) as Partial<ResultadoImportacion>;
+}
+
+// ─── Series importadas de Factusol (migración 20261211300000_ventas_series_factusol) ──
+export interface SerieFactusol { serie: string; presupuestos: number; albaranes: number; facturas: number; lineas: number; cobros: number }
+export interface SeriesFactusol { series: SerieFactusol[]; excluidas: string[]; puede_quitar: boolean }
+const SIN_SERIES: SeriesFactusol = { series: [], excluidas: [], puede_quitar: false };
+
+/** Las series de Factusol que hay en el panel y las que la importación ya no trae. Sin la migración: nada. */
+export async function leerSeriesFactusol(): Promise<SeriesFactusol> {
+  const { data, error } = await sb.rpc("ventas_series_factusol");
+  if (error) {
+    if (sinMigracion(error)) return SIN_SERIES;
+    throw new Error(mensajeErrorVentas(error));
+  }
+  const r = (data ?? {}) as Partial<SeriesFactusol>;
+  return { series: r.series ?? [], excluidas: r.excluidas ?? [], puede_quitar: r.puede_quitar === true };
+}
+
+export function useSeriesFactusol() {
+  return useQuery({ queryKey: [...CLAVE_VENTAS, "series_factusol"], queryFn: leerSeriesFactusol });
+}
+
+export async function previstoSeriesFactusol(series: string[]): Promise<PrevistoQuitar> {
+  const { data, error } = await sb.rpc("ventas_series_previsto", { p_series: series });
+  lanzar(error);
+  return data as PrevistoQuitar;
+}
+
+/** Borra una tanda de documentos de esas series. Se llama hasta que `quedan` es 0. */
+export async function quitarTandaSeriesFactusol(series: string[], limite: number): Promise<TandaQuitar> {
+  const { data, error, status } = await sb.rpc("ventas_quitar_series_factusol", { p_series: series, p_limite: limite });
+  if (error) throw errorDeEnvio({ ...error, status }, mensajeErrorImportacion(error, mensajeErrorVentas(error)));
+  return data as TandaQuitar;
+}
+
+export async function readmitirSeriesFactusol(series: string[]): Promise<void> {
+  const { error } = await sb.rpc("ventas_readmitir_series_factusol", { p_series: series });
+  lanzar(error);
 }
 
 export async function importarEmpresaFactusol(empresa: EmpresaFactusol): Promise<void> {
