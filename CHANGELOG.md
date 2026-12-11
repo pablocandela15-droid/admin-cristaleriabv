@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.50.0] - 2026-12-11
+
+Objetivo: Quitar del panel series importadas de Factusol (dejar solo las que se quieran), con confirmación y sin tocar ContaGlass
+
+### Añadido
+- Ventas: quitar del panel series importadas de Factusol ([9cded7b](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/9cded7bf418ce647b3b3f8eba5a5daeced55f0ec))
+
 ## [1.49.2] - 2026-12-11
 
 Objetivo: Que importar de Factusol y de ContaSOL no se corte por tiempo: tandas que se ajustan solas y se repiten, y más margen en la base
