@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { COLUMNAS_FACTUSOL, convertirFactusol, ejercicioDe, empresaPrincipal, fecha, ficherosDeEjercicio, numero, serie, sumarResultado, RESULTADO_VACIO, texto, trocear, type DatosFactusol, type TablasFactusol } from "../factusol";
+import { COLUMNAS_FACTUSOL, colasFactusol, convertirFactusol, ejercicioDe, empresaPrincipal, fecha, ficherosDeEjercicio, numero, serie, sumarResultado, RESULTADO_VACIO, texto, type DatosFactusol, type TablasFactusol } from "../factusol";
 import { leerTablasMdb } from "../leerMdb";
 
 // Access de prueba con datos INVENTADOS, creado con scripts/ventas/GenerarMdbPrueba.java (Jet 4, como FactuSOL 2015).
@@ -107,15 +107,27 @@ describe("convertir", () => {
   });
 });
 
-describe("envío por bloques", () => {
+describe("envío por tandas", () => {
   it("en el orden en que hacen falta: maestros, artículos, clientes, documentos y rastro", () => {
-    const lotes = trocear(d);
-    expect(lotes.map((l) => Object.keys(l.carga).join("+"))).toEqual(["formas_pago+familias", "articulos", "clientes", "documentos", "relaciones"]);
-    expect(lotes[3].etiqueta).toBe("Documentos de 2025 (1 de 1)");
+    const colas = colasFactusol([d]);
+    expect(colas.map((c) => c.etiqueta)).toEqual(["Formas de pago y familias", "Artículos", "Clientes", "Documentos de 2025", "Rastro entre documentos"]);
+    expect(Object.keys(colas[0].cabecera!)).toEqual(["formas_pago", "familias"]);
+    expect(colas.slice(1).map((c) => Object.keys(c.carga([])).join())).toEqual(["articulos", "clientes", "documentos", "relaciones"]);
+    expect(colas[3].elementos).toHaveLength(d.documentos.length);
   });
-  it("parte los documentos para no mandar bloques enormes", () => {
-    const muchos = { ...d, documentos: Array.from({ length: 130 }, (_, i) => ({ ...d.documentos[0], numero: i + 1 })) };
-    expect(trocear(muchos).filter((l) => "documentos" in l.carga).map((l) => (l.carga.documentos as unknown[]).length)).toEqual([60, 60, 10]);
+  it("con varios años: las fichas una vez (la del año más reciente), los documentos por año y el rastro de todos al final", () => {
+    const antes: DatosFactusol = { ...d, ejercicio: 2024, clientes: d.clientes.map((c) => ({ ...c, nombre: "Nombre viejo" })),
+      documentos: d.documentos.map((x) => ({ ...x, ejercicio: 2024 })) };
+    const colas = colasFactusol([antes, d]);
+    expect(colas.map((c) => c.etiqueta)).toEqual(["Formas de pago y familias", "Artículos", "Clientes", "Documentos de 2024", "Documentos de 2025", "Rastro entre documentos"]);
+    expect(colas[2].elementos).toEqual(d.clientes);
+    expect(colas[5].elementos).toHaveLength(d.relaciones.length * 2);
+  });
+  it("un documento pesa lo que sus líneas y cobros, y las tandas empiezan pequeñas", () => {
+    const docs = colasFactusol([d])[3];
+    const f = d.documentos.find((x) => x.lineas.length > 0)!;
+    expect(docs.peso!(f)).toBe(2 + f.lineas.length + f.cobros.length);
+    expect(docs.inicial).toBeLessThan(docs.maximo);
   });
   it("suma los recuentos de cada bloque", () => {
     const r = sumarResultado(sumarResultado(RESULTADO_VACIO, { clientes: 400 }), { clientes: 50, documentos: 3, omitidos: 1, detalle_omitidos: [{ tipo: "factura", ejercicio: 2025, serie: "A", numero: 1 }] });

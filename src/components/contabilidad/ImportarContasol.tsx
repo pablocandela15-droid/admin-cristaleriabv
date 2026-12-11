@@ -3,8 +3,10 @@ import { FileUp, FolderOpen, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { importarLoteContasol, useRefrescarConta } from "@/hooks/useContabilidad";
+import { avisarActividadVentas } from "@/lib/candadoVentas";
+import { enviarPorTandas } from "@/lib/importarPorTandas";
 import {
-  COLUMNAS_CONTASOL, RESULTADO_CONTASOL_VACIO, ampliarDigitosContasol, convertirContasol, ejercicioContasol, empresaContasolPrincipal, ficherosContasol, sumarResultadoContasol, trocearContasol,
+  COLUMNAS_CONTASOL, RESULTADO_CONTASOL_VACIO, ampliarDigitosContasol, colasContasol, convertirContasol, ejercicioContasol, empresaContasolPrincipal, ficherosContasol, sumarResultadoContasol,
   type DatosContasol, type ResultadoContasol,
 } from "@/lib/contabilidad/contasol";
 import { leerTablasMdb } from "@/lib/ventas/leerMdb";
@@ -12,13 +14,15 @@ import { leerTablasMdb } from "@/lib/ventas/leerMdb";
 // ---------------------------------------------------------------------------
 // Traer la contabilidad de ContaSOL. Se elige la carpeta de ContaSOL entera (o una copia: el panel coge de ella solo
 // los ficheros de ejercicio, Datos\0022021.MDB, 50_2021.MDB…) o esos ficheros sueltos. Se leen AQUÍ, en este navegador
-// (ni la carpeta ni los .MDB se suben a ningún sitio) y al panel viajan los datos ya convertidos, por bloques.
+// (ni la carpeta ni los .MDB se suben a ningún sitio) y al panel viajan los datos ya convertidos, por tandas que se
+// ajustan solas a lo que tarde el servidor y se repiten si una se corta (src/lib/importarPorTandas.ts).
 // Se puede repetir: lo que ya llegó de ContaSOL se actualiza y lo hecho en el panel no se pisa.
 // ---------------------------------------------------------------------------
 
 interface Leido { fichero: string; datos: DatosContasol }
 interface Carpeta { nombre: string; total: number; empresas: { codigo: string; ficheros: File[] }[]; elegida: string }
-type Fase = { tipo: "reposo" } | { tipo: "leyendo"; fichero: string } | { tipo: "enviando"; hecho: number; total: number; etiqueta: string } | { tipo: "hecho"; resultado: ResultadoContasol };
+type Fase = { tipo: "reposo" } | { tipo: "leyendo"; fichero: string } | { tipo: "enviando"; hecho: number; total: number; etiqueta: string; aviso?: string }
+  | { tipo: "hecho"; resultado: ResultadoContasol };
 
 const rutaDe = (f: File): string => (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
 const miles = (n: number) => n.toLocaleString("es-ES");
@@ -96,20 +100,21 @@ export function ImportarContasol({ puedeEditar }: { puedeEditar: boolean }) {
     if (!leidos.length) return;
     // Todos los ejercicios con los mismos dígitos.
     const digitos = digitosComunes;
-    const lotes = leidos.flatMap((l) => trocearContasol(ampliarDigitosContasol(l.datos, digitos)));
+    const colas = leidos.flatMap((l) => colasContasol(ampliarDigitosContasol(l.datos, digitos)));
     let resultado = RESULTADO_CONTASOL_VACIO;
     parar.current = false;
     try {
-      for (let i = 0; i < lotes.length; i++) {
-        if (parar.current) throw new Error("Importación parada. Puedes repetirla cuando quieras: sigue sin duplicar nada.");
-        setFase({ tipo: "enviando", hecho: i, total: lotes.length, etiqueta: lotes[i].etiqueta });
-        resultado = sumarResultadoContasol(resultado, await importarLoteContasol(lotes[i].carga));
-      }
+      await enviarPorTandas(colas, {
+        enviar: importarLoteContasol,
+        alRecibir: (r) => { resultado = sumarResultadoContasol(resultado, r); },
+        alAvanzar: (a) => { avisarActividadVentas(); setFase({ tipo: "enviando", ...a }); },
+        parar: () => parar.current,
+      });
       setFase({ tipo: "hecho", resultado });
       toast.success("Importación de ContaSOL terminada.");
     } catch (e) {
       setFase({ tipo: "reposo" });
-      toast.error((e as Error).message);
+      toast.error((e as Error).message, { duration: 15000 });
     } finally {
       refrescar();
     }
@@ -166,7 +171,8 @@ export function ImportarContasol({ puedeEditar }: { puedeEditar: boolean }) {
       {fase.tipo === "enviando" && (
         <div className="space-y-1" role="status">
           <div className="h-2 overflow-hidden rounded bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${Math.round((fase.hecho / fase.total) * 100)}%` }} /></div>
-          <p className="text-sm text-muted-foreground">{fase.etiqueta} · bloque {fase.hecho + 1} de {fase.total}. No cierres esta pestaña.</p>
+          <p className="text-sm text-muted-foreground">{fase.etiqueta} · {Math.floor((fase.hecho / fase.total) * 100)} %. No cierres esta pestaña.</p>
+          {fase.aviso && <p className="text-sm text-muted-foreground">{fase.aviso}</p>}
         </div>
       )}
 

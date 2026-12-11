@@ -5,7 +5,7 @@ import { leerTablasMdb } from "@/lib/ventas/leerMdb";
 import type { TablasFactusol } from "@/lib/ventas/factusol";
 import {
   ampliarDigitosContasol, COLUMNAS_CONTASOL, convertirContasol, ejercicioContasol, empresaContasolPrincipal, ficheroContasol, ficherosContasol, RESULTADO_CONTASOL_VACIO,
-  sumarResultadoContasol, trocearContasol, type DatosContasol,
+  colasContasol, sumarResultadoContasol, type DatosContasol,
 } from "../contasol";
 
 // Access de prueba con datos INVENTADOS, creado con scripts/contabilidad/GenerarMdbContasolPrueba.java (Jet 4, como ContaSOL 2015).
@@ -171,26 +171,23 @@ describe("ejercicios con cuentas de distinto largo", () => {
   });
 });
 
-describe("lotes de la importación", () => {
+describe("colas de la importación", () => {
   it("primero el ejercicio y las cuentas, luego los asientos y al final el IVA", () => {
-    const lotes = trocearContasol(d);
-    expect(lotes.map((l) => l.etiqueta)).toEqual(["Plan de cuentas de 2021", "Asientos de 2021", "Libros de IVA de 2021"]);
-    expect(lotes[0].carga).toMatchObject({ digitos: 8, ejercicios: [{ ejercicio: 2021, inicio: "2021-01-01", fin: "2021-12-31" }] });
-    expect(lotes[0].carga.cuentas).toHaveLength(26);
-    expect(lotes[1].carga.asientos).toHaveLength(7);
-    expect(lotes[2].carga.iva).toHaveLength(7);
+    const colas = colasContasol(d);
+    expect(colas.map((c) => c.etiqueta)).toEqual(["Plan de cuentas de 2021", "Asientos de 2021", "Libros de IVA de 2021"]);
+    expect(colas[0].cabecera).toEqual({ digitos: 8, ejercicios: [{ ejercicio: 2021, inicio: "2021-01-01", fin: "2021-12-31" }] });
+    expect(colas.map((c) => c.elementos.length)).toEqual([26, 7, 7]);
+    expect(Object.keys(colas[1].carga(colas[1].elementos.slice(0, 2)))).toEqual(["asientos"]);
+    expect(Object.keys(colas[2].carga([]))).toEqual(["iva"]);
   });
-  it("los ejercicios grandes van en varios bloques, sin partir un asiento", () => {
-    const asientos = Array.from({ length: 700 }, (_, i) => ({
-      diario: 1, fecha: "2021-01-01", numero: i + 1, concepto: "", apuntes: Array.from({ length: 3 }, () => ({ cuenta: "57000000", concepto: "", documento: null, debe: 1, haber: 0, punteado: false })),
-    }));
-    const cuentas = Array.from({ length: 1100 }, (_, i) => ({ codigo: String(43000000 + i), descripcion: "x" }));
-    const lotes = trocearContasol({ ...d, cuentas, asientos, iva: [] });
-    expect(lotes.map((l) => l.etiqueta)).toEqual(["Plan de cuentas de 2021", "Plan de cuentas de 2021", "Plan de cuentas de 2021", "Asientos de 2021", "Asientos de 2021"]);
-    expect(lotes[1].carga.digitos).toBeUndefined();
-    expect(lotes.slice(3).map((l) => l.carga.asientos!.length)).toEqual([400, 300]);
-    // Sin cuentas, el primer bloque sigue llevando el ejercicio.
-    expect(trocearContasol({ ...d, cuentas: [], asientos: [], iva: [] })).toEqual([{ etiqueta: "Plan de cuentas de 2021", carga: { digitos: 8, ejercicios: [{ ejercicio: 2021, inicio: "2021-01-01", fin: "2021-12-31" }], cuentas: [] } }]);
+  it("un asiento pesa lo que sus apuntes y nunca se parte; sin cuentas, el ejercicio se manda igual", () => {
+    const asiento = { diario: 1, fecha: "2021-01-01", numero: 1, concepto: "", apuntes: Array.from({ length: 3 }, () => ({ cuenta: "57000000", concepto: "", documento: null, debe: 1, haber: 0, punteado: false })) };
+    const colas = colasContasol({ ...d, cuentas: [], asientos: [asiento], iva: [] });
+    expect(colas.map((c) => c.etiqueta)).toEqual(["Plan de cuentas de 2021", "Asientos de 2021"]);
+    expect(colas[0].elementos).toEqual([]);
+    expect(colas[0].cabecera).toMatchObject({ digitos: 8 });
+    expect(colas[1].peso!(asiento)).toBe(4);
+    expect(colas[1].inicial).toBeLessThan(colas[1].maximo);
   });
   it("suma los resultados de cada bloque", () => {
     const uno = sumarResultadoContasol(RESULTADO_CONTASOL_VACIO, { cuentas: 26, asientos: 3, apuntes: 8 });

@@ -32,6 +32,9 @@ const PREVIAS = await Promise.all([
 ].map(leer));
 const MIGRACION = await leer("supabase/migrations/20261210100000_ventas.sql");
 const ROLLBACK = await leer("supabase/rollbacks/20261210100000_ventas_ROLLBACK.sql");
+// La importación por tandas (más margen de tiempo para la función): va encima.
+const TANDAS = await leer("supabase/migrations/20261211200000_importar_factusol_tandas.sql");
+const ROLLBACK_TANDAS = await leer("supabase/rollbacks/20261211200000_importar_factusol_tandas_ROLLBACK.sql");
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;
@@ -82,6 +85,12 @@ await db.exec(adaptar(NUCLEO));
 for (const m of PREVIAS) await aplicar(m);
 await aplicar(MIGRACION);
 await aplicar(MIGRACION);
+await aplicar(TANDAS);
+await aplicar(TANDAS);
+const margen = async () => (await uno("select array_to_string(proconfig, ',') c from pg_proc where oid = 'public.ventas_importar_factusol(jsonb)'::regprocedure")).c;
+ok(/statement_timeout=45s/.test(await margen()) && /search_path=public/.test(await margen()), "importar de Factusol tiene 45 segundos (y conserva su search_path)");
+igual((await uno(`select has_function_privilege('authenticated', 'public.ventas_importar_factusol(jsonb)', 'execute') a,
+                         has_function_privilege('anon', 'public.ventas_importar_factusol(jsonb)', 'execute') w`)), { a: true, w: false }, "y los mismos permisos: el panel sí, la web no");
 
 const TABLAS = ["ventas_config", "ventas_formas_pago", "ventas_familias", "ventas_articulos", "ventas_documentos", "ventas_lineas",
   "ventas_relaciones", "ventas_cobros", "ventas_numeracion"];
@@ -379,6 +388,19 @@ ok(await cuenta("select count(*)::int n from public.audit_log where tabla = 'ven
 igual(await cuenta("select count(*)::int n from public.audit_log where tabla in ('ventas_lineas', 'ventas_numeracion', 'ventas_relaciones')"), 0, "las líneas no");
 
 // ─── 13. Vuelta atrás y reaplicación ────────────────────────────────────────
+// Primero la de las tandas: la importación vuelve a ser la de antes y sigue funcionando.
+await db.exec(adaptar(ROLLBACK_TANDAS));
+ok(!/statement_timeout/.test(await margen()) && /search_path=public/.test(await margen()), "la vuelta atrás de las tandas quita el margen de 45 segundos");
+await comoUsuario(EDITA);
+res = await importar(lote);
+igual([res.documentos, res.lineas, res.relaciones, res.omitidos], [3, 3, 1, 1], "y la importación de antes sigue funcionando");
+await comoServidor();
+await aplicar(TANDAS);
+await comoUsuario(EDITA);
+res = await importar(lote);
+igual([res.documentos, res.lineas, res.relaciones, res.omitidos], [3, 3, 1, 1], "y se vuelve a aplicar: repetir una importación da lo mismo");
+await comoServidor();
+await db.exec(adaptar(ROLLBACK_TANDAS));
 await db.exec(adaptar(ROLLBACK));
 igual(await cuenta("select count(*)::int n from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relname = any($1)", [TABLAS]), 0,
   "la vuelta atrás quita todas las tablas");
