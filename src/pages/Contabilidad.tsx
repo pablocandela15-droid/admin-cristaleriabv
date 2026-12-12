@@ -33,7 +33,7 @@ type Pestana = (typeof PESTANAS)[number];
 /** La página solo se monta (y solo pide datos) con el candado de «Ventas» abierto: `CandadoVentas`. */
 export default function Contabilidad() {
   return (
-    <CandadoVentas titulo="ContaGlass">
+    <CandadoVentas>
       <ContabilidadAbierto />
     </CandadoVentas>
   );

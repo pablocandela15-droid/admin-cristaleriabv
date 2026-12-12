@@ -32,7 +32,7 @@ const TIPO_DE_PESTANA: Partial<Record<Pestana, TipoDocumento>> = { presupuestos:
 /** La página solo se monta (y solo pide datos) con el candado de «Ventas» abierto: `CandadoVentas`. */
 export default function Ventas() {
   return (
-    <CandadoVentas titulo="FactuGlass">
+    <CandadoVentas>
       <VentasAbierto />
     </CandadoVentas>
   );

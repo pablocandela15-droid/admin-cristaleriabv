@@ -8,7 +8,7 @@ export function DialogoCandado({ abierto, onCambio, onAbierto }: { abierto: bool
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>Ventas</DialogTitle>
-          <DialogDescription>FactuGlass y ContaGlass piden una contraseña extra. Se cierran solos al rato de no usarse.</DialogDescription>
+          <DialogDescription>Pide una contraseña extra. Se cierra solo al rato de no usarse.</DialogDescription>
         </DialogHeader>
         <FormularioCandado id="candado-clave-menu" onAbierto={onAbierto} />
       </DialogContent>
