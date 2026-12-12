@@ -84,6 +84,8 @@ describe("«Ventas» en el menú lateral", () => {
     expect(enlaces()).not.toContain("/contabilidad");
     fireEvent.click(ventas);
     expect(await screen.findByLabelText("Contraseña de Ventas")).toHaveAttribute("type", "password");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Pide una contraseña extra. Se cierra solo al rato de no usarse.");
+    expect(screen.getByRole("dialog").textContent).not.toMatch(/FactuGlass|ContaGlass/);
     expect(enlaces()).not.toContain("/ventas");
   });
 
@@ -183,7 +185,7 @@ describe("la puerta de las páginas", () => {
   const pagina = (cliente = new QueryClient()) => {
     const vista = render(
       <QueryClientProvider client={cliente}>
-        <CandadoVentas titulo="FactuGlass"><p>Facturas de verdad</p></CandadoVentas>
+        <CandadoVentas><p>Facturas de verdad</p></CandadoVentas>
       </QueryClientProvider>,
     );
     return { ...vista, cliente };
@@ -195,7 +197,10 @@ describe("la puerta de las páginas", () => {
     cliente.setQueryData(["contabilidad", "config"], { digitos: 8 });
     cliente.setQueryData(["proyectos"], [{ id: 2 }]);
     pagina(cliente);
-    expect(await screen.findByRole("heading", { name: "FactuGlass está cerrado" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ventas está cerrado" })).toBeInTheDocument();
+    // Cerrada no nombra los módulos (dueño, 12/12/2026): solo «Ventas».
+    expect(screen.getByTestId("ventas-cerrado")).toHaveTextContent("Pide una contraseña extra. Se cierra solo al rato de no usarse.");
+    expect(document.body.textContent).not.toMatch(/FactuGlass|ContaGlass/);
     expect(screen.queryByText("Facturas de verdad")).toBeNull();
     expect(cliente.getQueryData(["ventas", "documentos"])).toBeUndefined();
     expect(cliente.getQueryData(["contabilidad", "config"])).toBeUndefined();
@@ -221,7 +226,7 @@ describe("la puerta de las páginas", () => {
     reiniciarCandadoParaPruebas({ cargando: false, hayClave: true, abierto: true, minutos: 15, caduca: null, puedeConfigurar: false });
     pagina();
     expect(screen.getByText("Facturas de verdad")).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "FactuGlass está cerrado" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ventas está cerrado" })).toBeInTheDocument();
     expect(screen.queryByText("Facturas de verdad")).toBeNull();
   });
 });

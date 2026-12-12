@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.50.1] - 2026-12-12
+
+Objetivo: La pantalla de Ventas cerrado no nombra FactuGlass ni ContaGlass
+
+### Cambiado
+- Candado: la pantalla de Ventas cerrado no nombra FactuGlass ni ContaGlass ([e0232ff](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/e0232ff6d69e0e11af0d1df39487cf8afdc0a132))
+
 ## [1.50.0] - 2026-12-11
 
 Objetivo: Quitar del panel series importadas de Factusol (dejar solo las que se quieran), con confirmación y sin tocar ContaGlass
