@@ -26,9 +26,9 @@ import { useAdminFeatureToggles } from "@/hooks/useAdminFeatureToggles";
 import { BotonUsuarioMenu } from "@/components/cuenta/BotonUsuarioMenu";
 import { MODULOS_MENU, moduloActivo, tienePermisoModulo } from "@/lib/modulosPanel";
 import { NEGOCIO } from "@/config/negocio";
-import { Logotipo } from "@/components/marca/Logotipo";
 import { IndicadorSubidasFacturas } from "@/components/facturas/IndicadorSubidasFacturas";
-import { MenuVentas } from "@/components/candado/MenuVentas";
+import { LogoVentas } from "@/components/candado/MenuVentas";
+import { useCierreAutomaticoVentas } from "@/hooks/useCierreAutomaticoVentas";
 import { CLAVES_MODULOS_VENTAS } from "@/lib/candadoVentas";
 
 // Las entradas del menú salen del catálogo de módulos (`lib/modulosPanel.ts`, 14/11/2026), en su orden:
@@ -37,8 +37,8 @@ import { CLAVES_MODULOS_VENTAS } from "@/lib/candadoVentas";
 // El super admin las ve todas, también las desactivadas, marcadas «Desactivado para el equipo».
 // Lo del Super Admin (Control del Panel, Auditoría, Servicios, Gestor Gasto…) vive en /super-admin.
 // «Avisos» va por la campana del pie del menú y su página /avisos.
-// FactuGlass y ContaGlass no salen sueltos: van dentro del desplegable «Ventas», que pide una contraseña extra
-// (`MenuVentas`, 10/12/2026), en el sitio del primero de los dos.
+// FactuGlass y ContaGlass no salen en el menú: se entra pulsando la cúpula de la cabecera, que pide la contraseña
+// extra de «Ventas» y luego deja elegir uno de los dos (`LogoVentas`, dueño, 14/12/2026; antes, un desplegable).
 const AVISO_DESACTIVADO = "Desactivado para el equipo";
 
 export function AppSidebar() {
@@ -56,6 +56,8 @@ export function AppSidebar() {
   // En el panel deslizante (tablet vertical) `state` sigue siendo el del menú de escritorio,
   // pero dentro del Sheet siempre se ve expandido: no confundir con el carril de iconos.
   const isCollapsed = state === "collapsed" && !isMobile;
+  // El cierre automático de «Ventas» vigila siempre, también con el menú plegado (sin la cúpula a la vista).
+  useCierreAutomaticoVentas();
 
   // Al navegar, el panel deslizante se cierra solo (si no, tapaba la página nueva).
   useEffect(() => {
@@ -147,7 +149,8 @@ export function AppSidebar() {
             <div className="flex min-w-0 flex-1 items-center gap-2">
               {/* La cúpula de la marca (manual, página 05: «Símbolo» sobre marino). A 28 px de alto, por encima
                   del mínimo de 24 px; el nombre va escrito al lado, así que es decorativa. */}
-              <Logotipo variante="simbolo" decorativo className="h-7 shrink-0" />
+              {/* Pulsarla abre «Ventas» (contraseña extra y luego FactuGlass o ContaGlass), dueño 14/12/2026. */}
+              <LogoVentas items={deVentas} className="h-7 shrink-0" />
               <div className="min-w-0 flex-1">
                 {/* Versión a la derecha del título, en pequeño (dueño, 04/11/2026): solo el
                     número, en el color del entorno (ámbar demo, verde producción); el entorno va
@@ -173,12 +176,7 @@ export function AppSidebar() {
           <SidebarGroupLabel>Gestión</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {visibleItems.map((item) => {
-                if (!CLAVES_MODULOS_VENTAS.includes(item.clave)) return entrada(item);
-                // El desplegable «Ventas» ocupa el sitio del primero de sus módulos.
-                if (item !== deVentas[0]) return null;
-                return <MenuVentas key="ventas-desplegable" items={deVentas} colapsado={isCollapsed} esActiva={isActive} renderPlano={(m) => entrada(m as Entrada)} />;
-              })}
+              {visibleItems.filter((item) => !CLAVES_MODULOS_VENTAS.includes(item.clave)).map(entrada)}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

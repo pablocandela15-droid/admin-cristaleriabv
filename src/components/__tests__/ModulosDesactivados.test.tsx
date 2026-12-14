@@ -52,10 +52,13 @@ function menu() {
       </SidebarProvider>
     </MemoryRouter>,
   );
-  // FactuGlass y ContaGlass van dentro del desplegable «Ventas» (10/12/2026): se abre para contarlos.
+  // FactuGlass y ContaGlass se eligen al pulsar el logotipo (14/12/2026): se abre para contarlos (salen al final).
+  const hrefs = () => screen.queryAllByRole("link").map((a) => a.getAttribute("href"));
+  const delMenu = hrefs();
   const ventas = screen.queryByRole("button", { name: "Ventas" });
-  if (ventas) fireEvent.click(ventas);
-  return screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+  if (!ventas) return delMenu;
+  fireEvent.click(ventas);
+  return [...delMenu, ...hrefs()];
 }
 
 function abrir(entrada: string | { pathname: string; state: unknown }) {
@@ -133,12 +136,13 @@ describe("menú del super admin", () => {
 
   it("ve los módulos apagados, marcados «Desactivado para el equipo»; los demás, sin marca", () => {
     h.apagados = ["usuarios", "peticiones"];
-    expect(menu()).toEqual(["/dashboard", "/proyectos", "/ventas", "/contabilidad", "/web", "/visitas", "/newsletter", "/usuarios", "/peticiones", "/ayuda"]);
-    const usuarios = screen.getByRole("link", { name: "Usuarios (desactivado para el equipo)" });
+    // La ventana de Ventas queda abierta (tapa el menú para el lector de pantalla): de ahí `hidden`.
+    expect(menu()).toEqual(["/dashboard", "/proyectos", "/web", "/visitas", "/newsletter", "/usuarios", "/peticiones", "/ayuda", "/ventas", "/contabilidad"]);
+    const usuarios = screen.getByRole("link", { name: "Usuarios (desactivado para el equipo)", hidden: true });
     expect(usuarios).toHaveAttribute("data-desactivado", "true");
     expect(within(usuarios).getByText("Desactivado")).toHaveAttribute("title", "Desactivado para el equipo");
-    expect(screen.getByRole("link", { name: "Nueva petición (desactivado para el equipo)" })).toBeInTheDocument();
-    const dashboard = screen.getByRole("link", { name: "Dashboard" });
+    expect(screen.getByRole("link", { name: "Nueva petición (desactivado para el equipo)", hidden: true })).toBeInTheDocument();
+    const dashboard = screen.getByRole("link", { name: "Dashboard", hidden: true });
     expect(dashboard).not.toHaveAttribute("data-desactivado");
     expect(within(dashboard).queryByText("Desactivado")).toBeNull();
   });
