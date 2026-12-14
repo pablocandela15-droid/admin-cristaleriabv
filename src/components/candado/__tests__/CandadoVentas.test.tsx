@@ -1,12 +1,12 @@
 /**
- * Candado de «Ventas» (10/12/2026): el desplegable del menú que pide la contraseña extra y despliega FactuGlass y
- * ContaGlass, la puerta de sus páginas, el cierre automático por inactividad y los textos del registro de accesos.
+ * Candado de «Ventas» (10/12/2026): el logotipo del menú (14/12/2026; antes, un desplegable) que pide la contraseña
+ * extra y deja elegir FactuGlass o ContaGlass, la puerta de sus páginas, el cierre automático por inactividad y los textos del registro de accesos.
  * La base de datos (quién abre de verdad) se prueba en scripts/test-candado-ventas.mjs. Las contraseñas son inventadas.
  */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { SidebarProvider } from "@/components/ui/sidebar";
 
 const h = vi.hoisted(() => ({
@@ -41,9 +41,13 @@ function menu(ruta = "/dashboard") {
     <MemoryRouter initialEntries={[ruta]}>
       <SidebarProvider>
         <AppSidebar />
+        <Donde />
       </SidebarProvider>
     </MemoryRouter>,
   );
+}
+function Donde() {
+  return <p data-testid="donde">{useLocation().pathname}</p>;
 }
 const enlaces = () => screen.queryAllByRole("link").map((a) => a.getAttribute("href"));
 const llamadas = (nombre: string) => h.rpc.mock.calls.filter(([n]) => n === nombre);
@@ -75,71 +79,76 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("«Ventas» en el menú lateral", () => {
-  it("cerrado: no enseña FactuGlass ni ContaGlass y, al pulsarlo, pide la contraseña", async () => {
+describe("«Ventas» escondido tras el logotipo del menú lateral (14/12/2026)", () => {
+  const logo = () => screen.getByTestId("logo-ventas");
+  const pulsarLogo = async () => fireEvent.click(await screen.findByRole("button", { name: "Ventas" }));
+
+  it("FactuGlass y ContaGlass ya no salen en el menú, ni «Ventas» como entrada", async () => {
+    h.base.abierto = true;
     menu();
-    const ventas = await screen.findByRole("button", { name: "Ventas (pide contraseña)" });
-    expect(ventas).toHaveAttribute("aria-expanded", "false");
+    await screen.findByRole("button", { name: "Ventas" });
     expect(enlaces()).not.toContain("/ventas");
     expect(enlaces()).not.toContain("/contabilidad");
-    fireEvent.click(ventas);
+    expect(screen.queryByText("FactuGlass")).toBeNull();
+    await pulsarLogo();
+    expect(await screen.findByRole("link", { name: "FactuGlass" })).toHaveAttribute("href", "/ventas");
+    expect(logo()).toContainElement(document.querySelector("img"));
+  });
+
+  it("cerrado: al pulsar el logotipo pide la contraseña sin nombrar los módulos", async () => {
+    menu();
+    await waitFor(() => expect(logo()).toHaveAttribute("data-estado", "cerrado"));
+    await pulsarLogo();
     expect(await screen.findByLabelText("Contraseña de Ventas")).toHaveAttribute("type", "password");
     expect(screen.getByRole("dialog")).toHaveTextContent("Pide una contraseña extra. Se cierra solo al rato de no usarse.");
     expect(screen.getByRole("dialog").textContent).not.toMatch(/FactuGlass|ContaGlass/);
-    expect(enlaces()).not.toContain("/ventas");
   });
 
-  it("con una contraseña mala sigue cerrado y dice cuántos intentos quedan; con la buena despliega los dos módulos", async () => {
+  it("con una contraseña mala sigue cerrado; con la buena sale a elegir FactuGlass o ContaGlass y lleva al elegido", async () => {
     menu();
-    fireEvent.click(await screen.findByRole("button", { name: "Ventas (pide contraseña)" }));
+    await waitFor(() => expect(logo()).toHaveAttribute("data-estado", "cerrado"));
+    await pulsarLogo();
     const caja = await screen.findByLabelText("Contraseña de Ventas");
     fireEvent.change(caja, { target: { value: "no-es-esta" } });
     fireEvent.click(screen.getByRole("button", { name: "Abrir Ventas" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Contraseña incorrecta. Quedan 4 intentos.");
-    expect(caja).toHaveValue("");
-    expect(enlaces()).not.toContain("/ventas");
+    expect(screen.queryByRole("link", { name: "FactuGlass" })).toBeNull();
 
     fireEvent.change(caja, { target: { value: BUENA } });
     fireEvent.click(screen.getByRole("button", { name: "Abrir Ventas" }));
-    const ventas = await screen.findByRole("button", { name: "Ventas" });
-    await waitFor(() => expect(ventas).toHaveAttribute("aria-expanded", "true"));
-    expect(screen.queryByLabelText("Contraseña de Ventas")).toBeNull();
-    const todos = enlaces();
-    expect(todos.slice(todos.indexOf("/proyectos") + 1, todos.indexOf("/web"))).toEqual(["/ventas", "/contabilidad"]);
-    expect(screen.getByRole("link", { name: "FactuGlass" })).toBeInTheDocument();
+    const factu = await screen.findByRole("link", { name: "FactuGlass" });
     expect(screen.getByRole("link", { name: "ContaGlass" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Contraseña de Ventas")).toBeNull();
+    fireEvent.click(factu);
+    expect(await screen.findByTestId("donde")).toHaveTextContent("/ventas");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(llamadas("candado_desbloquear").map(([, a]) => a.p_clave)).toEqual(["no-es-esta", BUENA]);
   });
 
-  it("abierto: se pliega y despliega sin volver a pedirla, y «Cerrar Ventas» lo cierra en la base", async () => {
+  it("abierto: el logotipo lleva directo a elegir, sin volver a pedirla, y «Cerrar Ventas» lo cierra en la base", async () => {
     h.base.abierto = true;
     menu();
-    const ventas = await screen.findByRole("button", { name: "Ventas" });
-    expect(enlaces()).not.toContain("/ventas");
-    fireEvent.click(ventas);
-    expect(enlaces()).toContain("/ventas");
+    await waitFor(() => expect(logo()).toHaveAttribute("data-estado", "abierto"));
+    await pulsarLogo();
+    expect(await screen.findByRole("link", { name: "ContaGlass" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Contraseña de Ventas")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Cerrar Ventas" }));
-    expect(await screen.findByRole("button", { name: "Ventas (pide contraseña)" })).toBeInTheDocument();
-    expect(enlaces()).not.toContain("/ventas");
+    fireEvent.click(screen.getByRole("link", { name: "ContaGlass" }));
+    expect(await screen.findByTestId("donde")).toHaveTextContent("/contabilidad");
+
+    await pulsarLogo();
+    fireEvent.click(await screen.findByRole("button", { name: "Cerrar Ventas" }));
+    await waitFor(() => expect(logo()).toHaveAttribute("data-estado", "cerrado"));
     expect(llamadas("candado_bloquear")).toEqual([["candado_bloquear", { p_motivo: "manual" }]]);
   });
 
-  it("dentro de FactuGlass y abierto, sale ya desplegado", async () => {
-    h.base.abierto = true;
-    menu("/ventas");
-    await waitFor(() => expect(enlaces()).toContain("/contabilidad"));
-    expect(screen.getByRole("button", { name: "Ventas" })).toHaveAttribute("aria-expanded", "true");
-  });
-
-  it("sin contraseña puesta (o sin la migración) es un desplegable normal: no pide nada ni ofrece cerrarlo", async () => {
+  it("sin contraseña puesta (o sin la migración) deja elegir sin pedir nada ni ofrecer cerrarlo", async () => {
     h.rpc.mockImplementation(async () => ({ data: null, error: { code: "PGRST202", message: "Could not find the function public.candado_estado" } }));
     menu();
-    fireEvent.click(await screen.findByRole("button", { name: "Ventas" }));
-    expect(enlaces()).toContain("/ventas");
+    await waitFor(() => expect(leerEstadoCandado()).toEqual(ESTADO_ABIERTO_SIN_CLAVE));
+    await pulsarLogo();
+    expect(await screen.findByRole("link", { name: "FactuGlass" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Contraseña de Ventas")).toBeNull();
     expect(screen.queryByRole("button", { name: "Cerrar Ventas" })).toBeNull();
-    expect(leerEstadoCandado()).toEqual(ESTADO_ABIERTO_SIN_CLAVE);
   });
 });
 
@@ -149,7 +158,7 @@ describe("cierre automático", () => {
     h.base.abierto = true;
     h.base.minutos = 5;
     menu("/ventas");
-    await waitFor(() => expect(enlaces()).toContain("/ventas"));
+    await waitFor(() => expect(screen.getByTestId("logo-ventas")).toHaveAttribute("data-estado", "abierto"));
     expect(llamadas("candado_latido").length).toBe(1); // abrir la página cuenta como actividad
 
     // Con actividad a los 4 minutos, a los 6 sigue abierto.
@@ -158,14 +167,13 @@ describe("cierre automático", () => {
     expect(llamadas("candado_latido").length).toBe(2);
     await act(async () => { await vi.advanceTimersByTimeAsync(2 * 60_000); });
     expect(llamadas("candado_bloquear")).toEqual([]);
-    expect(enlaces()).toContain("/ventas");
+    expect(screen.getByTestId("logo-ventas")).toHaveAttribute("data-estado", "abierto");
 
     // Sin tocar nada más, se cierra.
     await act(async () => { await vi.advanceTimersByTimeAsync(4 * 60_000); });
     expect(llamadas("candado_bloquear")).toEqual([["candado_bloquear", { p_motivo: "inactividad" }]]);
     expect(h.toast.info).toHaveBeenCalledWith("Ventas se ha cerrado por inactividad.");
-    expect(enlaces()).not.toContain("/ventas");
-    expect(screen.getByRole("button", { name: "Ventas (pide contraseña)" })).toBeInTheDocument();
+    expect(screen.getByTestId("logo-ventas")).toHaveAttribute("data-estado", "cerrado");
   });
 
   it("si en otra pestaña se ha seguido trabajando (el servidor aún no caduca), no lo cierra", async () => {
@@ -173,11 +181,11 @@ describe("cierre automático", () => {
     h.base.abierto = true;
     h.base.minutos = 5;
     menu("/ventas");
-    await waitFor(() => expect(enlaces()).toContain("/ventas"));
+    await waitFor(() => expect(screen.getByTestId("logo-ventas")).toHaveAttribute("data-estado", "abierto"));
     h.base.caduca = new Date(Date.now() + 9 * 60_000).toISOString();
     await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
     expect(llamadas("candado_bloquear")).toEqual([]);
-    expect(enlaces()).toContain("/ventas");
+    expect(screen.getByTestId("logo-ventas")).toHaveAttribute("data-estado", "abierto");
   });
 });
 

@@ -152,3 +152,35 @@ describe("registrar-metrica", () => {
     expect(h.estado.inserts.map((f) => (f as { metadata: unknown }).metadata)).toEqual([{}, {}]);
   });
 });
+
+// La base de métricas de OficiosOsIA es opcional (docs/DESPLIEGUE.md): sin sus
+// secretos las dos funciones responden 200 sin hacer nada (antes, 500 en cada login).
+describe("sin la base de métricas configurada", () => {
+  const guardados = { url: ENV.METRICS_SUPABASE_URL, clave: ENV.METRICS_SUPABASE_SERVICE_ROLE_KEY };
+  beforeEach(() => { delete ENV.METRICS_SUPABASE_URL; delete ENV.METRICS_SUPABASE_SERVICE_ROLE_KEY; });
+  afterAll(() => { ENV.METRICS_SUPABASE_URL = guardados.url; ENV.METRICS_SUPABASE_SERVICE_ROLE_KEY = guardados.clave; });
+
+  it("registrar-metrica responde 200 sin insertar nada", async () => {
+    const res = await llamar("registrar-metrica", "jwt-staff", { evento: "inicio_sesion" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true, registrada: false, motivo: "metricas_sin_configurar" });
+    expect(h.estado.inserts).toEqual([]);
+    expect(h.estado.fetchs).toEqual([]);
+  });
+  it("registrar-metrica sigue exigiendo usuario y evento válido", async () => {
+    expect((await llamar("registrar-metrica", undefined, { evento: "inicio_sesion" })).status).toBe(401);
+    expect((await llamar("registrar-metrica", "jwt-staff", { evento: "otro" })).status).toBe(400);
+  });
+  it("leer-metricas devuelve una lista vacía al admin y sigue cerrada al resto", async () => {
+    const res = await llamar("leer-metricas", "jwt-admin");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ data: [], count: 0, configurada: false });
+    expect(h.estado.limites).toEqual([]);
+    expect((await llamar("leer-metricas", "jwt-staff")).status).toBe(403);
+  });
+  it("con solo uno de los dos secretos tampoco falla", async () => {
+    ENV.METRICS_SUPABASE_URL = guardados.url;
+    expect((await llamar("registrar-metrica", "jwt-staff", { evento: "inicio_sesion" })).status).toBe(200);
+    expect(h.estado.inserts).toEqual([]);
+  });
+});

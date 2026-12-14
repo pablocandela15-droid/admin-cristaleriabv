@@ -17,7 +17,7 @@ const SuperAdminContext = createContext<SuperAdminData | null>(null);
  * Única consulta de "¿es super admin?" para toda la app (2026-09-25).
  *
  * Mismo problema que useAuth/useUserRole: SuperAdminRoute, SuperAdminSidebar
- * y SuperAdminLogin llamaban cada uno a su propio useSuperAdmin(), así que
+ * y el antiguo SuperAdminLogin llamaban cada uno a su propio useSuperAdmin(), así que
  * entrar a /super-admin disparaba dos o tres consultas independientes a
  * super_admins en paralelo, con su propio `loading` cada una — parte del
  * lag y el parpadeo al entrar al Super Admin. Ahora vive una sola vez aquí.

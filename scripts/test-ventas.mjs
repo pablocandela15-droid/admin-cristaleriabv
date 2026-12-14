@@ -38,6 +38,9 @@ const ROLLBACK_TANDAS = await leer("supabase/rollbacks/20261211200000_importar_f
 // Quitar del panel series importadas de Factusol (y que la importación no las vuelva a traer).
 const SERIES = await leer("supabase/migrations/20261211300000_ventas_series_factusol.sql");
 const ROLLBACK_SERIES = await leer("supabase/rollbacks/20261211300000_ventas_series_factusol_ROLLBACK.sql");
+// Los albaranes que llegaron de Factusol se pueden editar (y la importación no pisa lo retocado).
+const EDITABLES = await leer("supabase/migrations/20261214100000_ventas_albaranes_factusol_editables.sql");
+const ROLLBACK_EDITABLES = await leer("supabase/rollbacks/20261214100000_ventas_albaranes_factusol_editables_ROLLBACK.sql");
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;
@@ -462,6 +465,48 @@ igual((await uno("select public.ventas_readmitir_series_factusol('{8, x}'::text[
 igual((await series()).excluidas, ["1"], "y deja de estar excluida");
 igual((await importados()).length, 4, "sin traer nada por sí sola");
 await comoUsuario(EDITA);
+
+// ─── 12 ter. Albaranes de Factusol editables ────────────────────────────────
+await comoServidor();
+await aplicar(EDITABLES);
+await aplicar(EDITABLES);
+await comoUsuario(EDITA);
+const a7 = (numero, extra = {}) => ({ tipo: "albaran", serie: "7", ejercicio: 2025, numero, fecha: "2025-07-01", estado: "pendiente", cliente_codigo: 8, cliente_nombre: "Ana Pérez",
+  neto: 10, base_imponible: 10, cuota_iva: 2.1, total: 12.1, observaciones: "De Factusol", lineas: [{ descripcion: "Cristal", cantidad: 1, precio: 10, iva_pct: 21, importe: 10 }], ...extra });
+await importar({ documentos: [a7(1), a7(2)] });
+const idA7 = async (n) => (await uno("select id from public.ventas_documentos where tipo = 'albaran' and serie = '7' and numero = $1", [n])).id;
+const a71 = await idA7(1);
+const a72 = await idA7(2);
+await q("select public.ventas_guardar_documento($1, $2::jsonb)", [a71, JSON.stringify({ cliente_nombre: "Ana Pérez", observaciones: "Entregar por la tarde",
+  lineas: [{ descripcion: "Cristal templado", cantidad: 2, precio: 10, iva_pct: 21 }] })]);
+const ed = await doc(a71);
+igual([ed.origen, ed.serie, ed.numero, ed.estado, ed.total], ["factusol", "7", 1, "pendiente", 24.2], "un albarán de Factusol se edita: conserva serie y número y recalcula el total");
+ok((await uno("select editado_en_panel is not null e from public.ventas_documentos where id = $1", [a71])).e, "y queda apuntado que se retocó en el panel");
+await q("update public.ventas_documentos set notas_privadas = 'ok' where id = $1", [a72]);
+igual((await doc(a72)).total, 12.1, "uno sin retocar conserva el total de Factusol aunque se le pongan notas");
+await importar({ documentos: [a7(1, { observaciones: "Otra vez", total: 99, lineas: [{ descripcion: "X", cantidad: 9, precio: 11, iva_pct: 21, importe: 99 }] }),
+  a7(2, { observaciones: "Cambiado en Factusol" })] });
+igual([(await doc(a71)).total, (await uno("select observaciones o from public.ventas_documentos where id = $1", [a71])).o], [24.2, "Entregar por la tarde"],
+  "volver a importar no pisa el albarán retocado");
+igual((await q("select descripcion d, cantidad::float c from public.ventas_lineas where documento_id = $1", [a71])).rows, [{ d: "Cristal templado", c: 2 }], "ni sus líneas");
+igual((await uno("select observaciones o from public.ventas_documentos where id = $1", [a72])).o, "Cambiado en Factusol", "pero sí pone al día el que no se tocó");
+await falla(q("delete from public.ventas_documentos where id = $1", [a71]), /ventas_documento_cerrado/, "un albarán de Factusol sigue sin borrarse");
+await falla(q("select public.ventas_guardar_documento($1, '{\"lineas\": []}'::jsonb)", [pFs.id]), /ventas_documento_cerrado/, "y los presupuestos de Factusol siguen cerrados");
+await falla(q("select public.ventas_guardar_documento($1, '{\"lineas\": []}'::jsonb)", [fFs.id]), /ventas_documento_cerrado/, "y las facturas");
+const fDeA7 = (await uno("select public.ventas_convertir($1::uuid[], 'factura') id", [[a71]])).id;
+igual([(await doc(fDeA7)).total, (await doc(a71)).estado], [24.2, "facturado"], "el albarán retocado se factura con lo que se cambió");
+await comoUsuario(SA);
+await quitar(["7"]);
+igual((await importados()).filter((x) => x.includes(" 7-")), ["albaran 7-1"], "quitar la serie se lleva el que no se tocó (el facturado queda bloqueado)");
+await comoServidor();
+await db.exec(adaptar(ROLLBACK_EDITABLES));
+igual(await cuenta("select count(*)::int n from information_schema.columns where table_name = 'ventas_documentos' and column_name = 'editado_en_panel'"), 0,
+  "la vuelta atrás quita la marca de retocado");
+await comoUsuario(EDITA);
+await falla(q("select public.ventas_guardar_documento($1, '{\"lineas\": []}'::jsonb)", [a71]), /ventas_documento_cerrado/, "y los albaranes de Factusol vuelven a estar cerrados");
+await comoServidor();
+await aplicar(EDITABLES);
+await db.exec(adaptar(ROLLBACK_EDITABLES));
 
 // ─── 13. Vuelta atrás y reaplicación ────────────────────────────────────────
 await comoServidor();
