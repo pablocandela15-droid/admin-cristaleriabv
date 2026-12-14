@@ -30,7 +30,6 @@ const Ayuda = lazy(CARGADORES_SECCION["/ayuda"]);
 const Avisos = lazy(CARGADORES_SECCION["/avisos"]);
 const Peticiones = lazy(CARGADORES_SECCION["/peticiones"]);
 const GestorGasto = lazy(() => import("./pages/GestorGasto"));
-const SuperAdminLogin = lazy(() => import("./pages/SuperAdminLogin"));
 const SuperAdminPanel = lazy(() => import("./pages/SuperAdminPanel"));
 const SuperAdminUsuarios = lazy(() => import("./pages/SuperAdminUsuarios"));
 const SuperAdminAuditoria = lazy(() => import("./pages/SuperAdminAuditoria"));
@@ -179,7 +178,8 @@ const App = () => (
                     {/* «Nueva petición» y «Mis peticiones»: para todos los usuarios (sin sección de permisos). */}
                     <Route path="/peticiones" element={pagina(<Peticiones />)} />
                   </Route>
-                  <Route path="/super-admin/login" element={bajoDemanda(<SuperAdminLogin />)} />
+                  {/* Ya no hay login propio de Super Admin (14/12/2026): se entra por el login del panel. */}
+                  <Route path="/super-admin/login" element={<Navigate to="/auth" replace />} />
                   <Route path="/super-admin" element={paginaSuperAdmin(<SuperAdminPanel />)} />
                   <Route path="/super-admin/gestor-gasto" element={paginaSuperAdmin(<GestorGasto />)} />
                   {/* Costes es una pestaña de Servicios: la ruta vieja lleva a ella. */}
