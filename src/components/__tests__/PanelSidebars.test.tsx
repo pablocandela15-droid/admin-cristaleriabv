@@ -324,14 +324,12 @@ describe("menú del panel normal · cabecera con el negocio", () => {
         </SidebarProvider>
       </MemoryRouter>,
     );
-    // FactuGlass y ContaGlass no salen sueltos: van dentro del desplegable «Ventas» (10/12/2026).
+    // FactuGlass y ContaGlass no salen en el menú: se llega pulsando el logotipo (14/12/2026).
     expect(screen.getAllByRole("link").map((l) => l.getAttribute("aria-label"))).toEqual([
       "Dashboard", "Proyectos", "Web", "Visitas técnicas", "Newsletter", "Usuarios", "Nueva petición", "Ayuda",
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Ventas" }));
-    expect(screen.getAllByRole("link").map((l) => l.getAttribute("aria-label"))).toEqual([
-      "Dashboard", "Proyectos", "FactuGlass", "ContaGlass", "Web", "Visitas técnicas", "Newsletter", "Usuarios", "Nueva petición", "Ayuda",
-    ]);
+    expect(screen.getAllByRole("dialog")[0]).toHaveTextContent(/FactuGlass.*ContaGlass/);
   });
 });
 

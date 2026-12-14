@@ -25,8 +25,12 @@ Deno.serve(conAuditoriaDePeticion("leer-metricas", createClientBase, async (req)
     const metricsUrl = Deno.env.get("METRICS_SUPABASE_URL");
     const metricsKey = Deno.env.get("METRICS_SUPABASE_SERVICE_ROLE_KEY");
 
+    // Es opcional (docs/DESPLIEGUE.md): sin esos secretos no hay métricas que
+    // leer, así que se devuelve una lista vacía en vez de un 500.
     if (!metricsUrl || !metricsKey) {
-      throw new Error("METRICS_SUPABASE_URL / METRICS_SUPABASE_SERVICE_ROLE_KEY not configured");
+      return new Response(JSON.stringify({ data: [], count: 0, configurada: false }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const metricsClient = createClient(metricsUrl, metricsKey);

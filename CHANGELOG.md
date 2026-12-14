@@ -2,6 +2,19 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.51.0] - 2026-12-14
+
+Objetivo: Super Admin sin login propio, Ventas tras el logo, filtros y totales en Ventas, hoja de FactuGlass sin datos de empresa con albaranes editables, y métricas sin errores
+
+### Añadido
+- Candado: Ventas se abre pulsando el logotipo del menú ([efbfa42](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/efbfa4265f2b61bf881f153c6464d67f04b5fd24))
+- Ventas: filtros en los títulos, elegir filas arrastrando y barra de totales ([fb5fe43](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/fb5fe438e98fa6d12869a48c91c1113892d74f9a))
+- Rama claude/project-thread-nrjwvp ([832fcd3](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/832fcd3a87b7690b468e11d819f2462bf33dacf6))
+
+### Cambiado
+- Super-admin: quitar el login propio de Super Admin; se entra por el login del panel ([eabbccd](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/eabbccd042ccd2ede385ff6c6b5ff85e0ad442e0))
+- Metricas: registrar-metrica y leer-metricas no fallan sin la base de métricas ([018df2b](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/018df2bb97d00867d37af3528059db99dcf9b15a))
+
 ## [1.50.1] - 2026-12-12
 
 Objetivo: La pantalla de Ventas cerrado no nombra FactuGlass ni ContaGlass

@@ -60,10 +60,13 @@ function menu() {
       </SidebarProvider>
     </MemoryRouter>,
   );
-  // FactuGlass y ContaGlass van dentro del desplegable «Ventas» (10/12/2026): se abre para contarlos.
+  // FactuGlass y ContaGlass se eligen al pulsar el logotipo (14/12/2026): se abre para contarlos (salen al final).
+  const hrefs = () => screen.queryAllByRole("link").map((a) => a.getAttribute("href"));
+  const delMenu = hrefs();
   const ventas = screen.queryByRole("button", { name: "Ventas" });
-  if (ventas) fireEvent.click(ventas);
-  return screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+  if (!ventas) return delMenu;
+  fireEvent.click(ventas);
+  return [...delMenu, ...hrefs()];
 }
 
 beforeEach(() => {
@@ -123,5 +126,5 @@ describe("sin ninguna sección", () => {
 
 it("el super admin ve todo el menú sin permisos guardados", () => {
   h.superAdmin = true;
-  expect(menu()).toEqual(["/dashboard", "/proyectos", "/ventas", "/contabilidad", "/web", "/visitas", "/newsletter", "/usuarios", "/peticiones", "/ayuda"]);
+  expect(menu()).toEqual(["/dashboard", "/proyectos", "/web", "/visitas", "/newsletter", "/usuarios", "/peticiones", "/ayuda", "/ventas", "/contabilidad"]);
 });

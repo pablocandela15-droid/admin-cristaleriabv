@@ -1,12 +1,13 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, Lock, LockOpen, Store } from "lucide-react";
-import { NavLink } from "@/components/NavLink";
-import { SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from "@/components/ui/sidebar";
+import { useState } from "react";
+import { Lock } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Logotipo } from "@/components/marca/Logotipo";
 import { cn } from "@/lib/utils";
 import { precargarSeccion } from "@/lib/precargaSecciones";
 import type { IconoModulo } from "@/lib/modulosPanel";
 import { bloquearCandado, useCandadoVentas } from "@/lib/candadoVentas";
-import { useCierreAutomaticoVentas } from "@/hooks/useCierreAutomaticoVentas";
 import { DialogoCandado } from "./DialogoCandado";
 
 export interface EntradaMenuVentas {
@@ -17,110 +18,89 @@ export interface EntradaMenuVentas {
 }
 
 /**
- * «Ventas» en el menú lateral (dueño, 10/12/2026): un desplegable con FactuGlass y ContaGlass dentro. Si hay contraseña
- * extra y no se ha escrito en esta sesión, al pulsarlo la pide; con ella, se despliegan los dos módulos. Se cierra solo
- * por inactividad (`useCierreAutomaticoVentas`) o con «Cerrar Ventas». Con el menú plegado (carril de iconos) los dos
- * módulos salen como iconos debajo del de «Ventas».
+ * «Ventas» escondido detrás de la cúpula de la cabecera del menú lateral (dueño, 14/12/2026). Antes (10/12/2026) era
+ * un desplegable más del menú. Ahora FactuGlass y ContaGlass no salen en el menú: al pulsar el logotipo, si hay
+ * contraseña extra y no se ha escrito en esta sesión, la pide; con ella (o si ya estaba abierto, o no hay contraseña)
+ * sale otra ventana para elegir FactuGlass o ContaGlass, con «Cerrar Ventas» debajo cuando hay contraseña.
+ * Sin ningún módulo de Ventas a su alcance, el logotipo es solo decorativo.
+ * El cierre automático (`useCierreAutomaticoVentas`) lo monta el menú lateral, no este botón: con el menú plegado
+ * la cúpula no se pinta y el cierre tiene que seguir vigilando.
  */
-export function MenuVentas({ items, colapsado, esActiva, renderPlano }: {
-  items: EntradaMenuVentas[];
-  colapsado: boolean;
-  esActiva: (url: string) => boolean;
-  /** La entrada normal del menú (la que usan los demás módulos), para el carril de iconos. */
-  renderPlano: (item: EntradaMenuVentas) => ReactNode;
-}) {
+export function LogoVentas({ items, className }: { items: EntradaMenuVentas[]; className?: string }) {
   const candado = useCandadoVentas();
-  useCierreAutomaticoVentas();
-  const dentro = items.some((i) => esActiva(i.url));
-  const cerrado = !candado.cargando && candado.hayClave && !candado.abierto;
-  const [desplegado, setDesplegado] = useState(dentro);
   const [pidiendo, setPidiendo] = useState(false);
-  useEffect(() => {
-    if (dentro) setDesplegado(true);
-  }, [dentro]);
-
-  const visible = desplegado && !cerrado && !candado.cargando;
+  const [eligiendo, setEligiendo] = useState(false);
+  const cerrado = !candado.cargando && candado.hayClave && !candado.abierto;
   const conCandado = candado.hayClave && candado.abierto;
-  const Icono = cerrado ? Lock : conCandado ? LockOpen : Store;
-  const ayuda = cerrado ? "Ventas · pide contraseña" : "Ventas";
+
+  if (items.length === 0) return <Logotipo variante="simbolo" decorativo className={className} />;
 
   const pulsar = () => {
     if (candado.cargando) return;
     if (cerrado) setPidiendo(true);
-    else setDesplegado((v) => !v);
+    else setEligiendo(true);
   };
   const cerrar = () => {
-    setDesplegado(false);
+    setEligiendo(false);
     void bloquearCandado("manual");
   };
 
   return (
     <>
-      <SidebarMenuItem>
-        <SidebarMenuButton
-          tooltip={ayuda}
-          aria-label={cerrado ? "Ventas (pide contraseña)" : "Ventas"}
-          aria-expanded={visible}
-          aria-controls="menu-ventas"
-          data-estado={cerrado ? "cerrado" : "abierto"}
-          isActive={dentro && (colapsado || !visible)}
-          className="rounded-lg gap-3"
-          onClick={pulsar}
-        >
-          <Icono className="h-5 w-5 shrink-0" aria-hidden="true" />
-          <span className="truncate">Ventas</span>
-          <ChevronDown aria-hidden="true" className={cn("ml-auto h-4 w-4 shrink-0 transition-transform group-data-[collapsible=icon]:hidden", visible && "rotate-180")} />
-        </SidebarMenuButton>
-        {visible && !colapsado && (
-          <SidebarMenuSub id="menu-ventas">
-            {items.map((item) => (
-              <SidebarMenuSubItem key={item.url}>
-                <SidebarMenuSubButton asChild isActive={esActiva(item.url)}>
-                  <NavLink
-                    to={item.url}
-                    aria-label={item.desactivado ? `${item.title} (desactivado para el equipo)` : item.title}
-                    data-desactivado={item.desactivado || undefined}
-                    onMouseEnter={() => precargarSeccion(item.url)}
-                    onTouchStart={() => precargarSeccion(item.url)}
-                    onFocus={() => precargarSeccion(item.url)}
-                    className={cn(item.desactivado && "text-sidebar-foreground/60")}
-                  >
-                    <item.icon aria-hidden="true" />
-                    <span>{item.title}</span>
-                  </NavLink>
-                </SidebarMenuSubButton>
-              </SidebarMenuSubItem>
-            ))}
-            {conCandado && (
-              <SidebarMenuSubItem>
-                <SidebarMenuSubButton asChild>
-                  <button type="button" className="w-full text-left" onClick={cerrar}>
-                    <Lock aria-hidden="true" />
-                    <span>Cerrar Ventas</span>
-                  </button>
-                </SidebarMenuSubButton>
-              </SidebarMenuSubItem>
-            )}
-          </SidebarMenuSub>
-        )}
-      </SidebarMenuItem>
-      {visible && colapsado && items.map((item) => renderPlano(item))}
-      {visible && colapsado && conCandado && (
-        <SidebarMenuItem>
-          <SidebarMenuButton tooltip="Cerrar Ventas" aria-label="Cerrar Ventas" className="rounded-lg gap-3" onClick={cerrar}>
-            <Lock className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span className="truncate">Cerrar Ventas</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      )}
+      {/* Sin aspecto de botón (escondido a propósito), pero se puede pulsar y llegar con el teclado. */}
+      <button
+        type="button"
+        aria-label="Ventas"
+        data-testid="logo-ventas"
+        data-estado={cerrado ? "cerrado" : "abierto"}
+        onClick={pulsar}
+        className="shrink-0 cursor-default rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+      >
+        <Logotipo variante="simbolo" decorativo className={className} />
+      </button>
       <DialogoCandado
         abierto={pidiendo}
         onCambio={setPidiendo}
         onAbierto={() => {
           setPidiendo(false);
-          setDesplegado(true);
+          setEligiendo(true);
         }}
       />
+      <Dialog open={eligiendo} onOpenChange={setEligiendo}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Ventas</DialogTitle>
+            <DialogDescription>¿A cuál quieres entrar?</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {items.map((item) => (
+              <Button
+                key={item.url}
+                asChild
+                variant="outline"
+                className={cn("h-auto min-h-14 justify-start gap-3 py-3 text-base", item.desactivado && "text-muted-foreground")}
+              >
+                <Link
+                  to={item.url}
+                  aria-label={item.desactivado ? `${item.title} (desactivado para el equipo)` : item.title}
+                  onMouseEnter={() => precargarSeccion(item.url)}
+                  onFocus={() => precargarSeccion(item.url)}
+                  onClick={() => setEligiendo(false)}
+                >
+                  <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{item.title}</span>
+                </Link>
+              </Button>
+            ))}
+          </div>
+          {conCandado && (
+            <Button type="button" variant="ghost" className="w-full gap-2" onClick={cerrar}>
+              <Lock className="h-4 w-4" aria-hidden="true" />
+              Cerrar Ventas
+            </Button>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
