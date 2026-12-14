@@ -40,8 +40,12 @@ Deno.serve(conAuditoriaDePeticion("registrar-metrica", createClientBase, async (
     const metricsUrl = Deno.env.get("METRICS_SUPABASE_URL");
     const metricsKey = Deno.env.get("METRICS_SUPABASE_SERVICE_ROLE_KEY");
 
+    // Es opcional (docs/DESPLIEGUE.md): sin esos secretos no se registra nada,
+    // pero tampoco es un error. Antes devolvía 500 en cada inicio de sesión.
     if (!metricsUrl || !metricsKey) {
-      throw new Error("METRICS_SUPABASE_URL / METRICS_SUPABASE_SERVICE_ROLE_KEY not configured");
+      return new Response(JSON.stringify({ success: true, registrada: false, motivo: "metricas_sin_configurar" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     const metricsClient = createClient(metricsUrl, metricsKey);
