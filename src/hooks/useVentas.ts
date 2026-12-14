@@ -9,6 +9,7 @@ import type { EmpresaFactusol, ResultadoImportacion } from "@/lib/ventas/factuso
 import type { PrevistoQuitar, TandaQuitar } from "@/lib/ventas/quitarSeries";
 import { errorDeEnvio, mensajeErrorImportacion } from "@/lib/importarPorTandas";
 import { CLAVE_PROYECTOS } from "@/hooks/useProyectos";
+import { aplicarFiltrosColumnas, columnasOrden, ORDEN_POR_DEFECTO, type FiltrosColumnas, type Orden } from "@/lib/ventas/filtrosColumnas";
 
 // ---------------------------------------------------------------------------
 // Ventas (migración 20261210100000_ventas): artículos, clientes con sus datos fiscales, presupuestos, albaranes,
@@ -297,35 +298,84 @@ const normalizarDocumento = (d: unknown): DocumentoVenta => {
   };
 };
 
-export interface FiltroDocumentos { tipo: TipoDocumento; ejercicio: number | null; busqueda: string; estado: string; pagina: number }
+export interface FiltroDocumentos {
+  tipo: TipoDocumento; ejercicio: number | null; busqueda: string; estado: string; pagina: number;
+  /** Filtros de los títulos de la tabla (número, fecha, cliente y total). */
+  columnas?: FiltrosColumnas;
+  /** Orden elegido en un título; sin él, lo más reciente arriba. */
+  orden?: Orden;
+}
 
 /** Columnas de la lista (sin desglose ni textos largos). */
 const COLUMNAS_LISTA = "id,tipo,serie,ejercicio,numero,fecha,estado,cliente_id,cliente_nombre,cliente_nif,total,base_imponible,cobrado,estado_cobro,origen,referencia,rectifica_id";
 export type DocumentoLista = Pick<DocumentoVenta, "id" | "tipo" | "serie" | "ejercicio" | "numero" | "fecha" | "estado" | "cliente_id" | "cliente_nombre" | "cliente_nif"
   | "total" | "base_imponible" | "cobrado" | "estado_cobro" | "origen" | "referencia" | "rectifica_id">;
 
+/** Los filtros de la lista (año, estado, buscador y títulos) sobre una consulta de ventas_documentos. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function filtrarDocumentos(q: any, f: Omit<FiltroDocumentos, "pagina" | "orden">) {
+  q = q.eq("tipo", f.tipo);
+  if (f.ejercicio) q = q.eq("ejercicio", f.ejercicio);
+  if (f.estado === "sin_cobrar") q = q.in("estado_cobro", ["pendiente", "parcial"]).neq("estado", "borrador").neq("estado", "anulada");
+  else if (f.estado) q = q.eq("estado", f.estado);
+  const t = limpiarBusqueda(f.busqueda);
+  if (t) {
+    const partes = [`cliente_nombre.ilike.%${t}%`, `cliente_nif.ilike.%${t}%`, `referencia.ilike.%${t}%`];
+    if (/^\d{1,9}$/.test(t)) partes.push(`numero.eq.${t}`);
+    q = q.or(partes.join(","));
+  }
+  if (f.columnas) q = aplicarFiltrosColumnas(q, f.columnas);
+  return q;
+}
+
 export function useDocumentos(f: FiltroDocumentos) {
   return useQuery({
     queryKey: [...CLAVE_VENTAS, "documentos", f],
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<{ filas: DocumentoLista[]; total: number }> => {
-      let q = sb.from("ventas_documentos").select(COLUMNAS_LISTA, { count: "exact" }).eq("tipo", f.tipo);
-      if (f.ejercicio) q = q.eq("ejercicio", f.ejercicio);
-      if (f.estado === "sin_cobrar") q = q.in("estado_cobro", ["pendiente", "parcial"]).neq("estado", "borrador").neq("estado", "anulada");
-      else if (f.estado) q = q.eq("estado", f.estado);
-      const t = limpiarBusqueda(f.busqueda);
-      if (t) {
-        const partes = [`cliente_nombre.ilike.%${t}%`, `cliente_nif.ilike.%${t}%`, `referencia.ilike.%${t}%`];
-        if (/^\d{1,9}$/.test(t)) partes.push(`numero.eq.${t}`);
-        q = q.or(partes.join(","));
-      }
-      const { data, error, count } = await q.order("fecha", { ascending: false }).order("numero", { ascending: false, nullsFirst: true }).order("id")
+      let q = filtrarDocumentos(sb.from("ventas_documentos").select(COLUMNAS_LISTA, { count: "exact" }), f);
+      for (const o of columnasOrden(f.orden ?? ORDEN_POR_DEFECTO)) q = q.order(o.columna, { ascending: o.asc, ...(o.nullsFirst != null ? { nullsFirst: o.nullsFirst } : {}) });
+      const { data, error, count } = await q
         .range(f.pagina * POR_PAGINA, f.pagina * POR_PAGINA + POR_PAGINA - 1);
       if (error) {
         if (sinMigracion(error)) return { filas: [], total: 0 };
         throw new Error(error.message);
       }
-      return { filas: (data ?? []).map((d) => num(d as unknown as DocumentoLista, ["total", "base_imponible", "cobrado"])), total: count ?? 0 };
+      return { filas: ((data ?? []) as unknown[]).map((d) => num(d as DocumentoLista, ["total", "base_imponible", "cobrado"])), total: count ?? 0 };
+    },
+  });
+}
+
+/** Totales de todo lo que cumple los filtros (no solo de la página): como el pie de las listas de Factusol. */
+export interface TotalesLista { documentos: number; total: number; base_imponible: number; anulados: number }
+const TANDA_TOTALES = 1000;
+
+export function useTotalesDocumentos(f: Omit<FiltroDocumentos, "pagina" | "orden">) {
+  return useQuery({
+    queryKey: [...CLAVE_VENTAS, "documentos-totales", f],
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<TotalesLista> => {
+      const r: TotalesLista = { documentos: 0, total: 0, base_imponible: 0, anulados: 0 };
+      // Solo dos importes y el estado por fila, en tandas de 1.000 (el máximo que devuelve la API por consulta).
+      for (let desde = 0; ; desde += TANDA_TOTALES) {
+        const { data, error } = await filtrarDocumentos(sb.from("ventas_documentos").select("estado,total,base_imponible"), f)
+          .order("id").range(desde, desde + TANDA_TOTALES - 1);
+        if (error) {
+          if (sinMigracion(error)) return r;
+          throw new Error(error.message);
+        }
+        const filas = (data ?? []) as { estado: string; total: number | string; base_imponible: number | string }[];
+        r.documentos += filas.length;
+        for (const x of filas) {
+          if (x.estado === "anulada") { r.anulados += 1; continue; }
+          r.total += Number(x.total);
+          r.base_imponible += Number(x.base_imponible);
+        }
+        if (filas.length < TANDA_TOTALES) break;
+      }
+      r.total = Math.round(r.total * 100) / 100;
+      r.base_imponible = Math.round(r.base_imponible * 100) / 100;
+      return r;
     },
   });
 }
