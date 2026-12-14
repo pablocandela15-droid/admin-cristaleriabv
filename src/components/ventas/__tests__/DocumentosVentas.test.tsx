@@ -35,11 +35,17 @@ describe("lista de documentos de venta", () => {
     expect(b).toHaveTextContent(/2 anuladas, sin sumar/);
   });
 
+  /** Mueve el ratón (pulsado) hasta encima de una fila: la lista la busca por posición. */
+  const pasarA = (tr: HTMLElement, y: number) => {
+    document.elementFromPoint = () => tr;
+    fireEvent.mouseMove(window, { clientX: 50, clientY: y });
+  };
+
   it("arrastrar con el ratón elige el tramo de filas y suma lo elegido; un clic sin arrastrar abre", () => {
     pintar();
-    fireEvent.mouseDown(fila("Ana"), { button: 0 });
-    fireEvent.mouseEnter(fila("Bea"));
-    fireEvent.mouseEnter(fila("Carlos"));
+    fireEvent.mouseDown(fila("Ana"), { button: 0, clientX: 50, clientY: 10 });
+    pasarA(fila("Bea"), 40);
+    pasarA(fila("Carlos"), 80);
     fireEvent.mouseUp(window);
     fireEvent.click(fila("Carlos"));
     expect(m.abrir).not.toHaveBeenCalled();
@@ -53,6 +59,23 @@ describe("lista de documentos de venta", () => {
     fireEvent.mouseUp(window);
     fireEvent.click(fila("Bea"));
     expect(m.abrir).toHaveBeenCalledWith("2");
+  });
+
+  it("también se arrastra empezando en las casillas, y Mayús+clic elige desde la última fila pulsada", () => {
+    pintar();
+    const casilla = (n: string) => within(fila(n)).getByRole("checkbox");
+    fireEvent.mouseDown(casilla("Ana"), { button: 0, clientX: 10, clientY: 10 });
+    pasarA(fila("Bea"), 40);
+    fireEvent.mouseUp(window);
+    fireEvent.click(casilla("Bea"));
+    expect(barra()).toHaveTextContent("2 facturas elegidas");
+    expect(casilla("Carlos")).not.toBeChecked();
+
+    fireEvent.click(within(barra()).getByRole("button", { name: /Quitar selección/ }));
+    fireEvent.click(casilla("Ana"));
+    fireEvent.click(casilla("Carlos"), { shiftKey: true });
+    expect(barra()).toHaveTextContent("3 facturas elegidas");
+    expect(m.abrir).not.toHaveBeenCalled();
   });
 
   it("los títulos ordenan y filtran", () => {
