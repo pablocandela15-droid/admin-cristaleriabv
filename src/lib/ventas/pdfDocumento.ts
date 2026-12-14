@@ -7,7 +7,8 @@
 //  izquierda, el cliente. Lleva número y fecha, líneas, bases, tipos y cuotas
 //  de IVA (y recargo de equivalencia), retención, total, vencimientos y la
 //  mención legal cuando va sin IVA o es rectificativa. Un albarán puede salir
-//  sin los precios de las líneas y/o sin el total, y un albarán o una factura,
+//  sin los precios de las líneas (y entonces sin «Recibí conforme») y/o sin el
+//  total, y un albarán o una factura,
 //  sin las observaciones.
 // ============================================================================
 import type { jsPDF } from "jspdf";
@@ -268,7 +269,8 @@ export async function crearPdfDocumento({ documento: d, lineas, config, formaPag
   if (d.observaciones && !ocultarObservaciones) bloque("Observaciones", d.observaciones);
   const pie = d.tipo === "presupuesto" ? config.pie_presupuesto : d.tipo === "albaran" ? config.pie_albaran : config.pie_factura;
   if (pie) bloque("Condiciones", pie);
-  if (d.tipo === "albaran") {
+  // El albarán sin precios va sin «Recibí conforme».
+  if (d.tipo === "albaran" && conPrecios) {
     if (y + 22 > LIMITE) paginaNueva(false);
     y += 4;
     texto("Recibí conforme (firma y fecha):", IZQ, y, 8.5, false, true);
