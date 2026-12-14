@@ -91,9 +91,22 @@ function Rango({ id, titulo, desde, hasta, onDesde, onHasta, tipo }: {
   return (
     <fieldset className="space-y-1">
       <legend className="text-xs font-medium text-muted-foreground">{titulo}</legend>
-      <div className="grid grid-cols-2 gap-2">
-        <div><Label htmlFor={`${id}-desde`} className="text-xs">Desde</Label><Input id={`${id}-desde`} {...props} value={desde} onChange={(e) => onDesde(e.target.value)} /></div>
-        <div><Label htmlFor={`${id}-hasta`} className="text-xs">Hasta</Label><Input id={`${id}-hasta`} {...props} value={hasta} onChange={(e) => onHasta(e.target.value)} /></div>
+      {/* Las fechas, una debajo de otra: el campo de fecha del navegador (dd/mm/aaaa + calendario) no cabe en media
+          anchura y se cortaba. Número y total sí caben en dos columnas. */}
+      <div className={cn("grid gap-2", tipo === "fecha" ? "grid-cols-[auto_1fr] items-center" : "grid-cols-2")}>
+        {tipo === "fecha" ? (
+          <>
+            <Label htmlFor={`${id}-desde`} className="text-xs">Desde</Label>
+            <Input id={`${id}-desde`} {...props} className="min-w-0" value={desde} onChange={(e) => onDesde(e.target.value)} />
+            <Label htmlFor={`${id}-hasta`} className="text-xs">Hasta</Label>
+            <Input id={`${id}-hasta`} {...props} className="min-w-0" value={hasta} onChange={(e) => onHasta(e.target.value)} />
+          </>
+        ) : (
+          <>
+            <div className="min-w-0"><Label htmlFor={`${id}-desde`} className="text-xs">Desde</Label><Input id={`${id}-desde`} {...props} className="min-w-0" value={desde} onChange={(e) => onDesde(e.target.value)} /></div>
+            <div className="min-w-0"><Label htmlFor={`${id}-hasta`} className="text-xs">Hasta</Label><Input id={`${id}-hasta`} {...props} className="min-w-0" value={hasta} onChange={(e) => onHasta(e.target.value)} /></div>
+          </>
+        )}
       </div>
     </fieldset>
   );
