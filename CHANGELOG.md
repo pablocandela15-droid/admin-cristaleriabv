@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.50.2] - 2026-12-14
+
+Objetivo: Quitar el login aparte de Super Admin: se entra por el login del panel
+
+### Cambiado
+- Super-admin: quitar el login propio de Super Admin; se entra por el login del panel ([f7736f9](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/f7736f96cc53f1f9e231046718e0df04751df41c))
+
 ## [1.50.1] - 2026-12-12
 
 Objetivo: La pantalla de Ventas cerrado no nombra FactuGlass ni ContaGlass
