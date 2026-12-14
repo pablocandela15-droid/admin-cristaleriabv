@@ -75,6 +75,10 @@ describe("cómo se enseñan", () => {
     expect(documentoAbierto({ tipo: "factura", estado: "emitida", origen: "panel" })).toBe(false);
     expect(documentoAbierto({ tipo: "presupuesto", estado: "aceptado", origen: "panel" })).toBe(true);
     expect(documentoAbierto({ tipo: "presupuesto", estado: "pendiente", origen: "factusol" })).toBe(false);
+    expect(documentoAbierto({ tipo: "factura", estado: "emitida", origen: "factusol" })).toBe(false);
+    // Los albaranes de Factusol sí se editan (una nueva importación no pisa lo retocado).
+    expect(documentoAbierto({ tipo: "albaran", estado: "pendiente", origen: "factusol" })).toBe(true);
+    expect(documentoAbierto({ tipo: "albaran", estado: "facturado", origen: "factusol" })).toBe(true);
   });
   it("fechas y cantidades", () => {
     expect(fechaCorta("2026-12-10")).toBe("10/12/2026");

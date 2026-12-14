@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmar } from "@/components/ui/confirmar";
 import { Campo, Selector, leerNumero } from "@/components/proyectos/comunes";
@@ -123,6 +124,10 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
   const [clienteNuevo, setClienteNuevo] = useState<string | null>(null);
   const [datosCliente, setDatosCliente] = useState(false);
   const [medidas, setMedidas] = useState(false);
+  // PDF sin precios de las líneas y/o sin el total (albaranes) o sin observaciones (albaranes y facturas). Solo afecta al PDF, no se guarda.
+  const [pdfSinPrecios, setPdfSinPrecios] = useState(false);
+  const [pdfSinTotal, setPdfSinTotal] = useState(false);
+  const [pdfSinObservaciones, setPdfSinObservaciones] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   /** Texto del motivo mientras se pregunta para rectificar; null = no se está preguntando. */
   const [motivo, setMotivo] = useState<string | null>(null);
@@ -278,7 +283,8 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
   const pdf = (descargar: boolean) => con(async () => {
     if (!d || !completo) return;
     if (sucio) { toast.error("Guarda los cambios antes de sacar el PDF."); return; }
-    const datos = { documento: d, lineas: completo.lineas, config, formaPago: formas.find((x) => x.id === d.forma_pago_id) ?? null, rectificada: completo.rectificada };
+    const datos = { documento: d, lineas: completo.lineas, config, formaPago: formas.find((x) => x.id === d.forma_pago_id) ?? null, rectificada: completo.rectificada,
+      ocultarObservaciones: tipo !== "presupuesto" && pdfSinObservaciones, ...(tipo === "albaran" ? { ocultarPrecios: pdfSinPrecios, ocultarTotal: pdfSinTotal } : {}) };
     await (descargar ? descargarPdfDocumento(datos) : abrirPdfDocumento(datos));
     anotarExportacionVentas(`FactuGlass: ${nombreArchivo(d)} (${descargar ? "descargado" : "abierto"})`);
   });
@@ -326,7 +332,9 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
           <DialogDescription>
             {!d ? (tipo === "factura" ? "Nace como borrador, sin número: lo recibe al emitirla." : "Recibe su número al guardarlo.")
               : !documentoAbierto(d) ? <span className="inline-flex items-center gap-1"><Lock className="h-3.5 w-3.5" aria-hidden="true" />{d.origen === "factusol" ? "Llegó de Factusol: se consulta, se cobra y se imprime, pero no se cambia." : "Emitida: ya no se cambia. Para corregirla, haz una rectificativa."}</span>
-              : tipo === "factura" ? "Borrador: puedes cambiarlo todo hasta emitirla." : `Del ${fechaCorta(d.fecha)}.`}
+              : tipo === "factura" ? "Borrador: puedes cambiarlo todo hasta emitirla."
+              : d.origen === "factusol" ? `Del ${fechaCorta(d.fecha)}. Llegó de Factusol: si lo cambias aquí, una nueva importación no lo pisa.`
+              : `Del ${fechaCorta(d.fecha)}.`}
           </DialogDescription>
         </DialogHeader>
 
@@ -598,11 +606,34 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
               {/* ── Enlace con ContaGlass ── */}
               {d && tipo === "factura" && d.estado === "emitida" && completo && <EnlaceContaGlass documento={d} />}
 
+              {/* ── Opciones del PDF de albaranes y facturas ── */}
+              {d && tipo !== "presupuesto" && (
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
+                  <span className="font-medium">En el PDF:</span>
+                  {tipo === "albaran" && (
+                    <>
+                      <label className="flex items-center gap-2">
+                        <Switch checked={!pdfSinPrecios} onCheckedChange={(v) => setPdfSinPrecios(!v)} aria-label="Mostrar los precios de las líneas en el PDF" />
+                        Precios de las líneas
+                      </label>
+                      <label className="flex items-center gap-2">
+                        <Switch checked={!pdfSinTotal} onCheckedChange={(v) => setPdfSinTotal(!v)} aria-label="Mostrar el total en el PDF" />
+                        Total
+                      </label>
+                    </>
+                  )}
+                  <label className="flex items-center gap-2">
+                    <Switch checked={!pdfSinObservaciones} onCheckedChange={(v) => setPdfSinObservaciones(!v)} aria-label="Mostrar las observaciones en el PDF" />
+                    Observaciones
+                  </label>
+                </div>
+              )}
+
               {/* ── Acciones ── */}
               {/* Pegada al borde de abajo del diálogo: el `-bottom-*` compensa su relleno (si no, se ve contenido por debajo).
                   En el móvil, Borrar, Ver PDF y Descargar van solo con icono para que la barra no se coma la pantalla. */}
               <div className="sticky -bottom-3 z-10 -mx-3 -mb-3 flex flex-wrap items-center gap-2 border-t bg-card px-3 py-2 sm:-bottom-5 sm:-mx-5 sm:-mb-5 sm:px-5">
-                {d && abierto && <Button variant="ghost" className="text-destructive" aria-label="Borrar" onClick={borrarDocumento} disabled={trabajando}><Trash2 /><span className="hidden sm:inline">Borrar</span></Button>}
+                {d && abierto && d.origen === "panel" && <Button variant="ghost" className="text-destructive" aria-label="Borrar" onClick={borrarDocumento} disabled={trabajando}><Trash2 /><span className="hidden sm:inline">Borrar</span></Button>}
                 {d && <Button variant="outline" aria-label="Ver PDF" onClick={() => pdf(false)} disabled={trabajando}><Eye /><span className="hidden sm:inline">Ver PDF</span></Button>}
                 {d && <Button variant="outline" aria-label="Descargar el PDF" onClick={() => pdf(true)} disabled={trabajando}><Download /><span className="hidden sm:inline">Descargar</span></Button>}
                 <span className="ml-auto" aria-hidden="true" />

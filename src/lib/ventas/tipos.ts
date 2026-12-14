@@ -257,9 +257,9 @@ export interface ResumenVentas {
   ejercicios: number[];
 }
 
-/** ¿Se puede editar el documento? Las facturas emitidas y lo importado de Factusol, no. */
+/** ¿Se puede editar el documento? Las facturas emitidas y lo importado de Factusol, no; salvo los albaranes de Factusol, que sí. */
 export const documentoAbierto = (d: Pick<DocumentoVenta, "tipo" | "estado" | "origen">): boolean =>
-  d.origen === "panel" && (d.tipo !== "factura" || d.estado === "borrador");
+  (d.origen === "panel" || d.tipo === "albaran") && (d.tipo !== "factura" || d.estado === "borrador");
 
 /** Número como se enseña: «A-2026-0001» (panel), «1-000123» (Factusol, como lo imprimía) o «Borrador». */
 export function numeroDocumento(d: Pick<DocumentoVenta, "serie" | "ejercicio" | "numero" | "origen">): string {
