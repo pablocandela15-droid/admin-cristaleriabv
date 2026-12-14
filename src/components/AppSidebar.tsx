@@ -212,17 +212,20 @@ export function AppSidebar() {
               <span>Cerrar sesión</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip="Super Admin"
-              aria-label="Super Admin"
-              className="rounded-lg gap-3"
-              onClick={() => navigate("/super-admin/login")}
-            >
-              <Settings aria-hidden="true" />
-              <span>Super Admin</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          {/* Solo para super admins, y directo a su zona: ya no hay un login aparte (14/12/2026). */}
+          {!superAdminLoading && isSuperAdmin && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip="Super Admin"
+                aria-label="Super Admin"
+                className="rounded-lg gap-3"
+                onClick={() => navigate("/super-admin")}
+              >
+                <Settings aria-hidden="true" />
+                <span>Super Admin</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
