@@ -2,6 +2,16 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.52.0] - 2026-12-15
+
+Objetivo: FactuGlass: facturas editables, alta de clientes con códigos automáticos, código de cliente en PDF y listas, e informes de extracto de cobros
+
+### Añadido
+- Ventas: las facturas se editan como los albaranes, también las emitidas ([6bcdf8c](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/6bcdf8c45d9a9e18106b560bcd50371beed435b3))
+- Ventas: crear cliente desde el albarán o la factura y códigos de cliente y artículo automáticos ([1849438](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/18494389b25d2ca28907e237003834aa5b3a3cf2))
+- Ventas: código de cliente en el PDF y en las listas de documentos ([6522ea9](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/6522ea9040d0dc534159239689b70fcad6e1239d))
+- Ventas: FactuGlass › Informes con el extracto de cobros por cliente o por facturas ([0dd2dcd](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/0dd2dcd444e97feb6ecd13d3e05824a1115834e8))
+
 ## [1.51.1] - 2026-12-15
 
 Objetivo: Arreglos en las tablas de Ventas: desplegable de Fecha cortado y elegir filas arrastrando

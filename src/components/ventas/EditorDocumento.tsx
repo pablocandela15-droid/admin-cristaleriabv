@@ -119,6 +119,8 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
   const tipo = d?.tipo ?? tipoNuevo;
   const nombre = NOMBRE_TIPO[tipo];
   const abierto = puedeEditar && (!d || documentoAbierto(d));
+  /** Factura en borrador: sin número hasta emitirla. Las emitidas (del panel o de Factusol) se editan sin emitirse otra vez. */
+  const borrador = tipo === "factura" && (!d || d.estado === "borrador");
   const [f, setF] = useState<Formulario>(() => formularioDe(null, [], tipoNuevo, config.validez_presupuesto_dias));
   const inicial = useRef(huella(f));
   const [clienteNuevo, setClienteNuevo] = useState<string | null>(null);
@@ -207,13 +209,21 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
       cliente_poblacion: o(f.cliente_poblacion), cliente_provincia: o(f.cliente_provincia), cliente_pais: o(f.cliente_pais), cliente_telefono: o(f.cliente_telefono),
       cliente_email: o(f.cliente_email), regimen_iva: f.regimen_iva, recargo_equivalencia: f.recargo_equivalencia, descuento_pct: leerNumero(f.descuento_pct),
       pronto_pago_pct: leerNumero(f.pronto_pago_pct), retencion_pct: leerNumero(f.retencion_pct), forma_pago_id: f.forma_pago_id || null,
-      // Los vencimientos se calculan al emitir la factura (con su fecha y su total definitivos).
-      vencimientos: [], referencia: o(f.referencia), observaciones: o(f.observaciones), notas_privadas: o(f.notas_privadas),
+      vencimientos: vencimientosAlGuardar(), referencia: o(f.referencia), observaciones: o(f.observaciones), notas_privadas: o(f.notas_privadas),
       validez_dias: tipo === "presupuesto" && validez >= 1 && validez <= 365 ? validez : null, motivo_rectificacion: o(f.motivo_rectificacion), proyecto_id: f.proyecto_id,
       lineas: lineas.map((l) => ({ articulo_id: l.articulo_id, codigo: o(l.codigo), descripcion: l.descripcion.trim(), cantidad: leerNumero(l.cantidad),
         alto: leerNumero(l.alto) || null, ancho: leerNumero(l.ancho) || null, precio: leerNumero(l.precio), dto1: leerNumero(l.dto1), dto2: l.dto2, dto3: l.dto3,
         iva_pct: l.iva_pct, coste: l.coste })),
     };
+  }
+
+  /**
+   * Los de un borrador se calculan al emitirlo (con su fecha y su total definitivos). Una factura emitida ya los tiene:
+   * se rehacen con el total nuevo y la forma de pago (si no tiene días, se dejan los que tenía).
+   */
+  function vencimientosAlGuardar() {
+    if (tipo !== "factura" || borrador || !d?.vencimientos.length) return [];
+    return formaPago && formaPago.dias.length > 0 ? vencimientosDe(totales.total, f.fecha, formaPago.dias) : d.vencimientos;
   }
 
   /** Guarda si hace falta y devuelve el id (null si no se pudo). */
@@ -284,7 +294,7 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
     if (!d || !completo) return;
     if (sucio) { toast.error("Guarda los cambios antes de sacar el PDF."); return; }
     const datos = { documento: d, lineas: completo.lineas, config, formaPago: formas.find((x) => x.id === d.forma_pago_id) ?? null, rectificada: completo.rectificada,
-      ocultarObservaciones: tipo !== "presupuesto" && pdfSinObservaciones, ...(tipo === "albaran" ? { ocultarPrecios: pdfSinPrecios, ocultarTotal: pdfSinTotal } : {}) };
+      codigoCliente: tipo === "presupuesto" ? null : completo.clienteCodigo, ocultarObservaciones: tipo !== "presupuesto" && pdfSinObservaciones, ...(tipo === "albaran" ? { ocultarPrecios: pdfSinPrecios, ocultarTotal: pdfSinTotal } : {}) };
     await (descargar ? descargarPdfDocumento(datos) : abrirPdfDocumento(datos));
     anotarExportacionVentas(`FactuGlass: ${nombreArchivo(d)} (${descargar ? "descargado" : "abierto"})`);
   });
@@ -332,8 +342,9 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
           <DialogDescription>
             {!d ? (tipo === "factura" ? "Nace como borrador, sin número: lo recibe al emitirla." : "Recibe su número al guardarlo.")
               : !documentoAbierto(d) ? <span className="inline-flex items-center gap-1"><Lock className="h-3.5 w-3.5" aria-hidden="true" />{d.origen === "factusol" ? "Llegó de Factusol: se consulta, se cobra y se imprime, pero no se cambia." : "Emitida: ya no se cambia. Para corregirla, haz una rectificativa."}</span>
-              : tipo === "factura" ? "Borrador: puedes cambiarlo todo hasta emitirla."
-              : d.origen === "factusol" ? `Del ${fechaCorta(d.fecha)}. Llegó de Factusol: si lo cambias aquí, una nueva importación no lo pisa.`
+              : borrador ? "Borrador: puedes cambiarlo todo hasta emitirla."
+              : d.origen === "factusol" ? `Del ${fechaCorta(d.fecha)}. Llegó de Factusol: si l${tipo === "factura" ? "a" : "o"} cambias aquí, una nueva importación no l${tipo === "factura" ? "a" : "o"} pisa.`
+              : tipo === "factura" ? `Emitida el ${fechaCorta(d.fecha)}: conserva su número y su fecha. Si ya está en ContaGlass, su asiento se rehace al guardar.`
               : `Del ${fechaCorta(d.fecha)}.`}
           </DialogDescription>
         </DialogHeader>
@@ -365,21 +376,29 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
                 <fieldset className="space-y-2 rounded-md border p-3">
                   <legend className="px-1 text-sm font-medium">Cliente</legend>
                   {abierto && (
-                    <BuscadorConLista<ClienteVentas>
-                      etiqueta="Buscar cliente por nombre, NIF, teléfono o código"
-                      buscar={buscarClientes} clave={(c) => c.id} onElegir={ponerCliente}
-                      pintar={(c) => (
-                        <>
-                          <span className="block truncate font-medium">{c.nombre}</span>
-                          <span className="block truncate text-xs text-muted-foreground">{[c.codigo ? `n.º ${c.codigo}` : null, c.nif, c.poblacion, c.telefono].filter(Boolean).join(" · ")}</span>
-                        </>
-                      )}
-                      pie={(texto, cerrarLista) => (
-                        <button type="button" className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-accent" onClick={() => { cerrarLista(); setClienteNuevo(texto); }}>
-                          <UserPlus className="h-4 w-4" aria-hidden="true" />Crear cliente nuevo{texto.trim() ? ` «${texto.trim()}»` : ""}
-                        </button>
-                      )}
-                    />
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <BuscadorConLista<ClienteVentas>
+                          etiqueta="Buscar cliente por nombre, NIF, teléfono o código"
+                          buscar={buscarClientes} clave={(c) => c.id} onElegir={ponerCliente}
+                          pintar={(c) => (
+                            <>
+                              <span className="block truncate font-medium">{c.nombre}</span>
+                              <span className="block truncate text-xs text-muted-foreground">{[c.codigo ? `n.º ${c.codigo}` : null, c.nif, c.poblacion, c.telefono].filter(Boolean).join(" · ")}</span>
+                            </>
+                          )}
+                          pie={(texto, cerrarLista) => (
+                            <button type="button" className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-accent" onClick={() => { cerrarLista(); setClienteNuevo(texto); }}>
+                              <UserPlus className="h-4 w-4" aria-hidden="true" />Crear cliente nuevo{texto.trim() ? ` «${texto.trim()}»` : ""}
+                            </button>
+                          )}
+                        />
+                      </div>
+                      {/* Siempre a la vista: dar de alta el cliente sin tener que buscarlo antes. */}
+                      <Button type="button" variant="outline" className="shrink-0" onClick={() => setClienteNuevo("")} aria-label="Nuevo cliente">
+                        <UserPlus aria-hidden="true" /><span className="hidden sm:inline">Nuevo cliente</span>
+                      </Button>
+                    </div>
                   )}
                   {f.cliente_nombre || !abierto ? (
                     <div className="text-sm">
@@ -412,9 +431,9 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
 
                 <fieldset className="grid content-start gap-2 rounded-md border p-3 sm:grid-cols-6">
                   <legend className="px-1 text-sm font-medium">Documento</legend>
-                  <Campo id="ed-fecha" etiqueta="Fecha" className="sm:col-span-2"><Input id="ed-fecha" type="date" disabled={!abierto} value={f.fecha} onChange={(e) => set("fecha", e.target.value)} /></Campo>
+                  <Campo id="ed-fecha" etiqueta="Fecha" className="sm:col-span-2"><Input id="ed-fecha" type="date" disabled={!abierto || (tipo === "factura" && !borrador)} value={f.fecha} onChange={(e) => set("fecha", e.target.value)} /></Campo>
                   <Campo id="ed-serie" etiqueta="Serie" className="sm:col-span-1">
-                    <Input id="ed-serie" disabled={!abierto || (!!d && tipo !== "factura")} maxLength={4} value={f.serie} onChange={(e) => set("serie", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                    <Input id="ed-serie" disabled={!abierto || (!!d && !borrador)} maxLength={4} value={f.serie} onChange={(e) => set("serie", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
                       placeholder={tipo === "presupuesto" ? config.serie_presupuesto : tipo === "albaran" ? config.serie_albaran : config.serie_factura} />
                   </Campo>
                   <Campo id="ed-fp" etiqueta="Forma de pago" className="sm:col-span-3">
@@ -592,7 +611,7 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
                   {f.regimen_iva !== "general" && <p className="text-xs text-muted-foreground">{REGIMENES_IVA.find((r) => r.valor === f.regimen_iva)?.leyenda}</p>}
                   {tipo === "factura" && (d?.vencimientos.length
                     ? <p className="text-xs text-muted-foreground">Vencimientos: {d.vencimientos.map((v) => `${fechaCorta(v.fecha)} (${euros(v.importe)})`).join(", ")}</p>
-                    : abierto && formaPago && formaPago.dias.length > 0 && totales.total !== 0
+                    : abierto && borrador && formaPago && formaPago.dias.length > 0 && totales.total !== 0
                       ? <p className="text-xs text-muted-foreground">Al emitirla vencerá: {vencimientosDe(totales.total, f.fecha, formaPago.dias).map((v) => `${fechaCorta(v.fecha)} (${euros(v.importe)})`).join(", ")}</p>
                       : null)}
                 </div>
@@ -633,7 +652,7 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
               {/* Pegada al borde de abajo del diálogo: el `-bottom-*` compensa su relleno (si no, se ve contenido por debajo).
                   En el móvil, Borrar, Ver PDF y Descargar van solo con icono para que la barra no se coma la pantalla. */}
               <div className="sticky -bottom-3 z-10 -mx-3 -mb-3 flex flex-wrap items-center gap-2 border-t bg-card px-3 py-2 sm:-bottom-5 sm:-mx-5 sm:-mb-5 sm:px-5">
-                {d && abierto && d.origen === "panel" && <Button variant="ghost" className="text-destructive" aria-label="Borrar" onClick={borrarDocumento} disabled={trabajando}><Trash2 /><span className="hidden sm:inline">Borrar</span></Button>}
+                {d && abierto && d.origen === "panel" && (tipo !== "factura" || borrador) && <Button variant="ghost" className="text-destructive" aria-label="Borrar" onClick={borrarDocumento} disabled={trabajando}><Trash2 /><span className="hidden sm:inline">Borrar</span></Button>}
                 {d && <Button variant="outline" aria-label="Ver PDF" onClick={() => pdf(false)} disabled={trabajando}><Eye /><span className="hidden sm:inline">Ver PDF</span></Button>}
                 {d && <Button variant="outline" aria-label="Descargar el PDF" onClick={() => pdf(true)} disabled={trabajando}><Download /><span className="hidden sm:inline">Descargar</span></Button>}
                 <span className="ml-auto" aria-hidden="true" />
@@ -641,8 +660,8 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
                 {d && puedeEditar && tipo === "presupuesto" && <Button variant="outline" onClick={() => pasarA("factura")} disabled={trabajando}><FileText />Pasar a factura</Button>}
                 {d && puedeEditar && tipo === "albaran" && d.estado === "pendiente" && <Button variant="outline" onClick={() => pasarA("factura")} disabled={trabajando}><FileText />Facturar</Button>}
                 {d && puedeEditar && tipo === "factura" && d.estado === "emitida" && <Button variant="outline" onClick={() => setMotivo("")} disabled={trabajando}>Rectificar</Button>}
-                {abierto && <Button variant={tipo === "factura" && d ? "outline" : "default"} onClick={() => guardarDocumento()} disabled={trabajando || (!!d && !sucio)}>{d ? (sucio ? "Guardar cambios" : "Guardado") : "Guardar"}</Button>}
-                {abierto && tipo === "factura" && d && <Button onClick={emitirFactura} disabled={trabajando || f.lineas.length === 0}>Emitir factura</Button>}
+                {abierto && <Button variant={borrador && d ? "outline" : "default"} onClick={() => guardarDocumento()} disabled={trabajando || (!!d && !sucio)}>{d ? (sucio ? "Guardar cambios" : "Guardado") : "Guardar"}</Button>}
+                {abierto && borrador && d && <Button onClick={emitirFactura} disabled={trabajando || f.lineas.length === 0}>Emitir factura</Button>}
                 {!abierto && <Button variant="outline" onClick={onCerrar}>Cerrar</Button>}
               </div>
             </div>

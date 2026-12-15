@@ -189,6 +189,7 @@ export function DocumentosVentas({ tipo, ejercicios, puedeEditar, onAbrir, onNue
                     {titulo({ titulo: "Fecha", campos: ["fecha"], activo: filtradas.fecha, onQuitar: () => cambiar({ fechaDesde: "", fechaHasta: "" }),
                       children: <FiltroFecha f={columnas} cambiar={cambiar} /> })}
                   </TableHead>
+                  <TableHead className="hidden whitespace-nowrap md:table-cell">Cód. cliente</TableHead>
                   <TableHead>
                     <span className="sm:hidden">
                       {titulo({
@@ -221,7 +222,7 @@ export function DocumentosVentas({ tipo, ejercicios, puedeEditar, onAbrir, onNue
               <TableBody>
                 {filas.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-6 text-center text-sm text-muted-foreground">Ningún {nombre.uno.toLowerCase()} coincide con los filtros.</TableCell>
+                    <TableCell colSpan={7} className="py-6 text-center text-sm text-muted-foreground">Ningún {nombre.uno.toLowerCase()} coincide con los filtros.</TableCell>
                   </TableRow>
                 )}
                 {filas.map((d, i) => (
@@ -236,12 +237,16 @@ export function DocumentosVentas({ tipo, ejercicios, puedeEditar, onAbrir, onNue
                       {d.rectifica_id && <span className="ml-1 text-xs text-muted-foreground">rectificativa</span>}
                     </TableCell>
                     <TableCell className="hidden whitespace-nowrap sm:table-cell">{fechaCorta(d.fecha)}</TableCell>
+                    <TableCell className="hidden whitespace-nowrap tabular-nums text-muted-foreground md:table-cell">{d.cliente_codigo ?? "—"}</TableCell>
                     <TableCell className="w-full max-w-0">
                       <span className="flex flex-wrap items-baseline gap-x-2 sm:hidden">
                         <span className="font-medium">{numeroDocumento(d)}</span>
                         <span className="text-xs text-muted-foreground">{fechaCorta(d.fecha)}{d.rectifica_id ? " · rectificativa" : ""}</span>
                       </span>
-                      <span className="block truncate">{d.cliente_nombre}</span>
+                      <span className="block truncate">
+                        {d.cliente_codigo && <span className="mr-1 tabular-nums text-muted-foreground md:hidden" title="Código de cliente">{d.cliente_codigo} ·</span>}
+                        <span>{d.cliente_nombre}</span>
+                      </span>
                       {d.referencia && <span className="block truncate text-xs text-muted-foreground">{d.referencia}</span>}
                       <span className="mt-1 flex flex-wrap gap-1 sm:hidden">{etiquetas(d, enConta(d))}</span>
                     </TableCell>

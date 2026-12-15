@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { confirmar } from "@/components/ui/confirmar";
 import { Campo, Selector, leerNumero } from "@/components/proyectos/comunes";
-import { useArticulos, useBorrarArticulo, useConfigVentas, useFamilias, useGuardarArticulo, useGuardarFamilia } from "@/hooks/useVentas";
+import { siguienteCodigo, useArticulos, useBorrarArticulo, useConfigVentas, useFamilias, useGuardarArticulo, useGuardarFamilia, useSiguienteCodigo } from "@/hooks/useVentas";
 import { useConfigConta } from "@/hooks/useContabilidad";
 import { cantidad, euros, ivaDeTipo } from "@/lib/ventas/calculos";
 import { CONFIG_VENTAS_POR_DEFECTO, type Articulo, type Familia, type IvaTipo } from "@/lib/ventas/tipos";
@@ -95,6 +95,8 @@ function DialogoArticulo({ articulo, familias, puedeEditar, onCerrar }: { articu
   const borrar = useBorrarArticulo();
   const { data: configLeida } = useConfigVentas();
   const config = configLeida ?? CONFIG_VENTAS_POR_DEFECTO;
+  /** Al crearlo, el código vacío es el siguiente libre (el mayor código de solo números + 1). */
+  const { data: siguiente } = useSiguienteCodigo("articulo", puedeEditar && !articulo);
   const [f, setF] = useState({
     codigo: articulo?.codigo ?? "", descripcion: articulo?.descripcion ?? "", descripcion_larga: articulo?.descripcion_larga ?? "", familia_id: articulo?.familia_id ?? "",
     iva_tipo: (articulo?.iva_tipo ?? "general") as IvaTipo, coste: n(articulo?.coste), precio: n(articulo?.precio), unidad: articulo?.unidad ?? "ud",
@@ -110,23 +112,38 @@ function DialogoArticulo({ articulo, familias, puedeEditar, onCerrar }: { articu
   const iva = ivaDeTipo(f.iva_tipo, config);
 
   async function guardarArticulo() {
-    if (!f.codigo.trim()) return toast.error("Pon el código del artículo.");
+    if (articulo && !f.codigo.trim()) return toast.error("Pon el código del artículo.");
     if (!f.descripcion.trim()) return toast.error("Pon la descripción.");
     if (coste < 0 || precio < 0) return toast.error("El coste y el precio no pueden ser negativos.");
-    const o = (v: string) => v.trim() || null;
     if (f.cuenta_ventas && (f.cuenta_ventas.length < 3 || f.cuenta_ventas.length > 12)) return toast.error("La cuenta de ventas tiene entre 3 y 12 dígitos.");
+    // Vacío al crearlo: el siguiente libre. Si otro lo coge a la vez, se pide otro (hasta 3 veces).
+    const automatico = !articulo && !f.codigo.trim();
     try {
-      await guardar.mutateAsync({
-        ...(hayConta ? { cuenta_ventas: f.cuenta_ventas || null } : {}),
-        id: articulo?.id, codigo: f.codigo.trim(), descripcion: f.descripcion.trim(), descripcion_larga: o(f.descripcion_larga), familia_id: f.familia_id || null,
-        iva_tipo: f.iva_tipo, coste, precio, unidad: f.unidad.trim() || "ud", referencia_proveedor: o(f.referencia_proveedor), codigo_barras: o(f.codigo_barras),
-        controla_stock: f.controla_stock, stock: leerNumero(f.stock), ubicacion: o(f.ubicacion), observaciones: o(f.observaciones), activo: f.activo,
-      });
-      toast.success("Artículo guardado.");
+      for (let intento = 1; ; intento++) {
+        const codigo = automatico ? await siguienteCodigo("articulo") : f.codigo.trim();
+        if (!codigo) return toast.error("Pon el código del artículo (el automático aún no está disponible).");
+        try {
+          await guardarCon(codigo);
+          toast.success(automatico ? `Artículo guardado con el código ${codigo}.` : "Artículo guardado.");
+          break;
+        } catch (e) {
+          if (!(automatico && intento < 3 && /artículo con ese código/.test((e as Error).message))) throw e;
+        }
+      }
       onCerrar();
     } catch (e) {
       toast.error((e as Error).message);
     }
+  }
+
+  function guardarCon(codigo: string) {
+    const o = (v: string) => v.trim() || null;
+    return guardar.mutateAsync({
+      ...(hayConta ? { cuenta_ventas: f.cuenta_ventas || null } : {}),
+      id: articulo?.id, codigo, descripcion: f.descripcion.trim(), descripcion_larga: o(f.descripcion_larga), familia_id: f.familia_id || null,
+      iva_tipo: f.iva_tipo, coste, precio, unidad: f.unidad.trim() || "ud", referencia_proveedor: o(f.referencia_proveedor), codigo_barras: o(f.codigo_barras),
+      controla_stock: f.controla_stock, stock: leerNumero(f.stock), ubicacion: o(f.ubicacion), observaciones: o(f.observaciones), activo: f.activo,
+    });
   }
 
   async function borrarArticulo() {
@@ -149,7 +166,9 @@ function DialogoArticulo({ articulo, familias, puedeEditar, onCerrar }: { articu
           <DialogDescription>{articulo?.origen === "factusol" ? "Llegó de Factusol. Si lo cambias aquí, una nueva importación no lo pisa." : "Lo que pongas aquí es lo que propone el documento al añadirlo; en cada línea se puede cambiar."}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-6">
-          <Campo id="ar-cod" etiqueta="Código" className="sm:col-span-2"><Input id="ar-cod" disabled={!puedeEditar} maxLength={30} value={f.codigo} onChange={(e) => set("codigo")(e.target.value)} /></Campo>
+          <Campo id="ar-cod" etiqueta="Código" className="sm:col-span-2" ayuda={!articulo && puedeEditar ? "Vacío: el siguiente libre." : undefined}>
+            <Input id="ar-cod" disabled={!puedeEditar} maxLength={30} value={f.codigo} placeholder={!articulo && siguiente ? siguiente : undefined} onChange={(e) => set("codigo")(e.target.value)} />
+          </Campo>
           <Campo id="ar-des" etiqueta="Descripción" className="sm:col-span-4"><Input id="ar-des" disabled={!puedeEditar} value={f.descripcion} onChange={(e) => set("descripcion")(e.target.value)} /></Campo>
           <Campo id="ar-larga" etiqueta="Texto para el documento (si es distinto de la descripción)" className="sm:col-span-6">
             <Textarea id="ar-larga" rows={2} disabled={!puedeEditar} value={f.descripcion_larga} onChange={(e) => set("descripcion_larga")(e.target.value)} />

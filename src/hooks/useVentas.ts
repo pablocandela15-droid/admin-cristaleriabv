@@ -9,6 +9,7 @@ import type { EmpresaFactusol, ResultadoImportacion } from "@/lib/ventas/factuso
 import type { PrevistoQuitar, TandaQuitar } from "@/lib/ventas/quitarSeries";
 import { errorDeEnvio, mensajeErrorImportacion } from "@/lib/importarPorTandas";
 import { CLAVE_PROYECTOS } from "@/hooks/useProyectos";
+import { filaDeFactura, tienePendiente, type FacturaConCobros, type FiltroExtracto, type FilaExtracto } from "@/lib/ventas/informes";
 import { aplicarFiltrosColumnas, columnasOrden, ORDEN_POR_DEFECTO, type FiltrosColumnas, type Orden } from "@/lib/ventas/filtrosColumnas";
 
 // ---------------------------------------------------------------------------
@@ -38,6 +39,7 @@ export function mensajeErrorVentas(e: ErrorBase): string {
   if (propio) return propio[1].charAt(0).toUpperCase() + propio[1].slice(1) + (/[.!?]$/.test(propio[1]) ? "" : ".");
   if (e?.code === "42501" || /row-level security|permission denied|ventas_sin_permiso/i.test(m)) return "No tienes permiso para cambiar Ventas (hace falta «Editar»).";
   if (/ventas_articulos_codigo_key/.test(m)) return "Ya hay un artículo con ese código.";
+  if (/clientes_codigo_uidx/.test(m)) return "Ya hay un cliente con ese código.";
   if (/ventas_formas_pago_codigo_key/.test(m)) return "Ya hay una forma de pago con ese código.";
   if (/ventas_familias_codigo_key/.test(m)) return "Ya hay una familia con ese código.";
   if (/ventas_config_series_distintas/.test(m)) return "La serie de las rectificativas tiene que ser distinta de la de las facturas.";
@@ -216,7 +218,10 @@ export function useGuardarArticulo() {
       const r = id ? await sb.from("ventas_articulos").update(datos).eq("id", id) : await sb.from("ventas_articulos").insert(datos);
       lanzar(r.error);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: [...CLAVE_VENTAS, "articulos"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [...CLAVE_VENTAS, "articulos"] });
+      qc.invalidateQueries({ queryKey: [...CLAVE_VENTAS, "siguiente-codigo"] });
+    },
   });
 }
 
@@ -270,17 +275,40 @@ export function useGuardarClienteVentas() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (c: Partial<ClienteVentas> & { nombre: string }): Promise<ClienteVentas> => {
-      const { id, creado_en: _c, codigo: _k, importado_de: _i, ...datos } = c;
-      void _c; void _k; void _i;
+      // El código solo va si se pone (al crearlo o en uno que no lo tenía); el de Factusol no se toca desde aquí.
+      const { id, creado_en: _c, importado_de: _i, ...datos } = c;
+      void _c; void _i;
       const r = id ? await sb.from("clientes").update(datos).eq("id", id).select().single() : await sb.from("clientes").insert(datos).select().single();
       lanzar(r.error);
       return num(r.data as ClienteVentas, NUM_CLIENTE);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [...CLAVE_VENTAS, "clientes"] });
+      qc.invalidateQueries({ queryKey: [...CLAVE_VENTAS, "siguiente-codigo"] });
       qc.invalidateQueries({ queryKey: [...CLAVE_PROYECTOS, "clientes"] });
     },
   });
+}
+
+// ─── Códigos automáticos ────────────────────────────────────────────────────
+export type QueCodigo = "cliente" | "articulo";
+
+/**
+ * Siguiente código libre para dar de alta un cliente (mayor + 1) o un artículo (mayor código solo de números + 1),
+ * con la función de la migración 20261215160000. Sin ella, el de cliente se calcula aquí y el de artículo no hay.
+ */
+export async function siguienteCodigo(que: QueCodigo): Promise<string | null> {
+  const { data, error } = await sb.rpc("ventas_siguiente_codigo", { p_que: que });
+  if (!error) return data == null ? null : String(data);
+  if (!sinMigracion(error)) throw new Error(mensajeErrorVentas(error));
+  if (que === "articulo") return null;
+  const r = await sb.from("clientes").select("codigo").not("codigo", "is", null).order("codigo", { ascending: false }).limit(1);
+  lanzar(r.error);
+  return String(Number((r.data?.[0] as { codigo?: number } | undefined)?.codigo ?? 0) + 1);
+}
+
+export function useSiguienteCodigo(que: QueCodigo, activo = true) {
+  return useQuery({ queryKey: [...CLAVE_VENTAS, "siguiente-codigo", que], queryFn: () => siguienteCodigo(que), enabled: activo, staleTime: 0 });
 }
 
 // ─── Documentos ─────────────────────────────────────────────────────────────
@@ -306,10 +334,25 @@ export interface FiltroDocumentos {
   orden?: Orden;
 }
 
+/** El código de la ficha del cliente, por la clave ajena cliente_id (los documentos solo guardan su nombre y NIF). */
+const EMBEBER_CODIGO_CLIENTE = "cliente:clientes!cliente_id(codigo)";
+
 /** Columnas de la lista (sin desglose ni textos largos). */
-const COLUMNAS_LISTA = "id,tipo,serie,ejercicio,numero,fecha,estado,cliente_id,cliente_nombre,cliente_nif,total,base_imponible,cobrado,estado_cobro,origen,referencia,rectifica_id";
+const COLUMNAS_LISTA = "id,tipo,serie,ejercicio,numero,fecha,estado,cliente_id,cliente_nombre,cliente_nif,total,base_imponible,cobrado,estado_cobro,origen,referencia,rectifica_id,"
+  + EMBEBER_CODIGO_CLIENTE;
 export type DocumentoLista = Pick<DocumentoVenta, "id" | "tipo" | "serie" | "ejercicio" | "numero" | "fecha" | "estado" | "cliente_id" | "cliente_nombre" | "cliente_nif"
-  | "total" | "base_imponible" | "cobrado" | "estado_cobro" | "origen" | "referencia" | "rectifica_id">;
+  | "total" | "base_imponible" | "cobrado" | "estado_cobro" | "origen" | "referencia" | "rectifica_id"> & {
+  /** Código de la ficha del cliente (no se copia al documento: si cambia en la ficha, cambia aquí). */
+  cliente_codigo?: string | null;
+};
+
+/** Pasa el código de la ficha del cliente («cliente: { codigo }») a «cliente_codigo», como texto. */
+const conCodigoCliente = <T extends object>(x: T): Omit<T, "cliente"> & { cliente_codigo: string | null } => {
+  const { cliente, ...resto } = x as T & { cliente?: { codigo?: string | number | null } | null };
+  const c = cliente?.codigo;
+  return { ...(resto as Omit<T, "cliente">), cliente_codigo: c == null || c === "" ? null : String(c) };
+};
+const filaLista = (x: unknown): DocumentoLista => num(conCodigoCliente(x as object) as unknown as DocumentoLista, ["total", "base_imponible", "cobrado"]);
 
 /** Los filtros de la lista (año, estado, buscador y títulos) sobre una consulta de ventas_documentos. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -341,7 +384,7 @@ export function useDocumentos(f: FiltroDocumentos) {
         if (sinMigracion(error)) return { filas: [], total: 0 };
         throw new Error(error.message);
       }
-      return { filas: ((data ?? []) as unknown[]).map((d) => num(d as DocumentoLista, ["total", "base_imponible", "cobrado"])), total: count ?? 0 };
+      return { filas: ((data ?? []) as unknown[]).map(filaLista), total: count ?? 0 };
     },
   });
 }
@@ -391,11 +434,13 @@ export interface DocumentoCompleto {
   rectificativas: DocumentoLista[];
   /** La factura que rectifica (si es una rectificativa). */
   rectificada: DocumentoLista | null;
+  /** Código de la ficha del cliente (para el PDF), si tiene. */
+  clienteCodigo: string | null;
 }
 
 export async function leerDocumento(id: string): Promise<DocumentoCompleto | null> {
   const [d, l, c, ro, rd, rect] = await Promise.all([
-    sb.from("ventas_documentos").select("*").eq("id", id).maybeSingle(),
+    sb.from("ventas_documentos").select(`*,${EMBEBER_CODIGO_CLIENTE}`).eq("id", id).maybeSingle(),
     sb.from("ventas_lineas").select("*").eq("documento_id", id).order("posicion").order("id"),
     sb.from("ventas_cobros").select("*").eq("documento_id", id).order("fecha").order("creado_en"),
     sb.from("ventas_relaciones").select("origen_id").eq("destino_id", id),
@@ -404,13 +449,14 @@ export async function leerDocumento(id: string): Promise<DocumentoCompleto | nul
   ]);
   for (const r of [d, l, c, ro, rd, rect]) if (r.error) throw new Error(r.error.message);
   if (!d.data) return null;
-  const documento = normalizarDocumento(d.data);
+  const { cliente_codigo: clienteCodigo, ...sinCodigo } = conCodigoCliente(d.data as object);
+  const documento = normalizarDocumento(sinCodigo);
   const ids = [...(ro.data ?? []).map((r) => r.origen_id as string), ...(rd.data ?? []).map((r) => r.destino_id as string), ...(documento.rectifica_id ? [documento.rectifica_id] : [])];
   let otros: DocumentoLista[] = [];
   if (ids.length) {
     const r = await sb.from("ventas_documentos").select(COLUMNAS_LISTA).in("id", ids);
     if (r.error) throw new Error(r.error.message);
-    otros = (r.data ?? []).map((x) => num(x as unknown as DocumentoLista, ["total", "base_imponible", "cobrado"]));
+    otros = (r.data ?? []).map(filaLista);
   }
   const por = (lista: string[]) => otros.filter((o) => lista.includes(o.id));
   return {
@@ -419,8 +465,9 @@ export async function leerDocumento(id: string): Promise<DocumentoCompleto | nul
     cobros: (c.data ?? []).map((x) => num(x as CobroVenta, ["importe"])),
     origenes: por((ro.data ?? []).map((r) => r.origen_id as string)),
     destinos: por((rd.data ?? []).map((r) => r.destino_id as string)),
-    rectificativas: (rect.data ?? []).map((x) => num(x as unknown as DocumentoLista, ["total", "base_imponible", "cobrado"])),
+    rectificativas: (rect.data ?? []).map(filaLista),
     rectificada: documento.rectifica_id ? otros.find((o) => o.id === documento.rectifica_id) ?? null : null,
+    clienteCodigo,
   };
 }
 
@@ -593,4 +640,43 @@ export function useRefrescarVentas() {
     qc.invalidateQueries({ queryKey: CLAVE_VENTAS });
     qc.invalidateQueries({ queryKey: [...CLAVE_PROYECTOS, "clientes"] });
   };
+}
+
+// ─── Informes ───────────────────────────────────────────────────────────────
+/** Columnas del extracto: la factura, el código de su cliente y las fechas de sus cobros (para el último). */
+const COLUMNAS_EXTRACTO = "id,serie,ejercicio,numero,fecha,origen,cliente_id,cliente_nombre,total,cobrado,cliente:clientes(codigo),cobros:ventas_cobros(fecha)";
+
+/**
+ * Extracto de cobros: las facturas emitidas (sin borradores ni anuladas) entre dos fechas, de un cliente o de todos,
+ * con lo cobrado y lo pendiente. Se lee en tandas de 1.000 (el máximo que devuelve la API por consulta).
+ */
+export async function leerExtracto(f: FiltroExtracto): Promise<FilaExtracto[]> {
+  const filas: FilaExtracto[] = [];
+  for (let desde = 0; ; desde += TANDA_TOTALES) {
+    let q = sb.from("ventas_documentos").select(COLUMNAS_EXTRACTO).eq("tipo", "factura").eq("estado", "emitida")
+      .gte("fecha", f.desde).lte("fecha", f.hasta);
+    if (f.cliente_id) q = q.eq("cliente_id", f.cliente_id);
+    if (f.soloPendientes) q = q.neq("estado_cobro", "cobrada");
+    const { data, error } = await q.order("fecha").order("id").range(desde, desde + TANDA_TOTALES - 1);
+    if (error) {
+      if (sinMigracion(error)) return [];
+      throw new Error(mensajeErrorVentas(error));
+    }
+    const tanda = (data ?? []) as unknown as FacturaConCobros[];
+    for (const d of tanda) {
+      const fila = filaDeFactura(d);
+      if (!f.soloPendientes || tienePendiente(fila)) filas.push(fila);
+    }
+    if (tanda.length < TANDA_TOTALES) break;
+  }
+  return filas;
+}
+
+export function useExtracto(f: FiltroExtracto | null) {
+  return useQuery({
+    queryKey: [...CLAVE_VENTAS, "extracto", f],
+    queryFn: () => leerExtracto(f!),
+    enabled: !!f,
+    placeholderData: keepPreviousData,
+  });
 }
