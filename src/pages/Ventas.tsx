@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FileText, Package, Receipt, Settings2, Truck, Users } from "lucide-react";
+import { FileBarChart, FileText, Package, Receipt, Settings2, Truck, Users } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { CandadoVentas } from "@/components/candado/CandadoVentas";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -11,6 +11,7 @@ import { DocumentosVentas } from "@/components/ventas/DocumentosVentas";
 import { ClientesVentas } from "@/components/ventas/ClientesVentas";
 import { ArticulosVentas } from "@/components/ventas/ArticulosVentas";
 import { AjustesVentas } from "@/components/ventas/AjustesVentas";
+import { InformesVentas } from "@/components/ventas/InformesVentas";
 import { EditorDocumento } from "@/components/ventas/EditorDocumento";
 import { useCanAccessSection } from "@/hooks/useUserRole";
 import { useConfigVentas, useResumenVentas } from "@/hooks/useVentas";
@@ -20,12 +21,12 @@ import type { TipoDocumento } from "@/lib/ventas/tipos";
 // ---------------------------------------------------------------------------
 // Ventas (/ventas): lo que antes se hacía en Factusol. Pestañas: «Presupuestos», «Albaranes» y «Facturas» (listas
 // por ejercicio; al abrir un documento, su editor con líneas, totales, cobros y PDF), «Clientes», «Artículos»
-// (con familias y tarifa) y «Ajustes» (datos de la empresa, IVA, series, formas de pago e importar de Factusol).
+// (con familias y tarifa), «Informes» (extracto de cobros por cliente o por facturas, con PDF) y «Ajustes» (datos de la empresa, IVA, series, formas de pago e importar de Factusol).
 // Sección de permisos «ventas»: «Ver» consulta; «Editar» cambia. `?id=<uuid>` abre ese documento.
 // Estructura de Factusol y decisiones: docs/VENTAS-FACTUSOL.md.
 // ---------------------------------------------------------------------------
 
-const PESTANAS = ["presupuestos", "albaranes", "facturas", "clientes", "articulos", "ajustes"] as const;
+const PESTANAS = ["presupuestos", "albaranes", "facturas", "clientes", "articulos", "informes", "ajustes"] as const;
 type Pestana = (typeof PESTANAS)[number];
 const TIPO_DE_PESTANA: Partial<Record<Pestana, TipoDocumento>> = { presupuestos: "presupuesto", albaranes: "albaran", facturas: "factura" };
 
@@ -89,6 +90,7 @@ function VentasAbierto() {
                 },
                 { valor: "clientes", etiqueta: "Clientes", icono: <Users /> },
                 { valor: "articulos", etiqueta: "Artículos", icono: <Package /> },
+                { valor: "informes", etiqueta: "Informes", icono: <FileBarChart /> },
                 { valor: "ajustes", etiqueta: "Ajustes", icono: <Settings2 /> },
               ]}
               acciones={
@@ -114,6 +116,9 @@ function VentasAbierto() {
             </TabsContent>
             <TabsContent value="articulos" className="mt-0">
               <ArticulosVentas puedeEditar={puedeEditar} />
+            </TabsContent>
+            <TabsContent value="informes" className="mt-0">
+              <InformesVentas onAbrir={abrir} />
             </TabsContent>
             <TabsContent value="ajustes" className="mt-0">
               <AjustesVentas puedeEditar={puedeEditar} />
