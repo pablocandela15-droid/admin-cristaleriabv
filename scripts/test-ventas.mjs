@@ -6,7 +6,7 @@
 // (IVA por tipos, descuentos, pronto pago, recargo de equivalencia, retención, regímenes sin IVA); las facturas en
 // borrador, su emisión (número, fechas correlativas, vencimientos) y que después no se tocan; rectificativas; pasar
 // presupuestos y albaranes a factura; cobros; la importación de Factusol (repetible, sin pisar lo del panel y sin
-// llenar la auditoría); que Proyectos no se llena de clientes importados; y la vuelta atrás y su reaplicación.
+// llenar la auditoría); que Proyectos no se llena de clientes importados; los códigos automáticos de cliente y artículo; y la vuelta atrás y su reaplicación.
 import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
@@ -44,6 +44,9 @@ const ROLLBACK_EDITABLES = await leer("supabase/rollbacks/20261214100000_ventas_
 // Las facturas emitidas (del panel y de Factusol) también se editan.
 const FACTURAS_EDITABLES = await leer("supabase/migrations/20261215100000_ventas_facturas_editables.sql");
 const ROLLBACK_FACTURAS_EDITABLES = await leer("supabase/rollbacks/20261215100000_ventas_facturas_editables_ROLLBACK.sql");
+// Siguiente código libre de cliente y de artículo para darlos de alta.
+const CODIGOS = await leer("supabase/migrations/20261215160000_ventas_codigos_automaticos.sql");
+const ROLLBACK_CODIGOS = await leer("supabase/rollbacks/20261215160000_ventas_codigos_automaticos_ROLLBACK.sql");
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;
@@ -561,6 +564,33 @@ await comoServidor();
 await aplicar(FACTURAS_EDITABLES);
 await db.exec(adaptar(ROLLBACK_FACTURAS_EDITABLES));
 await db.exec(adaptar(ROLLBACK_EDITABLES));
+
+// ─── 12 quinquies. Códigos automáticos de cliente y artículo ───────────────────
+await aplicar(CODIGOS);
+await aplicar(CODIGOS);
+const siguiente = async (que) => (await uno("select public.ventas_siguiente_codigo($1) c", [que])).c;
+await comoUsuario(VER);
+const maxCli = (await uno("select coalesce(max(codigo), 0) m from public.clientes")).m;
+igual(await siguiente("cliente"), String(maxCli + 1), "con «Ver» se pide el siguiente código de cliente: el mayor + 1");
+await comoUsuario(EDITA);
+await q("insert into public.ventas_articulos (codigo, descripcion) values ('900', 'Numérico'), ('ZZ9999', 'Con letras'), ('0099', 'Con ceros')");
+igual(await siguiente("articulo"), "901", "el de artículo es el mayor código solo de números + 1 (los que llevan letras no cuentan)");
+const conCodigo = await uno("insert into public.clientes (nombre, codigo) values ('Cliente con código', $1) returning codigo", [maxCli + 1]);
+igual(conCodigo.codigo, maxCli + 1, "un cliente nuevo del panel se guarda con su código");
+igual(await siguiente("cliente"), String(maxCli + 2), "y el siguiente ya cuenta con él");
+await falla(q("insert into public.clientes (nombre, codigo) values ('Repetido', $1)", [maxCli + 1]), /clientes_codigo_uidx|duplicate/, "dos clientes no pueden tener el mismo código");
+await falla(q("select public.ventas_siguiente_codigo('factura')"), /ventas_codigo_tipo/, "solo hay códigos automáticos de cliente y de artículo");
+await comoUsuario(STAFF);
+await falla(q("select public.ventas_siguiente_codigo('cliente')"), /ventas_sin_permiso/, "sin «Ver» en Ventas no se pide");
+await comoWeb();
+await falla(q("select public.ventas_siguiente_codigo('cliente')"), /permission denied|ventas_sin_permiso/, "ni desde la web");
+await comoServidor();
+await db.exec(adaptar(ROLLBACK_CODIGOS));
+igual(await cuenta("select count(*)::int n from pg_proc where proname = 'ventas_siguiente_codigo'"), 0, "la vuelta atrás quita la función");
+igual(await cuenta("select count(*)::int n from public.clientes where codigo = $1", [maxCli + 1]), 1, "y los códigos puestos se quedan");
+await aplicar(CODIGOS);
+await db.exec(adaptar(ROLLBACK_CODIGOS));
+await q("delete from public.clientes where codigo = $1", [maxCli + 1]);
 
 // ─── 13. Vuelta atrás y reaplicación ────────────────────────────────────────
 await comoServidor();
