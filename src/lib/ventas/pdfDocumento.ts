@@ -39,7 +39,7 @@ const DER = 195;
 const ANCHO = DER - IZQ;
 const LIMITE = 270;
 
-async function base64(ruta: string): Promise<string> {
+export async function base64(ruta: string): Promise<string> {
   const r = await fetch(ruta);
   if (!r.ok) throw new Error("No se han podido cargar los recursos del documento.");
   const blob = await r.blob();

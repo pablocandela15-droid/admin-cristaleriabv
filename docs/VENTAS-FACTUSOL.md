@@ -140,6 +140,8 @@ Dos cosas que conviene saber al tocar esto:
 - `mdb-reader` trae `browserify-aes` y `create-hash` para bases cifradas, y en el navegador rompen al cargarse («process is not defined»). `vite.config.ts` las cambia por `src/lib/ventas/sinCifrado.ts`. Los `.MDB` de Factusol no van cifrados.
 - Las listas y las líneas del editor cambian de tabla a ficha por debajo de `sm`, `md` o `lg`; la celda principal lleva `w-full max-w-0` para que la tabla nunca sea más ancha que la página.
 
+**Informes (15/12/2026).** FactuGlass › Informes saca el extracto de cobros de las facturas emitidas, como el «Listado de pagos clasificado por proveedor» de Factusol pero de los clientes (Pablo mandó una foto de ese listado). Dos formas: **por cliente** («Cliente: 2 - NOMBRE», sus facturas y «Totales del cliente») o **por facturas** (una sola lista con el cliente en cada fila), y al final los totales generales. Columnas: factura, fecha, cliente, total, fecha del último cobro, cobrado y pendiente. Filtros: entre dos fechas (por defecto el año en curso), un cliente o todos, y solo las que tienen algo pendiente (por defecto) o todas. No entran borradores ni anuladas; las rectificativas sí, en negativo. Se ve en pantalla (pulsar una factura la abre) y sale en PDF A4 con la empresa, la fecha y hora en que se saca y «Pág. N de M». Sin migración: lee `ventas_documentos` con el código del cliente y las fechas de sus cobros (`leerExtracto` en `useVentas.ts`). Lógica en `src/lib/ventas/informes.ts`, PDF en `src/lib/ventas/pdfInforme.ts`, pantalla en `src/components/ventas/InformesVentas.tsx`.
+
 Fuera de esta fase (ver la sección 6): compras y proveedores de Factusol, pedidos, recibos y remesas, stock por almacén, TPV, y el envío a Verifactu.
 
 ## 8. Preguntas abiertas para Pablo
