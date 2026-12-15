@@ -59,40 +59,70 @@ export function DocumentosVentas({ tipo, ejercicios, puedeEditar, onAbrir, onNue
   useEffect(() => setPagina(0), [texto, ejercicio, estado, columnasRetrasadas, orden]);
 
   // ─── Elegir filas arrastrando ────────────────────────────────────────────
-  // Se pulsa sobre una fila y, sin soltar, se pasa por otras: quedan elegidas todas las del tramo. Un clic sin
-  // arrastrar sigue abriendo el documento. Con Ctrl/⌘ el tramo se suma a lo elegido (o lo quita si se empezó sobre
-  // una fila ya elegida).
-  const arrastre = useRef<{ desde: number; hasta: number; sumar: boolean; quitar: boolean; base: DocumentoLista[] } | null>(null);
+  // Se pulsa con el botón izquierdo sobre una fila (también sobre su casilla) y, sin soltar, se pasa por otras:
+  // quedan elegidas todas las del tramo. Un clic sin arrastrar sigue abriendo el documento. Con Ctrl/⌘ el tramo se
+  // suma a lo elegido (o lo quita si se empezó sobre una fila ya elegida); Mayús+clic elige desde la última fila
+  // pulsada, como en Excel. La fila bajo el ratón se busca por su posición en cada movimiento (no con «mouseenter»,
+  // que no llega si se empieza en la casilla o el navegador no lo manda mientras se arrastra).
+  const arrastre = useRef<{ desde: number; hasta: number; sumar: boolean; quitar: boolean; base: DocumentoLista[]; x: number; y: number } | null>(null);
   const huboArrastre = useRef(false);
+  const ancla = useRef<number | null>(null);
   const [arrastrando, setArrastrando] = useState(false);
   const marcado = (d: DocumentoLista) => marcados.some((m) => m.id === d.id);
+  const filasRef = useRef(filas);
+  filasRef.current = filas;
 
   useEffect(() => {
     if (!arrastrando) return;
+    const mover = (e: MouseEvent) => {
+      const a = arrastre.current;
+      if (!a) return;
+      // Un temblor de unos píxeles al hacer clic no es arrastrar.
+      if (!huboArrastre.current && Math.abs(e.clientX - a.x) < 4 && Math.abs(e.clientY - a.y) < 4) return;
+      const tr = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("tr[data-indice]");
+      const i = tr ? Number(tr.dataset.indice) : a.hasta;
+      if (!huboArrastre.current || i !== a.hasta) {
+        a.hasta = i;
+        huboArrastre.current = true;
+        setMarcados(seleccionTrasArrastre(a.base, rangoArrastre(filasRef.current, a.desde, a.hasta), a));
+      }
+    };
     const soltar = () => { arrastre.current = null; setArrastrando(false); };
+    window.addEventListener("mousemove", mover);
     window.addEventListener("mouseup", soltar);
-    return () => window.removeEventListener("mouseup", soltar);
+    return () => { window.removeEventListener("mousemove", mover); window.removeEventListener("mouseup", soltar); };
   }, [arrastrando]);
 
   function empezarArrastre(e: EventoRaton, i: number) {
-    if (e.button !== 0 || (e.target as HTMLElement).closest("input,a,select,textarea")) return;
+    if (e.button !== 0 || e.shiftKey || (e.target as HTMLElement).closest("a,select,textarea,input:not([type=checkbox])")) return;
     const sumar = e.ctrlKey || e.metaKey;
-    arrastre.current = { desde: i, hasta: i, sumar, quitar: sumar && marcado(filas[i]), base: marcados };
+    arrastre.current = { desde: i, hasta: i, sumar, quitar: sumar && marcado(filas[i]), base: marcados, x: e.clientX, y: e.clientY };
     huboArrastre.current = false;
-    e.preventDefault(); // que no se seleccione el texto de la tabla
+    // Que no se seleccione el texto de la tabla (en la casilla no, para que el clic la siga marcando).
+    if (!(e.target as HTMLElement).closest("input")) e.preventDefault();
     setArrastrando(true);
   }
-  function pasarPorFila(i: number) {
-    const a = arrastre.current;
-    if (!a || a.hasta === i) return;
-    a.hasta = i;
-    huboArrastre.current = true;
-    setMarcados(seleccionTrasArrastre(a.base, rangoArrastre(filas, a.desde, a.hasta), a));
-  }
-  function pulsarFila(e: EventoRaton, d: DocumentoLista) {
+  function pulsarFila(e: EventoRaton, d: DocumentoLista, i: number) {
     if (huboArrastre.current) { huboArrastre.current = false; return; }
+    if (e.shiftKey && ancla.current != null) {
+      e.preventDefault();
+      setMarcados((m) => seleccionTrasArrastre(m, rangoArrastre(filas, ancla.current!, i), { sumar: true, quitar: false }));
+      return;
+    }
+    ancla.current = i;
     if (e.ctrlKey || e.metaKey) { marcar(d, !marcado(d)); return; }
     onAbrir(d.id);
+  }
+  function pulsarCasilla(e: EventoRaton, d: DocumentoLista, i: number) {
+    e.stopPropagation();
+    if (huboArrastre.current) { huboArrastre.current = false; e.preventDefault(); return; }
+    if (e.shiftKey && ancla.current != null) {
+      e.preventDefault();
+      setMarcados((m) => seleccionTrasArrastre(m, rangoArrastre(filas, ancla.current!, i), { sumar: true, quitar: false }));
+      return;
+    }
+    ancla.current = i;
+    marcar(d, !marcado(d));
   }
 
   const marcar = (d: DocumentoLista, si: boolean) => setMarcados((m) => (si ? [...m.filter((x) => x.id !== d.id), d] : m.filter((x) => x.id !== d.id)));
@@ -195,13 +225,14 @@ export function DocumentosVentas({ tipo, ejercicios, puedeEditar, onAbrir, onNue
                   </TableRow>
                 )}
                 {filas.map((d, i) => (
-                  <TableRow key={d.id} className="cursor-pointer" data-state={marcado(d) ? "selected" : undefined} aria-selected={marcado(d)}
-                    onMouseDown={(e) => empezarArrastre(e, i)} onMouseEnter={() => pasarPorFila(i)} onClick={(e) => pulsarFila(e, d)}>
-                    <TableCell onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
-                      <input type="checkbox" aria-label={`Elegir ${nombre.articulo} ${numeroDocumento(d)}`} checked={marcado(d)} onChange={(e) => marcar(d, e.target.checked)} />
+                  <TableRow key={d.id} data-indice={i} className="cursor-pointer" data-state={marcado(d) ? "selected" : undefined} aria-selected={marcado(d)}
+                    onMouseDown={(e) => empezarArrastre(e, i)} onClick={(e) => pulsarFila(e, d, i)}>
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" aria-label={`Elegir ${nombre.articulo} ${numeroDocumento(d)}`} checked={marcado(d)} readOnly
+                        onClick={(e) => pulsarCasilla(e, d, i)} />
                     </TableCell>
                     <TableCell className="hidden whitespace-nowrap font-medium sm:table-cell">
-                      <button type="button" className="text-left underline-offset-2 hover:underline" onClick={(e) => { e.stopPropagation(); if (!huboArrastre.current) onAbrir(d.id); huboArrastre.current = false; }}>{numeroDocumento(d)}</button>
+                      <button type="button" className="text-left underline-offset-2 hover:underline" onClick={(e) => { e.stopPropagation(); pulsarFila(e, d, i); }}>{numeroDocumento(d)}</button>
                       {d.rectifica_id && <span className="ml-1 text-xs text-muted-foreground">rectificativa</span>}
                     </TableCell>
                     <TableCell className="hidden whitespace-nowrap sm:table-cell">{fechaCorta(d.fecha)}</TableCell>

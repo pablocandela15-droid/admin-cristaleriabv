@@ -2,6 +2,14 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.51.1] - 2026-12-15
+
+Objetivo: Arreglos en las tablas de Ventas: desplegable de Fecha cortado y elegir filas arrastrando
+
+### Cambiado
+- Ventas: el filtro de fecha de los títulos ya no sale cortado ([fdf6489](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/fdf6489cce6a7e25f8c87e384cee9578913efd59))
+- Ventas: elegir filas arrastrando funciona también desde las casillas ([2237d0d](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/2237d0d9cb85438a35eddc2e0e0f046378e8648e))
+
 ## [1.51.0] - 2026-12-14
 
 Objetivo: Super Admin sin login propio, Ventas tras el logo, filtros y totales en Ventas, hoja de FactuGlass sin datos de empresa con albaranes editables, y métricas sin errores
