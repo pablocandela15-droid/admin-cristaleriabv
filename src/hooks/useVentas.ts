@@ -306,10 +306,25 @@ export interface FiltroDocumentos {
   orden?: Orden;
 }
 
+/** El código de la ficha del cliente, por la clave ajena cliente_id (los documentos solo guardan su nombre y NIF). */
+const EMBEBER_CODIGO_CLIENTE = "cliente:clientes!cliente_id(codigo)";
+
 /** Columnas de la lista (sin desglose ni textos largos). */
-const COLUMNAS_LISTA = "id,tipo,serie,ejercicio,numero,fecha,estado,cliente_id,cliente_nombre,cliente_nif,total,base_imponible,cobrado,estado_cobro,origen,referencia,rectifica_id";
+const COLUMNAS_LISTA = "id,tipo,serie,ejercicio,numero,fecha,estado,cliente_id,cliente_nombre,cliente_nif,total,base_imponible,cobrado,estado_cobro,origen,referencia,rectifica_id,"
+  + EMBEBER_CODIGO_CLIENTE;
 export type DocumentoLista = Pick<DocumentoVenta, "id" | "tipo" | "serie" | "ejercicio" | "numero" | "fecha" | "estado" | "cliente_id" | "cliente_nombre" | "cliente_nif"
-  | "total" | "base_imponible" | "cobrado" | "estado_cobro" | "origen" | "referencia" | "rectifica_id">;
+  | "total" | "base_imponible" | "cobrado" | "estado_cobro" | "origen" | "referencia" | "rectifica_id"> & {
+  /** Código de la ficha del cliente (no se copia al documento: si cambia en la ficha, cambia aquí). */
+  cliente_codigo?: string | null;
+};
+
+/** Pasa el código de la ficha del cliente («cliente: { codigo }») a «cliente_codigo», como texto. */
+const conCodigoCliente = <T extends object>(x: T): Omit<T, "cliente"> & { cliente_codigo: string | null } => {
+  const { cliente, ...resto } = x as T & { cliente?: { codigo?: string | number | null } | null };
+  const c = cliente?.codigo;
+  return { ...(resto as Omit<T, "cliente">), cliente_codigo: c == null || c === "" ? null : String(c) };
+};
+const filaLista = (x: unknown): DocumentoLista => num(conCodigoCliente(x as object) as unknown as DocumentoLista, ["total", "base_imponible", "cobrado"]);
 
 /** Los filtros de la lista (año, estado, buscador y títulos) sobre una consulta de ventas_documentos. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -341,7 +356,7 @@ export function useDocumentos(f: FiltroDocumentos) {
         if (sinMigracion(error)) return { filas: [], total: 0 };
         throw new Error(error.message);
       }
-      return { filas: ((data ?? []) as unknown[]).map((d) => num(d as DocumentoLista, ["total", "base_imponible", "cobrado"])), total: count ?? 0 };
+      return { filas: ((data ?? []) as unknown[]).map(filaLista), total: count ?? 0 };
     },
   });
 }
@@ -391,11 +406,13 @@ export interface DocumentoCompleto {
   rectificativas: DocumentoLista[];
   /** La factura que rectifica (si es una rectificativa). */
   rectificada: DocumentoLista | null;
+  /** Código de la ficha del cliente (para el PDF), si tiene. */
+  clienteCodigo: string | null;
 }
 
 export async function leerDocumento(id: string): Promise<DocumentoCompleto | null> {
   const [d, l, c, ro, rd, rect] = await Promise.all([
-    sb.from("ventas_documentos").select("*").eq("id", id).maybeSingle(),
+    sb.from("ventas_documentos").select(`*,${EMBEBER_CODIGO_CLIENTE}`).eq("id", id).maybeSingle(),
     sb.from("ventas_lineas").select("*").eq("documento_id", id).order("posicion").order("id"),
     sb.from("ventas_cobros").select("*").eq("documento_id", id).order("fecha").order("creado_en"),
     sb.from("ventas_relaciones").select("origen_id").eq("destino_id", id),
@@ -404,13 +421,14 @@ export async function leerDocumento(id: string): Promise<DocumentoCompleto | nul
   ]);
   for (const r of [d, l, c, ro, rd, rect]) if (r.error) throw new Error(r.error.message);
   if (!d.data) return null;
-  const documento = normalizarDocumento(d.data);
+  const { cliente_codigo: clienteCodigo, ...sinCodigo } = conCodigoCliente(d.data as object);
+  const documento = normalizarDocumento(sinCodigo);
   const ids = [...(ro.data ?? []).map((r) => r.origen_id as string), ...(rd.data ?? []).map((r) => r.destino_id as string), ...(documento.rectifica_id ? [documento.rectifica_id] : [])];
   let otros: DocumentoLista[] = [];
   if (ids.length) {
     const r = await sb.from("ventas_documentos").select(COLUMNAS_LISTA).in("id", ids);
     if (r.error) throw new Error(r.error.message);
-    otros = (r.data ?? []).map((x) => num(x as unknown as DocumentoLista, ["total", "base_imponible", "cobrado"]));
+    otros = (r.data ?? []).map(filaLista);
   }
   const por = (lista: string[]) => otros.filter((o) => lista.includes(o.id));
   return {
@@ -419,8 +437,9 @@ export async function leerDocumento(id: string): Promise<DocumentoCompleto | nul
     cobros: (c.data ?? []).map((x) => num(x as CobroVenta, ["importe"])),
     origenes: por((ro.data ?? []).map((r) => r.origen_id as string)),
     destinos: por((rd.data ?? []).map((r) => r.destino_id as string)),
-    rectificativas: (rect.data ?? []).map((x) => num(x as unknown as DocumentoLista, ["total", "base_imponible", "cobrado"])),
+    rectificativas: (rect.data ?? []).map(filaLista),
     rectificada: documento.rectifica_id ? otros.find((o) => o.id === documento.rectifica_id) ?? null : null,
+    clienteCodigo,
   };
 }
 
