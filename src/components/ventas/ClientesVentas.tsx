@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Campo, Selector, leerNumero } from "@/components/proyectos/comunes";
-import { useClientesVentas, useFormasPago, useGuardarClienteVentas } from "@/hooks/useVentas";
+import { siguienteCodigo, useClientesVentas, useFormasPago, useGuardarClienteVentas, useSiguienteCodigo } from "@/hooks/useVentas";
 import { useConfigConta } from "@/hooks/useContabilidad";
 import { REGIMENES_IVA, type ClienteVentas, type RegimenIva } from "@/lib/ventas/tipos";
 import { CajaBusqueda, Etiqueta, Paginacion, useRetrasado } from "./comunes";
@@ -83,7 +83,12 @@ export function DialogoClienteVentas({ cliente, nombreInicial, puedeEditar, onCe
 }) {
   const guardar = useGuardarClienteVentas();
   const { data: formas = [] } = useFormasPago();
+  /** El código se pone al crearlo (o en uno que no lo tenía); el que trajo Factusol no se cambia. */
+  const codigoEditable = puedeEditar && !(cliente?.codigo != null && cliente.importado_de === "factusol");
+  const sinCodigo = cliente?.codigo == null;
+  const { data: siguiente } = useSiguienteCodigo("cliente", puedeEditar && sinCodigo);
   const [f, setF] = useState({
+    codigo: cliente?.codigo != null ? String(cliente.codigo) : "",
     nombre: cliente?.nombre ?? nombreInicial ?? "", nombre_comercial: cliente?.nombre_comercial ?? "", nif: cliente?.nif ?? "", direccion: cliente?.direccion ?? "",
     cp: cliente?.cp ?? "", poblacion: cliente?.poblacion ?? "", provincia: cliente?.provincia ?? "", pais: cliente?.pais ?? "", telefono: cliente?.telefono ?? "",
     movil: cliente?.movil ?? "", email: cliente?.email ?? "", contacto: cliente?.contacto ?? "", forma_pago_id: cliente?.forma_pago_id ?? "",
@@ -106,22 +111,43 @@ export function DialogoClienteVentas({ cliente, nombreInicial, puedeEditar, onCe
     const retencion = leerNumero(f.retencion_pct);
     const descuento = leerNumero(f.descuento_pct);
     if (retencion < 0 || retencion > 100 || descuento < 0 || descuento > 100) return toast.error("La retención y el descuento van de 0 a 100 %.");
-    const o = (v: string) => v.trim() || null;
     const cuenta = f.cuenta_contable.replace(/\D/g, "");
     if (cuenta && (cuenta.length < 3 || cuenta.length > 12)) return toast.error("La cuenta contable tiene entre 3 y 12 dígitos.");
+    const codigo = f.codigo.trim();
+    if (codigo && (!/^\d{1,9}$/.test(codigo) || Number(codigo) <= 0)) return toast.error("El código de cliente es un número (1, 2, 3…).");
+    // Vacío: el siguiente libre. Si otro lo coge a la vez, se pide otro (hasta 3 veces).
+    const automatico = codigoEditable && !codigo && sinCodigo;
     try {
-      const c = await guardar.mutateAsync({
-        ...(hayConta ? { cuenta_contable: cuenta || null } : {}),
-        id: cliente?.id, nombre: f.nombre.trim(), nombre_comercial: o(f.nombre_comercial), nif: o(f.nif), direccion: o(f.direccion), cp: o(f.cp), poblacion: o(f.poblacion),
-        provincia: o(f.provincia), pais: o(f.pais), telefono: o(f.telefono), movil: o(f.movil), email: o(f.email), contacto: o(f.contacto),
-        forma_pago_id: f.forma_pago_id || null, regimen_iva: f.regimen_iva, recargo_equivalencia: f.recargo_equivalencia, retencion_pct: retencion, descuento_pct: descuento,
-        iban: o(f.iban.replace(/\s+/g, "")), notas: o(f.notas), activo: f.activo, en_proyectos: f.en_proyectos,
-      });
-      toast.success("Cliente guardado.");
-      onGuardado(c);
+      for (let intento = 1; ; intento++) {
+        const valor = automatico ? await siguienteCodigo("cliente") : codigo;
+        try {
+          const cambia = !!valor && codigoEditable && Number(valor) !== cliente?.codigo;
+          const c = await guardarCon(cambia ? { codigo: Number(valor) } : {});
+          toast.success(automatico && c.codigo ? `Cliente guardado con el código ${c.codigo}.` : "Cliente guardado.");
+          onGuardado(c);
+          return;
+        } catch (e) {
+          if (!(automatico && intento < 3 && /cliente con ese código/.test((e as Error).message))) throw e;
+        }
+      }
     } catch (e) {
       toast.error((e as Error).message);
     }
+  }
+
+  function guardarCon(extra: { codigo?: number }) {
+    const retencion = leerNumero(f.retencion_pct);
+    const descuento = leerNumero(f.descuento_pct);
+    const o = (v: string) => v.trim() || null;
+    const cuenta = f.cuenta_contable.replace(/\D/g, "");
+    return guardar.mutateAsync({
+      ...extra,
+      ...(hayConta ? { cuenta_contable: cuenta || null } : {}),
+      id: cliente?.id, nombre: f.nombre.trim(), nombre_comercial: o(f.nombre_comercial), nif: o(f.nif), direccion: o(f.direccion), cp: o(f.cp), poblacion: o(f.poblacion),
+      provincia: o(f.provincia), pais: o(f.pais), telefono: o(f.telefono), movil: o(f.movil), email: o(f.email), contacto: o(f.contacto),
+      forma_pago_id: f.forma_pago_id || null, regimen_iva: f.regimen_iva, recargo_equivalencia: f.recargo_equivalencia, retencion_pct: retencion, descuento_pct: descuento,
+      iban: o(f.iban.replace(/\s+/g, "")), notas: o(f.notas), activo: f.activo, en_proyectos: f.en_proyectos,
+    });
   }
 
   return (
@@ -130,11 +156,17 @@ export function DialogoClienteVentas({ cliente, nombreInicial, puedeEditar, onCe
         <DialogHeader>
           <DialogTitle>{cliente ? "Ficha del cliente" : "Nuevo cliente"}</DialogTitle>
           <DialogDescription>
-            {cliente?.codigo ? `Código ${cliente.codigo} de Factusol. ` : ""}Estos datos se copian a cada documento al elegir el cliente; cambiarlos aquí no toca los documentos ya hechos.
+            {cliente?.codigo != null && cliente.importado_de === "factusol" ? `Código ${cliente.codigo} de Factusol. ` : ""}Estos datos se copian a cada documento al elegir el cliente; cambiarlos aquí no toca los documentos ya hechos.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-6">
-          {texto("cv-nombre", "Nombre o razón social", "nombre", { className: "sm:col-span-4" })}
+          <Campo id="cv-codigo" etiqueta="Código" className="sm:col-span-1"
+            ayuda={codigoEditable && sinCodigo ? "Vacío: el siguiente libre." : undefined}>
+            <Input id="cv-codigo" inputMode="numeric" maxLength={9} disabled={!codigoEditable} value={f.codigo}
+              placeholder={codigoEditable && sinCodigo && siguiente ? siguiente : undefined}
+              onChange={(e) => set("codigo")(e.target.value.replace(/\D/g, ""))} />
+          </Campo>
+          {texto("cv-nombre", "Nombre o razón social", "nombre", { className: "sm:col-span-3" })}
           {texto("cv-nif", "NIF / CIF", "nif", { className: "sm:col-span-2" })}
           {texto("cv-comercial", "Nombre comercial", "nombre_comercial", { className: "sm:col-span-3" })}
           {texto("cv-contacto", "Persona de contacto", "contacto", { className: "sm:col-span-3" })}

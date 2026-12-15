@@ -376,21 +376,29 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
                 <fieldset className="space-y-2 rounded-md border p-3">
                   <legend className="px-1 text-sm font-medium">Cliente</legend>
                   {abierto && (
-                    <BuscadorConLista<ClienteVentas>
-                      etiqueta="Buscar cliente por nombre, NIF, teléfono o código"
-                      buscar={buscarClientes} clave={(c) => c.id} onElegir={ponerCliente}
-                      pintar={(c) => (
-                        <>
-                          <span className="block truncate font-medium">{c.nombre}</span>
-                          <span className="block truncate text-xs text-muted-foreground">{[c.codigo ? `n.º ${c.codigo}` : null, c.nif, c.poblacion, c.telefono].filter(Boolean).join(" · ")}</span>
-                        </>
-                      )}
-                      pie={(texto, cerrarLista) => (
-                        <button type="button" className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-accent" onClick={() => { cerrarLista(); setClienteNuevo(texto); }}>
-                          <UserPlus className="h-4 w-4" aria-hidden="true" />Crear cliente nuevo{texto.trim() ? ` «${texto.trim()}»` : ""}
-                        </button>
-                      )}
-                    />
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <BuscadorConLista<ClienteVentas>
+                          etiqueta="Buscar cliente por nombre, NIF, teléfono o código"
+                          buscar={buscarClientes} clave={(c) => c.id} onElegir={ponerCliente}
+                          pintar={(c) => (
+                            <>
+                              <span className="block truncate font-medium">{c.nombre}</span>
+                              <span className="block truncate text-xs text-muted-foreground">{[c.codigo ? `n.º ${c.codigo}` : null, c.nif, c.poblacion, c.telefono].filter(Boolean).join(" · ")}</span>
+                            </>
+                          )}
+                          pie={(texto, cerrarLista) => (
+                            <button type="button" className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-accent" onClick={() => { cerrarLista(); setClienteNuevo(texto); }}>
+                              <UserPlus className="h-4 w-4" aria-hidden="true" />Crear cliente nuevo{texto.trim() ? ` «${texto.trim()}»` : ""}
+                            </button>
+                          )}
+                        />
+                      </div>
+                      {/* Siempre a la vista: dar de alta el cliente sin tener que buscarlo antes. */}
+                      <Button type="button" variant="outline" className="shrink-0" onClick={() => setClienteNuevo("")} aria-label="Nuevo cliente">
+                        <UserPlus aria-hidden="true" /><span className="hidden sm:inline">Nuevo cliente</span>
+                      </Button>
+                    </div>
                   )}
                   {f.cliente_nombre || !abierto ? (
                     <div className="text-sm">

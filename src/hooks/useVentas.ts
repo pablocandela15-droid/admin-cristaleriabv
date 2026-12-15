@@ -38,6 +38,7 @@ export function mensajeErrorVentas(e: ErrorBase): string {
   if (propio) return propio[1].charAt(0).toUpperCase() + propio[1].slice(1) + (/[.!?]$/.test(propio[1]) ? "" : ".");
   if (e?.code === "42501" || /row-level security|permission denied|ventas_sin_permiso/i.test(m)) return "No tienes permiso para cambiar Ventas (hace falta «Editar»).";
   if (/ventas_articulos_codigo_key/.test(m)) return "Ya hay un artículo con ese código.";
+  if (/clientes_codigo_uidx/.test(m)) return "Ya hay un cliente con ese código.";
   if (/ventas_formas_pago_codigo_key/.test(m)) return "Ya hay una forma de pago con ese código.";
   if (/ventas_familias_codigo_key/.test(m)) return "Ya hay una familia con ese código.";
   if (/ventas_config_series_distintas/.test(m)) return "La serie de las rectificativas tiene que ser distinta de la de las facturas.";
@@ -216,7 +217,10 @@ export function useGuardarArticulo() {
       const r = id ? await sb.from("ventas_articulos").update(datos).eq("id", id) : await sb.from("ventas_articulos").insert(datos);
       lanzar(r.error);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: [...CLAVE_VENTAS, "articulos"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [...CLAVE_VENTAS, "articulos"] });
+      qc.invalidateQueries({ queryKey: [...CLAVE_VENTAS, "siguiente-codigo"] });
+    },
   });
 }
 
@@ -270,17 +274,40 @@ export function useGuardarClienteVentas() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (c: Partial<ClienteVentas> & { nombre: string }): Promise<ClienteVentas> => {
-      const { id, creado_en: _c, codigo: _k, importado_de: _i, ...datos } = c;
-      void _c; void _k; void _i;
+      // El código solo va si se pone (al crearlo o en uno que no lo tenía); el de Factusol no se toca desde aquí.
+      const { id, creado_en: _c, importado_de: _i, ...datos } = c;
+      void _c; void _i;
       const r = id ? await sb.from("clientes").update(datos).eq("id", id).select().single() : await sb.from("clientes").insert(datos).select().single();
       lanzar(r.error);
       return num(r.data as ClienteVentas, NUM_CLIENTE);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [...CLAVE_VENTAS, "clientes"] });
+      qc.invalidateQueries({ queryKey: [...CLAVE_VENTAS, "siguiente-codigo"] });
       qc.invalidateQueries({ queryKey: [...CLAVE_PROYECTOS, "clientes"] });
     },
   });
+}
+
+// ─── Códigos automáticos ────────────────────────────────────────────────────
+export type QueCodigo = "cliente" | "articulo";
+
+/**
+ * Siguiente código libre para dar de alta un cliente (mayor + 1) o un artículo (mayor código solo de números + 1),
+ * con la función de la migración 20261215160000. Sin ella, el de cliente se calcula aquí y el de artículo no hay.
+ */
+export async function siguienteCodigo(que: QueCodigo): Promise<string | null> {
+  const { data, error } = await sb.rpc("ventas_siguiente_codigo", { p_que: que });
+  if (!error) return data == null ? null : String(data);
+  if (!sinMigracion(error)) throw new Error(mensajeErrorVentas(error));
+  if (que === "articulo") return null;
+  const r = await sb.from("clientes").select("codigo").not("codigo", "is", null).order("codigo", { ascending: false }).limit(1);
+  lanzar(r.error);
+  return String(Number((r.data?.[0] as { codigo?: number } | undefined)?.codigo ?? 0) + 1);
+}
+
+export function useSiguienteCodigo(que: QueCodigo, activo = true) {
+  return useQuery({ queryKey: [...CLAVE_VENTAS, "siguiente-codigo", que], queryFn: () => siguienteCodigo(que), enabled: activo, staleTime: 0 });
 }
 
 // ─── Documentos ─────────────────────────────────────────────────────────────
