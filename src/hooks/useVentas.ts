@@ -294,7 +294,7 @@ export function useGuardarClienteVentas() {
 export type QueCodigo = "cliente" | "articulo";
 
 /**
- * Siguiente código libre para dar de alta un cliente (mayor + 1) o un artículo (mayor código solo de números + 1),
+ * Siguiente código libre para dar de alta un cliente (serie 9XXXX: 90001…99999) o un artículo (mayor código solo de números + 1),
  * con la función de la migración 20261215160000. Sin ella, el de cliente se calcula aquí y el de artículo no hay.
  */
 export async function siguienteCodigo(que: QueCodigo): Promise<string | null> {
@@ -302,9 +302,12 @@ export async function siguienteCodigo(que: QueCodigo): Promise<string | null> {
   if (!error) return data == null ? null : String(data);
   if (!sinMigracion(error)) throw new Error(mensajeErrorVentas(error));
   if (que === "articulo") return null;
-  const r = await sb.from("clientes").select("codigo").not("codigo", "is", null).order("codigo", { ascending: false }).limit(1);
+  // Clientes: serie 9XXXX (90001…99999), como la función de la migración 20261215180000.
+  const r = await sb.from("clientes").select("codigo").gte("codigo", 90000).lte("codigo", 99999).order("codigo", { ascending: false }).limit(1);
   lanzar(r.error);
-  return String(Number((r.data?.[0] as { codigo?: number } | undefined)?.codigo ?? 0) + 1);
+  const siguiente = Number((r.data?.[0] as { codigo?: number } | undefined)?.codigo ?? 90000) + 1;
+  if (siguiente > 99999) throw new Error("Ya están usados todos los códigos 9XXXX: pon el código a mano.");
+  return String(siguiente);
 }
 
 export function useSiguienteCodigo(que: QueCodigo, activo = true) {

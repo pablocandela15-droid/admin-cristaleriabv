@@ -47,6 +47,9 @@ const ROLLBACK_FACTURAS_EDITABLES = await leer("supabase/rollbacks/2026121510000
 // Siguiente código libre de cliente y de artículo para darlos de alta.
 const CODIGOS = await leer("supabase/migrations/20261215160000_ventas_codigos_automaticos.sql");
 const ROLLBACK_CODIGOS = await leer("supabase/rollbacks/20261215160000_ventas_codigos_automaticos_ROLLBACK.sql");
+// El código automático de cliente es de la serie 9XXXX.
+const CODIGOS_9 = await leer("supabase/migrations/20261215180000_ventas_codigo_cliente_9xxxx.sql");
+const ROLLBACK_CODIGOS_9 = await leer("supabase/rollbacks/20261215180000_ventas_codigo_cliente_9xxxx_ROLLBACK.sql");
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;
@@ -589,8 +592,28 @@ await db.exec(adaptar(ROLLBACK_CODIGOS));
 igual(await cuenta("select count(*)::int n from pg_proc where proname = 'ventas_siguiente_codigo'"), 0, "la vuelta atrás quita la función");
 igual(await cuenta("select count(*)::int n from public.clientes where codigo = $1", [maxCli + 1]), 1, "y los códigos puestos se quedan");
 await aplicar(CODIGOS);
-await db.exec(adaptar(ROLLBACK_CODIGOS));
 await q("delete from public.clientes where codigo = $1", [maxCli + 1]);
+
+// ─── 12 sexies. Código automático de cliente 9XXXX ──────────────────────────
+await aplicar(CODIGOS_9);
+await aplicar(CODIGOS_9);
+await comoUsuario(EDITA);
+await q("insert into public.clientes (nombre, codigo) values ('Fuera de la serie', 123456)");
+igual(await siguiente("cliente"), "90001", "sin ninguno en la serie, el primero automático es 90001 (los de fuera no cuentan)");
+await q("insert into public.clientes (nombre, codigo) values ('Serie A', 90001), ('Serie B', 90057)");
+igual(await siguiente("cliente"), "90058", "después, el mayor de la serie 9XXXX + 1");
+igual(await siguiente("articulo"), "901", "los artículos siguen igual");
+await q("insert into public.clientes (nombre, codigo) values ('Último', 99999)");
+await falla(q("select public.ventas_siguiente_codigo('cliente')"), /ventas_codigos_agotados/, "con la serie llena pide ponerlo a mano");
+await comoServidor();
+await db.exec(adaptar(ROLLBACK_CODIGOS_9));
+await comoUsuario(EDITA);
+igual(await siguiente("cliente"), "123457", "la vuelta atrás deja el mayor + 1 de antes");
+await comoServidor();
+await aplicar(CODIGOS_9);
+await db.exec(adaptar(ROLLBACK_CODIGOS_9));
+await db.exec(adaptar(ROLLBACK_CODIGOS));
+await q("delete from public.clientes where codigo in (123456, 90001, 90057, 99999)");
 
 // ─── 13. Vuelta atrás y reaplicación ────────────────────────────────────────
 await comoServidor();
