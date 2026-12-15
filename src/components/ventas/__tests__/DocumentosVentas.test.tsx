@@ -5,7 +5,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 // la barra de totales de abajo.
 const m = vi.hoisted(() => ({ filtros: [] as unknown[], abrir: vi.fn(), convertir: vi.fn() }));
 const FILAS = [
-  { id: "1", tipo: "factura", serie: "F", ejercicio: 2026, numero: 3, fecha: "2026-03-01", estado: "emitida", cliente_id: null, cliente_nombre: "Ana", cliente_nif: "", total: 121, base_imponible: 100, cobrado: 0, estado_cobro: "pendiente", origen: "panel", referencia: null, rectifica_id: null },
+  { id: "1", tipo: "factura", serie: "F", ejercicio: 2026, numero: 3, fecha: "2026-03-01", estado: "emitida", cliente_id: null, cliente_nombre: "Ana", cliente_codigo: "430", cliente_nif: "", total: 121, base_imponible: 100, cobrado: 0, estado_cobro: "pendiente", origen: "panel", referencia: null, rectifica_id: null },
   { id: "2", tipo: "factura", serie: "F", ejercicio: 2026, numero: 2, fecha: "2026-02-01", estado: "emitida", cliente_id: null, cliente_nombre: "Bea", cliente_nif: "", total: 242, base_imponible: 200, cobrado: 0, estado_cobro: "pendiente", origen: "panel", referencia: null, rectifica_id: null },
   { id: "3", tipo: "factura", serie: "F", ejercicio: 2026, numero: 1, fecha: "2026-01-01", estado: "emitida", cliente_id: null, cliente_nombre: "Carlos", cliente_nif: "", total: 60.5, base_imponible: 50, cobrado: 0, estado_cobro: "pendiente", origen: "panel", referencia: null, rectifica_id: null },
 ];
@@ -33,6 +33,14 @@ describe("lista de documentos de venta", () => {
     expect(b).toHaveTextContent("1520 facturas");
     expect(b).toHaveTextContent(/Total: 98\.765,43/);
     expect(b).toHaveTextContent(/2 anuladas, sin sumar/);
+  });
+
+  it("muestra el código de cliente en su columna, y un guion si el cliente no tiene", () => {
+    pintar();
+    expect(screen.getByRole("columnheader", { name: "Cód. cliente" })).toBeInTheDocument();
+    const celdas = within(fila("Ana")).getAllByRole("cell").map((c) => c.textContent);
+    expect(celdas).toContain("430");
+    expect(within(fila("Bea")).getAllByRole("cell").map((c) => c.textContent)).toContain("—");
   });
 
   /** Mueve el ratón (pulsado) hasta encima de una fila: la lista la busca por posición. */

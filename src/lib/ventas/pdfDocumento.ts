@@ -9,7 +9,8 @@
 //  mención legal cuando va sin IVA o es rectificativa. Un albarán puede salir
 //  sin los precios de las líneas (y entonces sin «Recibí conforme») y/o sin el
 //  total, y un albarán o una factura,
-//  sin las observaciones.
+//  sin las observaciones. Si el cliente tiene código en su ficha, sale en su
+//  recuadro.
 // ============================================================================
 import type { jsPDF } from "jspdf";
 import { COLORES_MARCA } from "@/config/negocio";
@@ -29,6 +30,8 @@ export interface DatosPdf {
   ocultarTotal?: boolean;
   /** Sin el bloque de observaciones. */
   ocultarObservaciones?: boolean;
+  /** Código de la ficha del cliente: sale en el recuadro del cliente si lo tiene. */
+  codigoCliente?: string | number | null;
 }
 
 const IZQ = 15;
@@ -36,7 +39,7 @@ const DER = 195;
 const ANCHO = DER - IZQ;
 const LIMITE = 270;
 
-async function base64(ruta: string): Promise<string> {
+export async function base64(ruta: string): Promise<string> {
   const r = await fetch(ruta);
   if (!r.ok) throw new Error("No se han podido cargar los recursos del documento.");
   const blob = await r.blob();
@@ -61,7 +64,7 @@ export function nombreArchivo(d: DocumentoVenta): string {
 export const medidas = (l: Pick<LineaVenta, "alto" | "ancho">): string =>
   l.alto && l.ancho ? `${cantidad(l.alto)} × ${cantidad(l.ancho)}` : l.alto ? cantidad(l.alto) : l.ancho ? cantidad(l.ancho) : "";
 
-export async function crearPdfDocumento({ documento: d, lineas, config, formaPago, rectificada, ocultarPrecios = false, ocultarTotal = false, ocultarObservaciones = false }: DatosPdf): Promise<jsPDF> {
+export async function crearPdfDocumento({ documento: d, lineas, config, formaPago, rectificada, ocultarPrecios = false, ocultarTotal = false, ocultarObservaciones = false, codigoCliente }: DatosPdf): Promise<jsPDF> {
   const { jsPDF: JsPDF } = await import("jspdf");
   const doc = new JsPDF({ unit: "mm", format: "a4", compress: true });
   const [regular, negrita] = await Promise.all([base64("/branding/fonts/DejaVuSans.ttf"), base64("/branding/fonts/DejaVuSans-Bold.ttf")]);
@@ -108,7 +111,9 @@ export async function crearPdfDocumento({ documento: d, lineas, config, formaPag
   cabecera();
   const xCli = IZQ;
   const anchoCli = 100;
+  const codigoCli = codigoCliente == null ? "" : String(codigoCliente).trim();
   const cliente = [
+    codigoCli ? `Código de cliente: ${codigoCli}` : null,
     d.cliente_nif ? `NIF ${d.cliente_nif}` : null,
     d.cliente_direccion,
     [d.cliente_cp, d.cliente_poblacion, d.cliente_provincia && d.cliente_provincia !== d.cliente_poblacion ? `(${d.cliente_provincia})` : null].filter(Boolean).join(" ") || null,
