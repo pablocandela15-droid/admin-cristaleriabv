@@ -294,7 +294,7 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
     if (!d || !completo) return;
     if (sucio) { toast.error("Guarda los cambios antes de sacar el PDF."); return; }
     const datos = { documento: d, lineas: completo.lineas, config, formaPago: formas.find((x) => x.id === d.forma_pago_id) ?? null, rectificada: completo.rectificada,
-      ocultarObservaciones: tipo !== "presupuesto" && pdfSinObservaciones, ...(tipo === "albaran" ? { ocultarPrecios: pdfSinPrecios, ocultarTotal: pdfSinTotal } : {}) };
+      codigoCliente: tipo === "presupuesto" ? null : completo.clienteCodigo, ocultarObservaciones: tipo !== "presupuesto" && pdfSinObservaciones, ...(tipo === "albaran" ? { ocultarPrecios: pdfSinPrecios, ocultarTotal: pdfSinTotal } : {}) };
     await (descargar ? descargarPdfDocumento(datos) : abrirPdfDocumento(datos));
     anotarExportacionVentas(`FactuGlass: ${nombreArchivo(d)} (${descargar ? "descargado" : "abierto"})`);
   });
