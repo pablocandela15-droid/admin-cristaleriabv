@@ -37,6 +37,11 @@ const ROLLBACK = await leer("supabase/rollbacks/20261210200000_contaglass_ROLLBA
 // La importación por tandas (más margen de tiempo y un índice para encontrar el asiento ya importado): va encima.
 const TANDAS = await leer("supabase/migrations/20261211200100_importar_contasol_tandas.sql");
 const ROLLBACK_TANDAS = await leer("supabase/rollbacks/20261211200100_importar_contasol_tandas_ROLLBACK.sql");
+// Las facturas emitidas se editan en FactuGlass: su asiento se rehace al guardarlas.
+const VENTAS_EDITABLES = [
+  "supabase/migrations/20261214100000_ventas_albaranes_factusol_editables.sql",
+  "supabase/migrations/20261215100000_ventas_facturas_editables.sql",
+];
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;
@@ -384,6 +389,19 @@ igual((await q("select cobros_pendientes from public.conta_traspasados($1::uuid[
 igual((await uno("select public.conta_resumen() r")).r.cobros_sin_traspasar, 1, "y el resumen avisa del cobro que falta");
 igual((await uno("select public.conta_traspasar_factura($1) id", [f3])).id, (await asientoDeDoc(f3)).id, "«Pasar a ContaGlass» en la factura pasa también sus cobros");
 igual(await cuenta("select count(*)::int n from public.conta_asientos a join public.ventas_cobros c on c.id = a.ventas_cobro_id where c.documento_id = $1", [f3]), 1, "(su cobro ya tiene asiento)");
+
+// Editar una factura emitida que ya está en ContaGlass rehace su asiento (mismo número) y su registro de IVA.
+for (const m of VENTAS_EDITABLES) await aplicar(await leer(m));
+await comoUsuario(EDITA);
+const af3 = await asientoDeDoc(f3);
+await guardarDoc(f3, { cliente_id: cli.id, cliente_nombre: "Carpintería Sol SL", cliente_nif: "B03000000", lineas: [{ descripcion: "Cristal", cantidad: 2, precio: 50, iva_pct: 21 }] });
+const af3b = await asientoDeDoc(f3);
+igual([af3b.id, af3b.numero, af3b.fecha, af3b.importe], [af3.id, af3.numero, af3.fecha, 121], "al editar una factura emitida ya traspasada, su asiento se rehace con el total nuevo");
+igual(await apuntesDe(af3b.id), [{ cuenta: "43000012", debe: 121, haber: 0 }, { cuenta: "70000000", debe: 0, haber: 100 }, { cuenta: "47700000", debe: 0, haber: 21 }],
+  "con los apuntes nuevos");
+igual((await uno("select base::float, cuota::float, total::float from public.conta_iva where asiento_id = $1", [af3b.id])), { base: 100, cuota: 21, total: 121 }, "y su IVA");
+igual((await uno("select estado_cobro ec from public.ventas_documentos where id = $1", [f3])).ec, "parcial", "lo cobrado (60,50) ya no llega al total nuevo: queda parcial");
+igual((await uno("select coalesce(sum(debe - haber), 0)::float d from public.conta_apuntes")).d, 0, "y el diario sigue cuadrado");
 
 await comoServidor();
 await q("select set_config('ventas.importando', '1', false)");
