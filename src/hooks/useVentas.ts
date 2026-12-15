@@ -9,6 +9,7 @@ import type { EmpresaFactusol, ResultadoImportacion } from "@/lib/ventas/factuso
 import type { PrevistoQuitar, TandaQuitar } from "@/lib/ventas/quitarSeries";
 import { errorDeEnvio, mensajeErrorImportacion } from "@/lib/importarPorTandas";
 import { CLAVE_PROYECTOS } from "@/hooks/useProyectos";
+import { filaDeFactura, tienePendiente, type FacturaConCobros, type FiltroExtracto, type FilaExtracto } from "@/lib/ventas/informes";
 import { aplicarFiltrosColumnas, columnasOrden, ORDEN_POR_DEFECTO, type FiltrosColumnas, type Orden } from "@/lib/ventas/filtrosColumnas";
 
 // ---------------------------------------------------------------------------
@@ -593,4 +594,43 @@ export function useRefrescarVentas() {
     qc.invalidateQueries({ queryKey: CLAVE_VENTAS });
     qc.invalidateQueries({ queryKey: [...CLAVE_PROYECTOS, "clientes"] });
   };
+}
+
+// ─── Informes ───────────────────────────────────────────────────────────────
+/** Columnas del extracto: la factura, el código de su cliente y las fechas de sus cobros (para el último). */
+const COLUMNAS_EXTRACTO = "id,serie,ejercicio,numero,fecha,origen,cliente_id,cliente_nombre,total,cobrado,cliente:clientes(codigo),cobros:ventas_cobros(fecha)";
+
+/**
+ * Extracto de cobros: las facturas emitidas (sin borradores ni anuladas) entre dos fechas, de un cliente o de todos,
+ * con lo cobrado y lo pendiente. Se lee en tandas de 1.000 (el máximo que devuelve la API por consulta).
+ */
+export async function leerExtracto(f: FiltroExtracto): Promise<FilaExtracto[]> {
+  const filas: FilaExtracto[] = [];
+  for (let desde = 0; ; desde += TANDA_TOTALES) {
+    let q = sb.from("ventas_documentos").select(COLUMNAS_EXTRACTO).eq("tipo", "factura").eq("estado", "emitida")
+      .gte("fecha", f.desde).lte("fecha", f.hasta);
+    if (f.cliente_id) q = q.eq("cliente_id", f.cliente_id);
+    if (f.soloPendientes) q = q.neq("estado_cobro", "cobrada");
+    const { data, error } = await q.order("fecha").order("id").range(desde, desde + TANDA_TOTALES - 1);
+    if (error) {
+      if (sinMigracion(error)) return [];
+      throw new Error(mensajeErrorVentas(error));
+    }
+    const tanda = (data ?? []) as unknown as FacturaConCobros[];
+    for (const d of tanda) {
+      const fila = filaDeFactura(d);
+      if (!f.soloPendientes || tienePendiente(fila)) filas.push(fila);
+    }
+    if (tanda.length < TANDA_TOTALES) break;
+  }
+  return filas;
+}
+
+export function useExtracto(f: FiltroExtracto | null) {
+  return useQuery({
+    queryKey: [...CLAVE_VENTAS, "extracto", f],
+    queryFn: () => leerExtracto(f!),
+    enabled: !!f,
+    placeholderData: keepPreviousData,
+  });
 }
