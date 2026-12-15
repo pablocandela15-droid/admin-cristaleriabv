@@ -41,6 +41,9 @@ const ROLLBACK_SERIES = await leer("supabase/rollbacks/20261211300000_ventas_ser
 // Los albaranes que llegaron de Factusol se pueden editar (y la importación no pisa lo retocado).
 const EDITABLES = await leer("supabase/migrations/20261214100000_ventas_albaranes_factusol_editables.sql");
 const ROLLBACK_EDITABLES = await leer("supabase/rollbacks/20261214100000_ventas_albaranes_factusol_editables_ROLLBACK.sql");
+// Las facturas emitidas (del panel y de Factusol) también se editan.
+const FACTURAS_EDITABLES = await leer("supabase/migrations/20261215100000_ventas_facturas_editables.sql");
+const ROLLBACK_FACTURAS_EDITABLES = await leer("supabase/rollbacks/20261215100000_ventas_facturas_editables_ROLLBACK.sql");
 const sinAuditoria = (sql) => [...sql.matchAll(/^drop trigger if exists trg_auditoria on public\.\w+;$/gm)].map((m) => m[0]).join("\n");
 
 let comprobaciones = 0;
@@ -506,6 +509,57 @@ await comoUsuario(EDITA);
 await falla(q("select public.ventas_guardar_documento($1, '{\"lineas\": []}'::jsonb)", [a71]), /ventas_documento_cerrado/, "y los albaranes de Factusol vuelven a estar cerrados");
 await comoServidor();
 await aplicar(EDITABLES);
+
+// ─── 12 quater. Facturas emitidas editables ───────────────────────────────────
+await aplicar(FACTURAS_EDITABLES);
+await aplicar(FACTURAS_EDITABLES);
+await comoUsuario(EDITA);
+const f6 = (numero, extra = {}) => ({ tipo: "factura", serie: "6", ejercicio: 2025, numero, fecha: "2025-08-01", estado: "emitida", cliente_codigo: 8, cliente_nombre: "Ana Pérez",
+  neto: 10, base_imponible: 10, cuota_iva: 2.1, total: 12.1, estado_cobro: "pendiente", observaciones: "De Factusol",
+  lineas: [{ descripcion: "Cristal", cantidad: 1, precio: 10, iva_pct: 21, importe: 10 }], cobros: [], ...extra });
+await importar({ documentos: [f6(1), f6(2)] });
+const idF6 = async (n) => (await uno("select id from public.ventas_documentos where tipo = 'factura' and serie = '6' and numero = $1", [n])).id;
+const f61 = await idF6(1);
+const f62 = await idF6(2);
+await q("select public.ventas_guardar_documento($1, $2::jsonb)", [f61, JSON.stringify({ cliente_nombre: "Ana Pérez", observaciones: "Corregida",
+  lineas: [{ descripcion: "Cristal templado", cantidad: 2, precio: 10, iva_pct: 21 }, { descripcion: "Colocación", cantidad: 1, precio: 5, iva_pct: 21 }] })]);
+const ef = await doc(f61);
+igual([ef.origen, ef.serie, ef.numero, ef.estado, ef.total], ["factusol", "6", 1, "emitida", 30.25],
+  "una factura de Factusol se edita: conserva serie, número y estado y recalcula el total");
+ok((await uno("select editado_en_panel is not null e from public.ventas_documentos where id = $1", [f61])).e, "y queda apuntada como retocada");
+await q("update public.ventas_documentos set serie = 'Z', numero = 99, estado = 'borrador' where id = $1", [f62]);
+igual([(await doc(f62)).serie, (await doc(f62)).numero, (await doc(f62)).estado, (await doc(f62)).total], ["6", 2, "emitida", 12.1],
+  "una sin retocar no cambia de serie, número ni estado, y conserva el total de Factusol");
+await importar({ documentos: [f6(1, { observaciones: "Otra vez", total: 99, estado_cobro: "cobrada", cobros: [{ fecha: "2025-09-01", importe: 30.25 }],
+  lineas: [{ descripcion: "X", cantidad: 9, precio: 11, iva_pct: 21, importe: 99 }] }), f6(2, { observaciones: "Cambiada en Factusol" })] });
+const tras = await uno("select observaciones o, total::float t, cobrado::float c, estado_cobro ec from public.ventas_documentos where id = $1", [f61]);
+igual([tras.o, tras.t], ["Corregida", 30.25], "volver a importar no pisa la factura retocada");
+igual([tras.c, tras.ec], [30.25, "cobrada"], "pero sí pone al día lo cobrado en Factusol");
+igual((await q("select descripcion d from public.ventas_lineas where documento_id = $1 order by posicion", [f61])).rows.map((r) => r.d), ["Cristal templado", "Colocación"],
+  "ni sus líneas");
+igual((await uno("select observaciones o from public.ventas_documentos where id = $1", [f62])).o, "Cambiada en Factusol", "la que no se tocó sí se pone al día");
+await falla(q("delete from public.ventas_documentos where id = $1", [f61]), /ventas_documento_cerrado/, "una factura de Factusol sigue sin borrarse");
+const antesF2 = await doc(f2);
+await q("select public.ventas_guardar_documento($1, $2::jsonb)", [f2, JSON.stringify({ cliente_nombre: "Carpintería Sol SL", fecha: "2027-01-01", serie: "Q",
+  lineas: [{ descripcion: "Mampara corregida", cantidad: 1, precio: 200, iva_pct: 21 }] })]);
+const trasF2 = await doc(f2);
+igual([trasF2.serie, trasF2.numero, trasF2.estado, trasF2.total, (await uno("select fecha::text f from public.ventas_documentos where id = $1", [f2])).f],
+  [antesF2.serie, antesF2.numero, "emitida", 242, "2026-12-15"], "una factura emitida en el panel se edita: conserva serie, número, estado y fecha, y recalcula el total");
+await falla(q("delete from public.ventas_documentos where id = $1", [f2]), /ventas_documento_cerrado/, "y sigue sin borrarse");
+await falla(q("select public.ventas_guardar_documento($1, '{\"lineas\": []}'::jsonb)", [pFs.id]), /ventas_documento_cerrado/, "ni los presupuestos de Factusol");
+await q("select public.ventas_guardar_documento($1, $2::jsonb)", [a71, JSON.stringify({ cliente_nombre: "Ana Pérez", lineas: [{ descripcion: "Cristal", cantidad: 3, precio: 10, iva_pct: 21 }] })]);
+igual((await doc(a71)).total, 36.3, "y los albaranes de Factusol se siguen editando");
+await comoServidor();
+await db.exec(adaptar(ROLLBACK_FACTURAS_EDITABLES));
+await comoUsuario(EDITA);
+await falla(q("select public.ventas_guardar_documento($1, '{\"lineas\": []}'::jsonb)", [f62]), /ventas_documento_cerrado/,
+  "la vuelta atrás vuelve a cerrar las facturas de Factusol");
+await falla(q("select public.ventas_guardar_documento($1, '{\"lineas\": []}'::jsonb)", [f2]), /ventas_documento_cerrado/, "y las emitidas en el panel");
+await q("select public.ventas_guardar_documento($1, $2::jsonb)", [a71, JSON.stringify({ cliente_nombre: "Ana Pérez", lineas: [{ descripcion: "Cristal", cantidad: 1, precio: 10, iva_pct: 21 }] })]);
+igual((await doc(a71)).total, 12.1, "y deja los albaranes de Factusol como estaban: editables");
+await comoServidor();
+await aplicar(FACTURAS_EDITABLES);
+await db.exec(adaptar(ROLLBACK_FACTURAS_EDITABLES));
 await db.exec(adaptar(ROLLBACK_EDITABLES));
 
 // ─── 13. Vuelta atrás y reaplicación ────────────────────────────────────────
