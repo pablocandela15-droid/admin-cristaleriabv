@@ -292,7 +292,10 @@ export function usePuntear() {
       const { error } = await sb.rpc("conta_puntear", { p_apuntes: apuntes, p_valor: valor });
       lanzar(error);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: [...CLAVE_CONTA, "mayor"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [...CLAVE_CONTA, "mayor"] });
+      qc.invalidateQueries({ queryKey: [...CLAVE_CONTA, "informes", "extracto"] });
+    },
   });
 }
 

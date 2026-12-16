@@ -62,7 +62,7 @@ Reglas que impone la base (no la pantalla):
 - Asientos, apuntes e IVA **solo se escriben con funciones** (`conta_guardar_asiento`, `conta_borrar_asiento`, `conta_puntear`, `conta_guardar_ejercicio`, los traspasos y el importador). Un asiento siempre cuadra, solo usa cuentas auxiliares que existan y no entra en un ejercicio cerrado.
 - Una cuenta tecleada corta se completa: «700» es `70000000` y «430.12» es `43000012`.
 - Lectura con `can_read_section('contabilidad')` y cambios con `can_edit_section('contabilidad')`, también el traspaso desde FactuGlass. Saber qué facturas están traspasadas (`conta_traspasados`) vale con leer `ventas` o `contabilidad`.
-- Informes: `conta_sumas_y_saldos` (por nivel de dígitos y entre fechas), `conta_mayor` (con saldo anterior) y `conta_resumen`.
+- Informes: `conta_sumas_y_saldos` (por nivel de dígitos y entre fechas), `conta_mayor` (con saldo anterior) y `conta_resumen`; y, desde la migración `20261216200000_contaglass_informes.sql` (sección 6 bis), `conta_saldos_cuentas`, `conta_saldos_mensuales`, `conta_diario`, `conta_extracto` y `conta_asientos_descuadrados`.
 - Auditoría en ajustes, cuentas, asientos e IVA, salvo durante una importación.
 
 ## 5. Importar de ContaSOL
@@ -84,10 +84,22 @@ Para fases siguientes, en el orden en que suelen hacer falta:
 
 1. Facturas recibidas enlazadas con el módulo Facturas del panel (asiento de compra e IVA soportado automáticos).
 2. Cierre del ejercicio: regularización, cierre y apertura automáticos.
-3. Balance de situación y cuenta de pérdidas y ganancias.
+3. ~~Balance de situación y cuenta de pérdidas y ganancias~~ (hecho el 16/12/2026, sección 6 bis).
 4. Tesorería: efectos a cobrar y a pagar, previsiones.
 5. Liquidaciones y modelos (303, 390, 347, 111…): hoy el panel da las cifras del IVA por trimestre, no el modelo.
 6. Inmovilizado y amortizaciones; asientos predefinidos y conceptos; presupuestos contables.
+
+## 6 bis. Informes como los de ContaSOL (16/12/2026)
+
+Pablo pidió los informes del menú «Asientos / IVA › Informes» de ContaSOL (diario de movimientos, extracto de movimientos, balance de sumas y saldos sacado por códigos de cuenta, saldos mensuales, asientos descuadrados, pérdidas y ganancias y balance de situación) y mejorar el Mayor.
+
+- **Pestaña «Informes»** (`src/components/contabilidad/InformesConta.tsx` y `informes/`), que sustituye a la de «Sumas y saldos» (`?pestana=balance` lleva a ella). Cada informe sale en pantalla, en PDF con la forma de los listados de ContaSOL (`src/lib/contabilidad/pdfInformes.ts`, se abre en otra pestaña para verlo o imprimirlo) y en Excel (CSV). Las tablas tienen la fila de títulos fija al bajar.
+- **Rangos de cuentas por prefijos**, como en ContaSOL: de «430» a «430» son todos los clientes; de «6» a «7», los grupos 6 y 7; «430.12» es la auxiliar 43000012 (`conta_en_rango`).
+- **Sumas y saldos**: varios niveles a la vez (grupos, subgrupos, cuentas, subcuentas, 5 dígitos y auxiliares), periodo (ejercicio, trimestre, mes o fechas) con saldo anterior, «solo con saldo» y sin regularización ni cierre. Los totales suman solo el nivel de más detalle.
+- **Tipo de asiento deducido** (`conta_tipos_asientos`): lo importado de ContaSOL llega como «normal»; se reconoce la regularización (la 129 contra cuentas de los grupos 6 y 7), el cierre y la apertura (por su concepto y la fecha de fin o inicio del ejercicio) para dejarlos fuera.
+- **Pérdidas y ganancias y balance de situación** con los modelos de PYMES del PGC 2008 (`src/lib/contabilidad/informes.ts`): cada cuenta va a la partida de su prefijo más largo; las de saldo cambiante (551, 5523–5525) al activo o al pasivo según su saldo; lo que no encaja se ve en una línea «sin partida» para que el resultado y el balance cuadren. La PyG deja fuera regularización y cierre; el balance, solo el cierre (sin regularizar, el resultado sale de los grupos 6 y 7). Casilla «Desglosar cuentas».
+- **Mayor**: flechas para ir a la cuenta anterior o siguiente con apuntes, resumen (saldo anterior, debe, haber, sin puntear y saldo final), contrapartida de cada apunte (con enlace a su mayor), saldo con D/H, filtro de punteados y puntear de golpe lo que falta, periodo rápido, PDF y Excel.
+- **Pruebas:** `scripts/test-contaglass-informes.mjs` (base de datos, dentro de `npm run test:nucleo:db`), `src/lib/contabilidad/__tests__/informes.test.ts` y `pdfInformes.test.ts`.
 
 ## 7. Preguntas abiertas para Pablo
 
