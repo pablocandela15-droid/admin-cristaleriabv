@@ -778,7 +778,7 @@ export function ListaUsuarios({
           </p>
           <div className="flex min-h-0 flex-1 flex-col [&>div]:min-h-0 [&>div]:flex-1" data-tour="usuarios-lista">
             <Table>
-              <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_0_hsl(var(--border))]">
+              <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="h-10 text-xs uppercase tracking-wide">Usuario</TableHead>
                   <TableHead className="h-10 text-xs uppercase tracking-wide">Accesos</TableHead>

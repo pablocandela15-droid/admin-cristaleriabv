@@ -9,6 +9,7 @@ import type { FacturaBuscada, Proyecto } from "@/lib/proyectos/tipos";
 import { leerNumero } from "./comunes";
 import { rutaDocumentoFactura } from "@/lib/facturas/rutas";
 import { useSuperAdmin } from "@/hooks/useSuperAdmin";
+import { ALTO_TABLA_CON_CABECERA_FIJA, CABECERA_FIJA } from "@/components/ui/table";
 
 const fechaCorta = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("es-ES");
 
@@ -30,9 +31,9 @@ export function FacturasProyecto({ proyecto: p, puedeEditar }: { proyecto: Proye
 
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto rounded-md border">
+      <div className={`overflow-auto rounded-md border ${ALTO_TABLA_CON_CABECERA_FIJA}`}>
         <table className="w-full min-w-[600px] text-sm">
-          <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+          <thead className={`${CABECERA_FIJA} text-left text-xs text-muted-foreground`}>
             <tr>
               <th className="px-2 py-2 font-medium">Proveedor</th>
               <th className="px-2 py-2 font-medium">Documento</th>

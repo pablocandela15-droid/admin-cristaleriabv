@@ -7,6 +7,7 @@ import { confirmar } from "@/components/ui/confirmar";
 import { previstoSeriesFactusol, quitarTandaSeriesFactusol, readmitirSeriesFactusol, useRefrescarVentas, useSeriesFactusol } from "@/hooks/useVentas";
 import { avisarActividadVentas } from "@/lib/candadoVentas";
 import { miles, nombreSeries, quitarSeriesPorTandas, textosDeQuitar } from "@/lib/ventas/quitarSeries";
+import { ALTO_TABLA_CON_CABECERA_FIJA, CABECERA_FIJA } from "@/components/ui/table";
 
 // ---------------------------------------------------------------------------
 // Series de Factusol que hay en el panel (en Factusol cada documento lleva una: 1-000123, 9-000045…) y botón para
@@ -82,8 +83,9 @@ export function SeriesFactusol() {
       </div>
 
       {data.series.length > 0 && (
+        <div className={`overflow-auto ${ALTO_TABLA_CON_CABECERA_FIJA}`}>
         <table className="w-full text-sm">
-          <thead className="text-left text-xs text-muted-foreground">
+          <thead className={`${CABECERA_FIJA} text-left text-xs text-muted-foreground`}>
             <tr>
               <th className="py-1 pr-2 font-medium sm:pr-3">Serie</th>
               <th className="py-1 pr-2 text-right font-medium sm:pr-3"><abbr className="no-underline sm:hidden" title="Presupuestos">Pres.</abbr><span className="hidden sm:inline">Presupuestos</span></th>
@@ -113,6 +115,7 @@ export function SeriesFactusol() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
 
       {data.puede_quitar && data.series.length > 0 && (

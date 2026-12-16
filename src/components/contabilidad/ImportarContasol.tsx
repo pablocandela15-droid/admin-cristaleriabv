@@ -10,6 +10,7 @@ import {
   type DatosContasol, type ResultadoContasol,
 } from "@/lib/contabilidad/contasol";
 import { leerTablasMdb } from "@/lib/ventas/leerMdb";
+import { ALTO_TABLA_CON_CABECERA_FIJA, CABECERA_FIJA } from "@/components/ui/table";
 
 // ---------------------------------------------------------------------------
 // Traer la contabilidad de ContaSOL. Se elige la carpeta de ContaSOL entera (o una copia: el panel coge de ella solo
@@ -179,9 +180,9 @@ export function ImportarContasol({ puedeEditar }: { puedeEditar: boolean }) {
       {fallos.length > 0 && <ul className="space-y-1 text-sm text-destructive">{fallos.map((f) => <li key={f}>{f}</li>)}</ul>}
 
       {leidos.length > 0 && fase.tipo !== "hecho" && (
-        <div>
+        <div className={`overflow-auto ${ALTO_TABLA_CON_CABECERA_FIJA}`}>
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground">
+            <thead className={`${CABECERA_FIJA} text-left text-xs text-muted-foreground`}>
               <tr>
                 <th className="py-1 pr-2 font-medium sm:pr-3"><span className="sm:hidden">Año</span><span className="hidden sm:inline">Ejercicio</span></th>
                 <th className="hidden py-1 pr-3 font-medium sm:table-cell">Fichero</th>

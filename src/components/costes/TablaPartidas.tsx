@@ -43,7 +43,7 @@ export function TablaPartidas({
   return (
     <div className="rounded-md border">
       <Table data-testid="tabla-partidas">
-        <TableHeader className="sticky top-0 z-10 bg-card">
+        <TableHeader>
           <TableRow>
             <TableHead scope="col">{etiquetaPartida}</TableHead>
             <TableHead scope="col" className="whitespace-nowrap text-right">
