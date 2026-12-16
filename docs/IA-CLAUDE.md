@@ -21,6 +21,7 @@ El reparto está en un único sitio: `supabase/functions/_shared/ia/modelos.ts` 
 | `rrss-ia`, `newsletter-ia` | Redactar publicaciones y newsletters | Sonnet 5.5 | gpt-4.1-mini |
 | `analizar-peticion` | Analizar los tickets | Sonnet 5.5 | gpt-4.1-mini |
 | `visitas-ia` | Mensajes de las visitas | Sonnet 5.5 | gpt-5.4-mini |
+| `conta-cuentas-ia` | ContaGlass › Traer facturas: cuentas contables de cada factura | Sonnet 5.5 | gpt-5.4-mini |
 
 Haiku 5.5 es el barato y rápido (tareas mecánicas con mucho volumen). Sonnet 5.5 conversa y redacta mejor (poco volumen, se nota la calidad). Para cambiar una función concreta sin tocar código: *Super Admin › Servicios › Modelos*, que sigue mandando sobre el reparto.
 

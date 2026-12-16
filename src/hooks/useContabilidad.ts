@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import {
   CONFIG_CONTA_POR_DEFECTO, type ApunteConta, type AsientoConta, type AsientoEntrada, type ConfigConta, type CuentaConta, type EjercicioConta, type FilaBalance,
-  type LibroIva, type Mayor, type RegistroIva, type ResultadoTraspaso, type ResumenConta,
+  type FacturaAContabilizar, type FacturaPendiente, type LibroIva, type Mayor, type RegistroIva, type ResultadoContabilizar, type ResultadoTraspaso,
+  type ResumenConta, type TipoPendiente,
 } from "@/lib/contabilidad/tipos";
 import type { ResultadoContasol } from "@/lib/contabilidad/contasol";
 import { errorDeEnvio, mensajeErrorImportacion } from "@/lib/importarPorTandas";
@@ -403,6 +404,64 @@ export function useTraspasados(documentos: string[]) {
       if (error) return {};
       return Object.fromEntries(((data ?? []) as Traspasado[]).map((t) => [t.documento_id, t]));
     },
+  });
+}
+
+// ─── «Traer facturas»: lista de pendientes, cuentas propuestas por la IA y contabilizar ─
+export const MAX_FACTURAS_IA = 40;
+
+/** Facturas sin asiento de unas fechas (recibidas de proveedor o emitidas de FactuGlass) con sus cuentas propuestas. */
+export function useFacturasPendientes(f: { tipo: TipoPendiente; desde: string; hasta: string; importadas: boolean; activo: boolean }) {
+  return useQuery({
+    queryKey: [...CLAVE_CONTA, "pendientes", f.tipo, f.desde, f.hasta, f.importadas],
+    enabled: f.activo && !!f.desde && !!f.hasta && f.desde <= f.hasta,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<FacturaPendiente[]> => {
+      const { data, error } = await sb.rpc("conta_facturas_pendientes", { p_desde: f.desde, p_hasta: f.hasta, p_tipo: f.tipo, p_importadas: f.importadas });
+      if (error) {
+        if (sinMigracion(error)) throw new Error("Falta preparar la base de datos para «Traer facturas» (migración 20261216201000_conta_traer_facturas).");
+        throw new Error(mensajeErrorConta(error));
+      }
+      return ((data ?? []) as FacturaPendiente[]).map((x) => num(x, ["base", "iva", "retencion", "total"]));
+    },
+  });
+}
+
+/** Pide a la IA (Edge Function conta-cuentas-ia) las cuentas de unas facturas, en tandas de 40. Devuelve cuántas propuso. */
+export function useProponerCuentasIA() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { tipo: "recibida" | "emitida"; ids: string[] }): Promise<number> => {
+      let propuestas = 0;
+      for (let i = 0; i < p.ids.length; i += MAX_FACTURAS_IA) {
+        const { data, error } = await supabase.functions.invoke("conta-cuentas-ia", { body: { tipo: p.tipo, ids: p.ids.slice(i, i + MAX_FACTURAS_IA) } });
+        if (error) {
+          let mensaje = error.message;
+          try {
+            const cuerpo = await (error as { context?: Response }).context?.json();
+            if (cuerpo?.error) mensaje = cuerpo.error;
+          } catch { /* sin cuerpo */ }
+          throw new Error(/Failed to send|not found|404/i.test(mensaje) ? "La función de IA de ContaGlass aún no está publicada." : mensaje);
+        }
+        if (data?.ok === false) throw new Error(data.error ?? "La IA no ha podido proponer cuentas.");
+        propuestas += Array.isArray(data?.propuestas) ? data.propuestas.length : 0;
+      }
+      return propuestas;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...CLAVE_CONTA, "pendientes"] }),
+  });
+}
+
+export function useContabilizarFacturas() {
+  const refrescar = useRefrescarConta();
+  return useMutation({
+    mutationFn: async (lista: FacturaAContabilizar[]): Promise<ResultadoContabilizar> => {
+      const { data, error } = await sb.rpc("conta_contabilizar_facturas", { p_lista: lista });
+      lanzar(error);
+      const r = (data ?? {}) as Partial<ResultadoContabilizar>;
+      return { facturas: Number(r.facturas ?? 0), omitidos: r.omitidos ?? [] };
+    },
+    onSuccess: refrescar,
   });
 }
 

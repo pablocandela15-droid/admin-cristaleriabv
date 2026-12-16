@@ -50,6 +50,8 @@ export const MODELO_CLAUDE_POR_FUNCION: Readonly<Record<string, string>> = {
   "newsletter-ia": CLAUDE_SONNET,
   "analizar-peticion": CLAUDE_SONNET,
   "visitas-ia": CLAUDE_SONNET,
+  // Contabilidad: elegir la cuenta de cada factura (poco volumen, se nota el criterio)
+  "conta-cuentas-ia": CLAUDE_SONNET,
 };
 
 export interface AjustesIA {
@@ -77,6 +79,7 @@ export const AJUSTES_IA_POR_FUNCION: Readonly<Record<string, AjustesIA>> = {
   "newsletter-ia": { esfuerzo: "medium" },
   "analizar-peticion": { esfuerzo: "medium" },
   "visitas-ia": { esfuerzo: "low" },
+  "conta-cuentas-ia": { esfuerzo: "low" },
 };
 
 export function modeloClaudeDe(funcion: string): string | null {

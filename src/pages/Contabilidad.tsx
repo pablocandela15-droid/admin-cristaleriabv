@@ -21,9 +21,10 @@ import { CONFIG_CONTA_POR_DEFECTO } from "@/lib/contabilidad/tipos";
 
 // ---------------------------------------------------------------------------
 // ContaGlass (/contabilidad): la contabilidad del panel, lo que antes se hacía en ContaSOL. Pestañas: «Diario» (los
-// asientos; «Traer de FactuGlass» pasa las facturas emitidas y sus cobros), «Plan de cuentas», «Mayor», «Informes»
-// (diario y extracto de movimientos, sumas y saldos, saldos mensuales, asientos descuadrados, pérdidas y ganancias y
-// balance de situación, como en ContaSOL; `?informe=<clave>`), «IVA» (libros de facturas emitidas y recibidas) y «Ajustes» (enlace con FactuGlass, ejercicios e importar
+// asientos; «Traer facturas» lista las facturas recibidas y emitidas por contabilizar, con sus cuentas (aprendidas o
+// propuestas por la IA), y pasa los cobros), «Plan de cuentas», «Mayor», «Informes» (diario y extracto de movimientos,
+// sumas y saldos, saldos mensuales, asientos descuadrados, pérdidas y ganancias y balance de situación, como en
+// ContaSOL; `?informe=<clave>`), «IVA» (libros de facturas emitidas y recibidas) y «Ajustes» (enlace con FactuGlass, ejercicios e importar
 // de ContaSOL). Sección de permisos «contabilidad»: «Ver» consulta; «Editar» cambia. `?asiento=<uuid>` abre ese
 // asiento. Estructura de ContaSOL y decisiones: docs/CONTAGLASS-CONTASOL.md.
 // ---------------------------------------------------------------------------
