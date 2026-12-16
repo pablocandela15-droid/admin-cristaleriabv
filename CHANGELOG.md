@@ -2,6 +2,13 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.53.0] - 2026-12-16
+
+Objetivo: FactuGlass: el código automático de los clientes nuevos es de la serie 9XXXX
+
+### Añadido
+- Ventas: el código automático de un cliente nuevo es de la serie 9XXXX ([59947fa](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/59947fa69ba39a402075efbe69d4cf331f18e0be))
+
 ## [1.52.0] - 2026-12-15
 
 Objetivo: FactuGlass: facturas editables, alta de clientes con códigos automáticos, código de cliente en PDF y listas, e informes de extracto de cobros
