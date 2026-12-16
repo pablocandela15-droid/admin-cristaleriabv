@@ -23,6 +23,7 @@ import { type ServicioContratado, formatearEur } from "@/lib/servicios";
 import { cn } from "@/lib/utils";
 import { Bloque } from "./Bloque";
 import { csvInformeServicios } from "./generarInformeServicios";
+import { ALTO_TABLA_CON_CABECERA_FIJA, CABECERA_FIJA } from "@/components/ui/table";
 
 /** Cuántos meses se pueden elegir (las lecturas se guardan 400 días). */
 export const MESES_INFORME = 12;
@@ -182,10 +183,10 @@ export function InformeMensual({ servicios, eurPorUsd, onMeterCoste, hoy: hoyPro
           </ul>
 
           {/* Desde sm: tabla. */}
-          <div className="hidden min-w-0 overflow-x-auto rounded-md border sm:block">
+          <div className={`hidden min-w-0 overflow-auto rounded-md border sm:block ${ALTO_TABLA_CON_CABECERA_FIJA}`}>
             <table className="w-full min-w-[36rem] text-sm">
               <caption className="sr-only">Gasto por servicio en {textoMes(informe.mes)}</caption>
-              <thead className="bg-muted/50 text-xs text-muted-foreground">
+              <thead className={`${CABECERA_FIJA} text-xs text-muted-foreground`}>
                 <tr>
                   <th scope="col" className="px-3 py-2 text-left font-medium">Servicio</th>
                   <th scope="col" className="px-3 py-2 text-right font-medium">Cuota</th>

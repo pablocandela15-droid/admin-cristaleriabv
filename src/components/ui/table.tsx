@@ -2,11 +2,32 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    // Contenedor con scroll propio (horizontal y vertical): una tabla ancha nunca ensancha la página.
+/**
+ * Alto máximo del contenedor de una tabla: lo que queda de pantalla bajo la cabecera del panel (la barra de arriba en
+ * el móvil). Con él, una tabla larga hace scroll por dentro y su fila de títulos se queda fija arriba, como en ContaSOL.
+ * Las tablas cortas no lo notan.
+ */
+export const ALTO_TABLA_CON_CABECERA_FIJA =
+  "max-h-[calc(100dvh-5.5rem-env(safe-area-inset-top))] lg:max-h-[calc(100dvh-2rem)]";
+
+/**
+ * Fila de títulos fija: se pega arriba del contenedor de la tabla al hacer scroll. Fondo opaco para que las filas no se
+ * transparenten por debajo y la raya de abajo con sombra, porque con `border-collapse` el borde no viaja con la fila.
+ */
+export const CABECERA_FIJA =
+  "sticky top-0 z-10 bg-muted [&_th]:shadow-[inset_0_-1px_0_hsl(var(--border))] [&_tr]:hover:bg-transparent";
+
+type TableProps = React.HTMLAttributes<HTMLTableElement> & {
+  /** Clases extra del contenedor con scroll (por ejemplo, otro alto máximo dentro de un diálogo). */
+  contenedorClassName?: string;
+};
+
+const Table = React.forwardRef<HTMLTableElement, TableProps>(
+  ({ className, contenedorClassName, ...props }, ref) => (
+    // Contenedor con scroll propio (horizontal y vertical): una tabla ancha nunca ensancha la página y una larga
+    // no pasa del alto de la pantalla, así la fila de títulos (`TableHeader`) se queda fija al bajar.
     // `overscroll-x-contain` evita que el gesto arrastre la página entera en la tablet.
-    <div className="relative w-full overflow-auto overscroll-x-contain">
+    <div className={cn("relative w-full overflow-auto overscroll-x-contain", ALTO_TABLA_CON_CABECERA_FIJA, contenedorClassName)}>
       <table ref={ref} className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   ),
@@ -14,7 +35,7 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
 Table.displayName = "Table";
 
 const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  ({ className, ...props }, ref) => <thead ref={ref} className={cn("[&_tr]:border-b", className)} {...props} />,
+  ({ className, ...props }, ref) => <thead ref={ref} className={cn("[&_tr]:border-b", CABECERA_FIJA, className)} {...props} />,
 );
 TableHeader.displayName = "TableHeader";
 

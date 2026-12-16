@@ -2,9 +2,11 @@
 //  Ventas: PDF de un presupuesto, un albarán o una factura
 // ----------------------------------------------------------------------------
 //  PDF vectorial con paginación (jsPDF, cargado bajo demanda), con las fuentes
-//  incrustadas: no depende del navegador ni de capturas de pantalla. Va sin
-//  logotipo ni datos de la empresa (ni arriba ni en el pie): arriba a la
-//  izquierda, el cliente. Lleva número y fecha, líneas, bases, tipos y cuotas
+//  incrustadas: no depende del navegador ni de capturas de pantalla. Por
+//  defecto va sin logotipo ni datos de la empresa (ni arriba ni en el pie):
+//  arriba a la izquierda, el cliente. Con `conMembrete` lleva el logotipo y
+//  los datos de la empresa arriba a la izquierda (el cliente pasa a la derecha)
+//  y la razón social, el NIF y el registro mercantil en el pie de cada página. Lleva número y fecha, líneas, bases, tipos y cuotas
 //  de IVA (y recargo de equivalencia), retención, total, vencimientos y la
 //  mención legal cuando va sin IVA o es rectificativa. Un albarán puede salir
 //  sin los precios de las líneas (y entonces sin «Recibí conforme») y/o sin el
@@ -13,7 +15,7 @@
 //  recuadro.
 // ============================================================================
 import type { jsPDF } from "jspdf";
-import { COLORES_MARCA } from "@/config/negocio";
+import { COLORES_MARCA, LOGOTIPO, NEGOCIO } from "@/config/negocio";
 import { cantidad, euros, fechaCorta, importe, sumarDias } from "./calculos";
 import { NOMBRE_TIPO, REGIMENES_IVA, numeroDocumento, type ConfigVentas, type DocumentoVenta, type FormaPago, type LineaVenta } from "./tipos";
 
@@ -32,6 +34,8 @@ export interface DatosPdf {
   ocultarObservaciones?: boolean;
   /** Código de la ficha del cliente: sale en el recuadro del cliente si lo tiene. */
   codigoCliente?: string | number | null;
+  /** Con el logotipo y los datos de la empresa (cabecera y pie). Por defecto, sin ellos. */
+  conMembrete?: boolean;
 }
 
 const IZQ = 15;
@@ -51,6 +55,25 @@ export async function base64(ruta: string): Promise<string> {
   });
 }
 
+/** El logotipo (SVG) pasado a PNG para el PDF. Si el navegador no puede, sale el nombre escrito. */
+async function logotipoPng(): Promise<{ datos: string; ancho: number; alto: number } | null> {
+  try {
+    const img = new Image();
+    img.src = LOGOTIPO.horizontal.src;
+    await img.decode();
+    const escala = 3;
+    const lienzo = document.createElement("canvas");
+    lienzo.width = LOGOTIPO.horizontal.ancho * escala;
+    lienzo.height = LOGOTIPO.horizontal.alto * escala;
+    const ctx = lienzo.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+    return { datos: lienzo.toDataURL("image/png"), ancho: LOGOTIPO.horizontal.ancho, alto: LOGOTIPO.horizontal.alto };
+  } catch {
+    return null;
+  }
+}
+
 export function tituloDocumento(d: Pick<DocumentoVenta, "tipo" | "rectifica_id">): string {
   return d.tipo === "factura" && d.rectifica_id ? "Factura rectificativa" : NOMBRE_TIPO[d.tipo].uno;
 }
@@ -64,10 +87,14 @@ export function nombreArchivo(d: DocumentoVenta): string {
 export const medidas = (l: Pick<LineaVenta, "alto" | "ancho">): string =>
   l.alto && l.ancho ? `${cantidad(l.alto)} × ${cantidad(l.ancho)}` : l.alto ? cantidad(l.alto) : l.ancho ? cantidad(l.ancho) : "";
 
-export async function crearPdfDocumento({ documento: d, lineas, config, formaPago, rectificada, ocultarPrecios = false, ocultarTotal = false, ocultarObservaciones = false, codigoCliente }: DatosPdf): Promise<jsPDF> {
+export async function crearPdfDocumento({ documento: d, lineas, config, formaPago, rectificada, ocultarPrecios = false, ocultarTotal = false, ocultarObservaciones = false, codigoCliente, conMembrete = false }: DatosPdf): Promise<jsPDF> {
   const { jsPDF: JsPDF } = await import("jspdf");
   const doc = new JsPDF({ unit: "mm", format: "a4", compress: true });
-  const [regular, negrita] = await Promise.all([base64("/branding/fonts/DejaVuSans.ttf"), base64("/branding/fonts/DejaVuSans-Bold.ttf")]);
+  const [regular, negrita, logo] = await Promise.all([
+    base64("/branding/fonts/DejaVuSans.ttf"),
+    base64("/branding/fonts/DejaVuSans-Bold.ttf"),
+    conMembrete ? logotipoPng() : Promise.resolve(null),
+  ]);
   doc.addFileToVFS("DejaVuSans.ttf", regular);
   doc.addFont("DejaVuSans.ttf", "Ventas", "normal");
   doc.addFileToVFS("DejaVuSans-Bold.ttf", negrita);
@@ -93,8 +120,35 @@ export async function crearPdfDocumento({ documento: d, lineas, config, formaPag
   const aLaDerecha = (v: string, x: number, py: number, size = 9, bold = false, gris = false) => { fuente(size, bold, gris); doc.text(v, x, py, { align: "right" }); };
   const partir = (v: string, ancho: number, size = 9, bold = false): string[] => { fuente(size, bold); return doc.splitTextToSize(v, ancho) as string[]; };
 
-  // ── Cabecera de cada página (sin logotipo ni datos de la empresa) ────────
-  const cabecera = () => {
+  // ── Datos de la empresa (solo con membrete) ──────────────────────────────
+  const emisor = config.nombre_comercial || config.razon_social || NEGOCIO.nombre;
+  const datosEmisor = [
+    // Con el logotipo, el nombre comercial ya se ve: la razón social va siempre debajo.
+    config.razon_social && (logo || config.razon_social !== emisor) ? config.razon_social : null,
+    config.nif ? `NIF ${config.nif}` : null,
+    config.direccion,
+    [config.cp, config.poblacion, config.provincia && config.provincia !== config.poblacion ? `(${config.provincia})` : null].filter(Boolean).join(" ") || null,
+    config.telefono ? `Tel. ${config.telefono}` : null,
+    [config.email, config.web].filter(Boolean).join(" · ") || null,
+  ].filter((x): x is string => !!x);
+  const pieEmisor = [config.razon_social || emisor, config.nif ? `NIF ${config.nif}` : null, config.registro_mercantil].filter(Boolean).join(" · ");
+
+  // ── Cabecera de cada página (con membrete, el logotipo; en la primera, además los datos) ──
+  const cabecera = (primera = false) => {
+    let ye = 36;
+    if (conMembrete) {
+      ye = 16;
+      if (logo) {
+        const alto = 20;
+        doc.addImage(logo.datos, "PNG", IZQ, 8, (alto * logo.ancho) / logo.alto, alto);
+        ye = 33;
+      } else {
+        texto(emisor, IZQ, ye, 13, true);
+        ye += 5.5;
+      }
+      if (primera) for (const l of datosEmisor) for (const p of partir(l, 88, 8)) { texto(p, IZQ, ye, 8, false, true); ye += 3.8; }
+      ye = Math.max(ye, 36);
+    }
     aLaDerecha(titulo, DER, 16, 15, true);
     aLaDerecha(`N.º ${numero}`, DER, 22.5, 10, true);
     aLaDerecha(`Fecha: ${fechaCorta(d.fecha)}`, DER, 27.5, 9);
@@ -104,13 +158,13 @@ export async function crearPdfDocumento({ documento: d, lineas, config, formaPag
       doc.setTextColor(232, 232, 232);
       doc.text("BORRADOR", 105, 170, { align: "center", angle: 35 });
     }
-    return 36;
+    return ye;
   };
 
-  // ── Primera página: el cliente, arriba a la izquierda ──────────────────────
-  cabecera();
-  const xCli = IZQ;
-  const anchoCli = 100;
+  // ── Primera página: el cliente, arriba a la izquierda (a la derecha, con membrete) ──
+  const finEmisor = cabecera(true);
+  const xCli = conMembrete ? 110 : IZQ;
+  const anchoCli = conMembrete ? DER - 110 : 100;
   const codigoCli = codigoCliente == null ? "" : String(codigoCliente).trim();
   const cliente = [
     codigoCli ? `Código de cliente: ${codigoCli}` : null,
@@ -121,7 +175,7 @@ export async function crearPdfDocumento({ documento: d, lineas, config, formaPag
   ].filter((x): x is string => !!x);
   const nombreCli = partir(d.cliente_nombre, anchoCli - 8, 10, true);
   const altoCli = 9 + nombreCli.length * 4.6 + cliente.reduce((t, l) => t + partir(l, anchoCli - 8, 8.5).length * 4, 0) + 2;
-  const yCli = 10;
+  const yCli = conMembrete ? 37 : 10;
   doc.setDrawColor(200, 208, 216);
   doc.setFillColor(247, 249, 251);
   doc.roundedRect(xCli, yCli, anchoCli, altoCli, 1.5, 1.5, "FD");
@@ -129,7 +183,7 @@ export async function crearPdfDocumento({ documento: d, lineas, config, formaPag
   let yc = yCli + 10;
   for (const l of nombreCli) { texto(l, xCli + 4, yc, 10, true); yc += 4.6; }
   for (const l of cliente) for (const p of partir(l, anchoCli - 8, 8.5)) { texto(p, xCli + 4, yc, 8.5); yc += 4; }
-  y = Math.max(39, yCli + altoCli + 6);
+  y = Math.max(39, finEmisor + 4, yCli + altoCli + 6);
   if (d.referencia) { texto(`Referencia: ${d.referencia}`, IZQ, y, 9); y += 6; }
 
   // ── Líneas ─────────────────────────────────────────────────────────────────
@@ -289,9 +343,10 @@ export async function crearPdfDocumento({ documento: d, lineas, config, formaPag
     doc.setPage(i);
     doc.setDrawColor(210, 216, 222);
     doc.line(IZQ, 282, DER, 282);
+    if (conMembrete && pieEmisor) texto(pieEmisor.slice(0, 150), IZQ, 286.5, 6.5, false, true);
     aLaDerecha(`${titulo.charAt(0)}${titulo.slice(1).toLowerCase()} ${numero} · Página ${i} de ${paginas}`, DER, 290.5, 6.5, false, true);
   }
-  doc.setProperties({ title: `${tituloDocumento(d)} ${numero}` });
+  doc.setProperties({ title: `${tituloDocumento(d)} ${numero}`, ...(conMembrete ? { author: config.razon_social || emisor } : {}) });
   return doc;
 }
 

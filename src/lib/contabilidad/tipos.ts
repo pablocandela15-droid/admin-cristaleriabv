@@ -28,6 +28,13 @@ export interface ConfigConta {
   texto_factura: string;
   texto_cobro: string;
   concepto_con_nombre: boolean;
+  // Facturas recibidas (migración 20261216201000_conta_traer_facturas). Opcionales: sin ella no vienen.
+  raiz_proveedores?: string;
+  raiz_acreedores?: string;
+  cuenta_compras?: string;
+  cuenta_iva_soportado?: string;
+  cuenta_retenciones_practicadas?: string;
+  texto_factura_recibida?: string;
 }
 
 export const CONFIG_CONTA_POR_DEFECTO: ConfigConta = {
@@ -64,7 +71,7 @@ export const TIPOS_ASIENTO: { valor: TipoAsiento; etiqueta: string }[] = [
   { valor: "normal", etiqueta: "Normal" }, { valor: "apertura", etiqueta: "Apertura" },
   { valor: "regularizacion", etiqueta: "Regularización" }, { valor: "cierre", etiqueta: "Cierre" },
 ];
-export type OrigenAsiento = "manual" | "factuglass" | "contasol";
+export type OrigenAsiento = "manual" | "factuglass" | "contasol" | "facturas";
 
 export interface AsientoConta {
   id: string;
@@ -167,4 +174,51 @@ export interface Mayor { saldo_anterior: number; apuntes: ApunteMayor[] }
 export interface OmitidoTraspaso { tipo: string; documento: string; motivo: string }
 export interface ResultadoTraspaso { facturas: number; cobros: number; omitidos: OmitidoTraspaso[] }
 
-export const ORIGEN_ASIENTO: Record<OrigenAsiento, string> = { manual: "A mano", factuglass: "FactuGlass", contasol: "ContaSOL" };
+export const ORIGEN_ASIENTO: Record<OrigenAsiento, string> = { manual: "A mano", factuglass: "FactuGlass", contasol: "ContaSOL", facturas: "Facturas de proveedor" };
+
+// ─── «Traer facturas» (migración 20261216201000_conta_traer_facturas) ───────
+export type TipoPendiente = "recibidas" | "emitidas";
+/** De dónde sale la cuenta propuesta: la usada la última vez, la más usada antes, la de la IA o la de Ajustes. */
+export type OrigenPropuesta = "aprendida" | "historial" | "ia" | "ajustes";
+export const ORIGEN_PROPUESTA: Record<OrigenPropuesta, string> = { aprendida: "Aprendida", historial: "Historial", ia: "IA", ajustes: "Ajustes" };
+
+export interface FacturaPendiente {
+  /** id de la factura: número (recibidas) o uuid (emitidas), en texto. */
+  id: string;
+  fecha: string;
+  numero: string;
+  tercero: string;
+  nif: string | null;
+  base: number;
+  iva: number;
+  retencion: number;
+  total: number;
+  verificada: boolean;
+  /** Recibidas: ya está en el libro de IVA soportado (llegó de ContaSOL con el mismo número y NIF). */
+  ya_contabilizada: boolean;
+  importada?: boolean;
+  /** La cuenta del proveedor o cliente, si ya tiene; si no, se crea con raiz_tercero al contabilizar. */
+  cuenta_tercero: string | null;
+  cuenta_tercero_nombre: string | null;
+  tercero_nuevo: boolean;
+  raiz_tercero: string;
+  /** Recibidas: cuenta de gasto (6xx) o inmovilizado (2xx). */
+  cuenta_gasto?: string | null;
+  cuenta_gasto_nombre?: string | null;
+  /** Emitidas: cuenta de ventas (7xx); null = las de Ajustes. */
+  cuenta_ventas?: string | null;
+  cuenta_ventas_nombre?: string | null;
+  origen_propuesta: OrigenPropuesta;
+  motivo: string;
+  resumen: string | null;
+}
+
+export interface FacturaAContabilizar {
+  tipo: "recibida" | "emitida";
+  id: string;
+  cuenta_tercero?: string | null;
+  cuenta_gasto?: string | null;
+  cuenta_ventas?: string | null;
+}
+
+export interface ResultadoContabilizar { facturas: number; omitidos: { tipo: string; documento: string; motivo: string }[] }

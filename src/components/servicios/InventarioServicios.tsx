@@ -4,6 +4,7 @@ import type { FilaInventario, Inventario } from "@/lib/costesServicios";
 import { TEXTO_CATEGORIA, formatearEur } from "@/lib/servicios";
 import { cn } from "@/lib/utils";
 import { Bloque } from "./Bloque";
+import { ALTO_TABLA_CON_CABECERA_FIJA, CABECERA_FIJA } from "@/components/ui/table";
 
 interface Props {
   inventario: Inventario;
@@ -100,10 +101,10 @@ export function InventarioServicios({ inventario, onConfirmar }: Props) {
         ))}
       </ul>
 
-      <div className="hidden min-w-0 overflow-x-auto rounded-md border md:block">
+      <div className={`hidden min-w-0 overflow-auto rounded-md border md:block ${ALTO_TABLA_CON_CABECERA_FIJA}`}>
         <table className="w-full min-w-[44rem] text-sm">
           <caption className="sr-only">Servicios contratados: para qué, plan y precio fijo</caption>
-          <thead className="bg-muted/50 text-xs text-muted-foreground">
+          <thead className={`${CABECERA_FIJA} text-xs text-muted-foreground`}>
             <tr>
               <th scope="col" className="px-3 py-2 text-left font-medium">Servicio</th>
               <th scope="col" className="px-3 py-2 text-left font-medium">Para qué</th>

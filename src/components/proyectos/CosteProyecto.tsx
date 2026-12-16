@@ -8,6 +8,7 @@ import { euros, porcentaje, precioViaje, redondear, resumenCostes, veces } from 
 import { CATEGORIAS_MO, CONFIG_POR_DEFECTO, etiquetaMo, type CategoriaMo, type Proyecto } from "@/lib/proyectos/tipos";
 import { cn } from "@/lib/utils";
 import { Selector, leerNumero, tono } from "./comunes";
+import { ALTO_TABLA_CON_CABECERA_FIJA, CABECERA_FIJA } from "@/components/ui/table";
 
 const hoy = () => new Date().toISOString().slice(0, 10);
 
@@ -56,9 +57,9 @@ export function CosteProyecto({ proyecto: p, puedeEditar }: { proyecto: Proyecto
 
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto rounded-md border">
+      <div className={`overflow-auto rounded-md border ${ALTO_TABLA_CON_CABECERA_FIJA}`}>
         <table className="w-full min-w-[560px] text-sm">
-          <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+          <thead className={`${CABECERA_FIJA} text-left text-xs text-muted-foreground`}>
             <tr>
               <th className="px-2 py-2 font-medium">Concepto (sin IVA)</th>
               <th className="px-2 py-2 text-right font-medium">Previsto</th>

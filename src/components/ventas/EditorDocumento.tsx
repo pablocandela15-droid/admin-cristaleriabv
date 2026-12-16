@@ -24,6 +24,7 @@ import { DialogoClienteVentas } from "./ClientesVentas";
 import { CobrosDocumento } from "./CobrosDocumento";
 import { EnlaceContaGlass } from "./EnlaceContaGlass";
 import { BuscadorConLista, EtiquetaCobro, EtiquetaEstado, Etiqueta } from "./comunes";
+import { CABECERA_FIJA } from "@/components/ui/table";
 
 // ---------------------------------------------------------------------------
 // Ficha de un presupuesto, un albarán o una factura: cliente, líneas con sus totales al momento, cobros y lo que se
@@ -130,6 +131,8 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
   const [pdfSinPrecios, setPdfSinPrecios] = useState(false);
   const [pdfSinTotal, setPdfSinTotal] = useState(false);
   const [pdfSinObservaciones, setPdfSinObservaciones] = useState(false);
+  // Presupuestos: logotipo y datos de la empresa en el PDF, apagado por defecto.
+  const [pdfConMembrete, setPdfConMembrete] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   /** Texto del motivo mientras se pregunta para rectificar; null = no se está preguntando. */
   const [motivo, setMotivo] = useState<string | null>(null);
@@ -294,7 +297,7 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
     if (!d || !completo) return;
     if (sucio) { toast.error("Guarda los cambios antes de sacar el PDF."); return; }
     const datos = { documento: d, lineas: completo.lineas, config, formaPago: formas.find((x) => x.id === d.forma_pago_id) ?? null, rectificada: completo.rectificada,
-      codigoCliente: tipo === "presupuesto" ? null : completo.clienteCodigo, ocultarObservaciones: tipo !== "presupuesto" && pdfSinObservaciones, ...(tipo === "albaran" ? { ocultarPrecios: pdfSinPrecios, ocultarTotal: pdfSinTotal } : {}) };
+      codigoCliente: tipo === "presupuesto" ? null : completo.clienteCodigo, ocultarObservaciones: tipo !== "presupuesto" && pdfSinObservaciones, conMembrete: tipo === "presupuesto" && pdfConMembrete, ...(tipo === "albaran" ? { ocultarPrecios: pdfSinPrecios, ocultarTotal: pdfSinTotal } : {}) };
     await (descargar ? descargarPdfDocumento(datos) : abrirPdfDocumento(datos));
     anotarExportacionVentas(`FactuGlass: ${nombreArchivo(d)} (${descargar ? "descargado" : "abierto"})`);
   });
@@ -493,7 +496,7 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
                 {/* Con menos de 1024 px cada línea es una ficha (campos apilados, sin scroll horizontal); desde ahí, una tabla. */}
                 <div className="rounded-md border">
                   <table className="block w-full text-sm lg:table">
-                    <thead className="hidden bg-muted/50 text-xs text-muted-foreground lg:table-header-group">
+                    <thead className={`hidden text-xs text-muted-foreground lg:table-header-group ${CABECERA_FIJA}`}>
                       <tr>
                         <th className="w-24 px-2 py-1.5 text-left font-medium">Código</th>
                         <th className="px-2 py-1.5 text-left font-medium">Descripción</th>
@@ -624,6 +627,17 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
 
               {/* ── Enlace con ContaGlass ── */}
               {d && tipo === "factura" && d.estado === "emitida" && completo && <EnlaceContaGlass documento={d} />}
+
+              {/* ── Opción del PDF de presupuestos ── */}
+              {d && tipo === "presupuesto" && (
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
+                  <span className="font-medium">En el PDF:</span>
+                  <label className="flex items-center gap-2">
+                    <Switch checked={pdfConMembrete} onCheckedChange={setPdfConMembrete} aria-label="Mostrar el logotipo y los datos de la empresa en el PDF" />
+                    Logotipo y datos de la empresa
+                  </label>
+                </div>
+              )}
 
               {/* ── Opciones del PDF de albaranes y facturas ── */}
               {d && tipo !== "presupuesto" && (

@@ -23,6 +23,15 @@ const CUENTAS: { clave: keyof ConfigConta; etiqueta: string; ayuda?: string; opc
   { clave: "cuenta_banco", etiqueta: "Banco (el resto de cobros)", ayuda: "Cada forma de pago de FactuGlass puede llevar su propia cuenta." },
 ];
 
+// Facturas recibidas de proveedor («Traer facturas»): solo si la base ya las tiene (migración 20261216200000).
+const CUENTAS_COMPRAS: { clave: keyof ConfigConta; etiqueta: string; ayuda?: string }[] = [
+  { clave: "raiz_proveedores", etiqueta: "Raíz de las cuentas de proveedores", ayuda: "Un proveedor nuevo es esta raíz más el siguiente número libre: 40000001." },
+  { clave: "raiz_acreedores", etiqueta: "Raíz de las cuentas de acreedores", ayuda: "Para quien presta servicios (gestoría, luz, teléfono…)." },
+  { clave: "cuenta_compras", etiqueta: "Gasto si no hay otra propuesta", ayuda: "Compras de mercaderías. La lista propone antes la usada con el proveedor o la de la IA." },
+  { clave: "cuenta_iva_soportado", etiqueta: "IVA soportado" },
+  { clave: "cuenta_retenciones_practicadas", etiqueta: "Retenciones que practicamos", ayuda: "IRPF de profesionales (4751)." },
+];
+
 type Form = Record<keyof ConfigConta, string>;
 const aForm = (c: ConfigConta): Form => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v == null ? "" : String(v)])) as Form;
 
@@ -38,6 +47,7 @@ export function AjustesConta({ config, ejercicios, puedeEditar }: { config: Conf
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando llega una configuración distinta de la base
   }, [JSON.stringify(config)]);
   const sucio = JSON.stringify(f) !== inicial;
+  const conCompras = config.raiz_proveedores !== undefined;
 
   async function guardarAjustes() {
     const digitos = Math.round(Number(f.digitos));
@@ -51,6 +61,16 @@ export function AjustesConta({ config, ejercicios, puedeEditar }: { config: Conf
       if (!v && !c.opcional) return toast.error(`Falta la cuenta de «${c.etiqueta}».`);
       if (v && (v.length < 3 || v.length > digitos)) return toast.error(`La cuenta de «${c.etiqueta}» tiene que tener entre 3 y ${digitos} dígitos.`);
       cambios[c.clave] = v || null;
+    }
+    if (conCompras) {
+      for (const c of CUENTAS_COMPRAS) {
+        const v = (f[c.clave] ?? "").replace(/\D/g, "");
+        const raiz = c.clave.startsWith("raiz_");
+        if (!v) return toast.error(`Falta la cuenta de «${c.etiqueta}».`);
+        if (v.length < 3 || v.length > (raiz ? 4 : digitos)) return toast.error(`La cuenta de «${c.etiqueta}» tiene que tener entre 3 y ${raiz ? 4 : digitos} dígitos.`);
+        cambios[c.clave] = v;
+      }
+      cambios.texto_factura_recibida = (f.texto_factura_recibida ?? "").trim();
     }
     try {
       await guardar.mutateAsync(cambios as Partial<ConfigConta>);
@@ -66,7 +86,7 @@ export function AjustesConta({ config, ejercicios, puedeEditar }: { config: Conf
         <div>
           <h3 className="font-medium">Enlace con FactuGlass</h3>
           <p className="text-sm text-muted-foreground">
-            Con qué cuentas pasan a la contabilidad las facturas emitidas y los cobros de FactuGlass («Traer de FactuGlass» en el Diario, o «Pasar a ContaGlass» en cada factura).
+            Con qué cuentas pasan a la contabilidad las facturas emitidas y los cobros de FactuGlass («Traer facturas» en el Diario, o «Pasar a ContaGlass» en cada factura).
             Se pueden escribir cortas: «700» es la cuenta 700 completada con ceros.
           </p>
         </div>
@@ -94,6 +114,28 @@ export function AjustesConta({ config, ejercicios, puedeEditar }: { config: Conf
           <label className="flex items-center gap-2"><input type="checkbox" disabled={!puedeEditar} checked={f.concepto_con_nombre === "true"} onChange={(e) => setF((x) => ({ ...x, concepto_con_nombre: String(e.target.checked) }))} />Añadir el nombre del cliente al concepto</label>
         </div>
       </section>
+
+      {conCompras && (
+        <section className="space-y-3 rounded-md border p-3 sm:p-4">
+          <div>
+            <h3 className="font-medium">Facturas de proveedor</h3>
+            <p className="text-sm text-muted-foreground">
+              Con qué cuentas pasan a la contabilidad las facturas recibidas («Traer facturas» en el Diario). La cuenta de gasto de cada factura sale de lo usado antes con
+              ese proveedor o de la IA; estas son las de partida.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {CUENTAS_COMPRAS.map((c) => (
+              <Campo key={c.clave} id={`ac-${c.clave}`} etiqueta={c.etiqueta} ayuda={c.ayuda}>
+                <Input id={`ac-${c.clave}`} inputMode="numeric" maxLength={12} disabled={!puedeEditar} value={f[c.clave] ?? ""} onChange={(e) => setF((x) => ({ ...x, [c.clave]: e.target.value.replace(/\D/g, "") }))} />
+              </Campo>
+            ))}
+            <Campo id="ac-tfrec" etiqueta="Concepto del asiento de una factura recibida">
+              <Input id="ac-tfrec" maxLength={40} disabled={!puedeEditar} value={f.texto_factura_recibida ?? ""} onChange={(e) => setF((x) => ({ ...x, texto_factura_recibida: e.target.value }))} />
+            </Campo>
+          </div>
+        </section>
+      )}
 
       <section className="space-y-3 rounded-md border p-3 sm:p-4">
         <h3 className="font-medium">Cuentas</h3>

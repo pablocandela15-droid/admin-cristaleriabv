@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { tono } from "./comunes";
 import { DialogoLinea } from "./DialogoLinea";
 import { confirmar } from "@/components/ui/confirmar";
+import { ALTO_TABLA_CON_CABECERA_FIJA, CABECERA_FIJA } from "@/components/ui/table";
 
 const conIva = (n: number, iva: number) => Math.round(n * (1 + iva / 100) * 100) / 100;
 
@@ -56,9 +57,9 @@ export function PresupuestoProyecto({ proyecto: p, cliente, puedeEditar }: { pro
       {isLoading ? <p className="text-sm text-muted-foreground">Cargando…</p> : lineas.length === 0 ? (
         <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">Todavía no hay partes. Empieza por el material del proveedor elegido.</p>
       ) : (
-        <div className="overflow-x-auto rounded-md border">
+        <div className={`overflow-auto rounded-md border ${ALTO_TABLA_CON_CABECERA_FIJA}`}>
           <table className="w-full min-w-[720px] text-sm">
-            <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+            <thead className={`${CABECERA_FIJA} text-left text-xs text-muted-foreground`}>
               <tr>
                 <th className="px-2 py-2 font-medium">Parte</th>
                 <th className="px-2 py-2 font-medium">Descripción</th>
