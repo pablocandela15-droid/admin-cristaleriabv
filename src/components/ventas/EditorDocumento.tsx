@@ -24,6 +24,7 @@ import { DialogoClienteVentas } from "./ClientesVentas";
 import { CobrosDocumento } from "./CobrosDocumento";
 import { EnlaceContaGlass } from "./EnlaceContaGlass";
 import { BuscadorConLista, EtiquetaCobro, EtiquetaEstado, Etiqueta } from "./comunes";
+import { CABECERA_FIJA } from "@/components/ui/table";
 
 // ---------------------------------------------------------------------------
 // Ficha de un presupuesto, un albarán o una factura: cliente, líneas con sus totales al momento, cobros y lo que se
@@ -495,7 +496,7 @@ export function EditorDocumento({ id, tipoNuevo, puedeEditar, onCerrar, onAbrir 
                 {/* Con menos de 1024 px cada línea es una ficha (campos apilados, sin scroll horizontal); desde ahí, una tabla. */}
                 <div className="rounded-md border">
                   <table className="block w-full text-sm lg:table">
-                    <thead className="hidden bg-muted/50 text-xs text-muted-foreground lg:table-header-group">
+                    <thead className={`hidden text-xs text-muted-foreground lg:table-header-group ${CABECERA_FIJA}`}>
                       <tr>
                         <th className="w-24 px-2 py-1.5 text-left font-medium">Código</th>
                         <th className="px-2 py-1.5 text-left font-medium">Descripción</th>

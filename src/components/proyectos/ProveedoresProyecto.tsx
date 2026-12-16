@@ -10,6 +10,7 @@ import { etiquetaPartida, type PresupuestoProveedor, type Proyecto } from "@/lib
 import { cn } from "@/lib/utils";
 import { DialogoPresupuestoProveedor } from "./DialogoPresupuestoProveedor";
 import { confirmar } from "@/components/ui/confirmar";
+import { ALTO_TABLA_CON_CABECERA_FIJA, CABECERA_FIJA } from "@/components/ui/table";
 
 const fecha = (f: string | null) => (f ? new Date(`${f}T00:00:00`).toLocaleDateString("es-ES") : null);
 
@@ -133,9 +134,9 @@ export function ProveedoresProyecto({ proyecto: p, puedeEditar }: { proyecto: Pr
       {lista.length > 0 && filas.length > 0 && (
         <section aria-label="Comparativa línea a línea" className="space-y-2">
           <h3 className="text-sm font-semibold">Comparativa línea a línea (sin IVA)</h3>
-          <div className="overflow-x-auto rounded-lg border">
+          <div className={`overflow-auto rounded-lg border ${ALTO_TABLA_CON_CABECERA_FIJA}`}>
             <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left">
+              <thead className={`${CABECERA_FIJA} text-left`}>
                 <tr>
                   <th className="px-3 py-2 font-medium">Referencia</th>
                   {lista.map((x) => <th key={x.id} className="px-3 py-2 text-right font-medium">{nombre(x.proveedor_id)}</th>)}
