@@ -161,7 +161,7 @@ export function DialogoClienteVentas({ cliente, nombreInicial, puedeEditar, onCe
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-6">
           <Campo id="cv-codigo" etiqueta="Código" className="sm:col-span-1"
-            ayuda={codigoEditable && sinCodigo ? "Vacío: el siguiente libre." : undefined}>
+            ayuda={codigoEditable && sinCodigo ? "Vacío: el siguiente 9XXXX." : undefined}>
             <Input id="cv-codigo" inputMode="numeric" maxLength={9} disabled={!codigoEditable} value={f.codigo}
               placeholder={codigoEditable && sinCodigo && siguiente ? siguiente : undefined}
               onChange={(e) => set("codigo")(e.target.value.replace(/\D/g, ""))} />
