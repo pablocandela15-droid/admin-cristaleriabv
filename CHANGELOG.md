@@ -2,6 +2,19 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.54.0] - 2026-12-16
+
+Objetivo: ContaGlass: informes contables como ContaSOL, «Traer facturas» con cuentas por IA y solo la empresa 50-CBV; tablas con títulos fijos y logo opcional en el PDF de presupuestos
+
+### Añadido
+- Ventas: interruptor de logotipo y datos de la empresa en el PDF del presupuesto ([5fe0028](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/5fe00286539349e98bcefa078c3f883a84ba3c66))
+- Contabilidad: importar de ContaSOL solo trae la empresa 50-CBV, todos sus ejercicios ([0ba9ee5](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/0ba9ee5cffe92c522ed821988394e9f04799ed94))
+- Contaglass: informes como los de ContaSOL y Mayor mejorado ([bf5d26f](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/bf5d26f3d6b1c165f46e013a80007c2c3ce5b882))
+- Contaglass: «Traer facturas» con lista de pendientes y cuentas propuestas por IA ([b575642](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/b5756423449555b9e3fcba939af40391d4407f23))
+
+### Cambiado
+- Tablas: la fila de títulos se queda fija al hacer scroll ([1f88fa7](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/1f88fa7182dd9f1a70acd4fdd59bbedd37e21242))
+
 ## [1.53.0] - 2026-12-16
 
 Objetivo: FactuGlass: el código automático de los clientes nuevos es de la serie 9XXXX

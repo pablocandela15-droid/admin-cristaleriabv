@@ -12,6 +12,7 @@ import {
 import { leerTablasMdb } from "@/lib/ventas/leerMdb";
 import { nombreSeries } from "@/lib/ventas/quitarSeries";
 import { NOMBRE_TIPO, TIPOS_DOCUMENTO } from "@/lib/ventas/tipos";
+import { ALTO_TABLA_CON_CABECERA_FIJA, CABECERA_FIJA } from "@/components/ui/table";
 
 // ---------------------------------------------------------------------------
 // Traer los datos de Factusol. Se elige la carpeta entera de Factusol (o una copia: el panel coge de ella solo los
@@ -187,10 +188,10 @@ export function ImportarFactusol({ puedeEditar }: { puedeEditar: boolean }) {
       )}
 
       {leidos.length > 0 && fase.tipo !== "hecho" && (
-        <div>
+        <div className={`overflow-auto ${ALTO_TABLA_CON_CABECERA_FIJA}`}>
           {/* En el móvil sin las columnas Fichero y Artículos y con los títulos cortos: cabe sin scroll horizontal. */}
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground">
+            <thead className={`${CABECERA_FIJA} text-left text-xs text-muted-foreground`}>
               <tr>
                 <th className="py-1 pr-2 font-medium sm:pr-3"><span className="sm:hidden">Año</span><span className="hidden sm:inline">Ejercicio</span></th>
                 <th className="hidden py-1 pr-3 font-medium sm:table-cell">Fichero</th>

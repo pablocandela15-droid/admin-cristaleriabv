@@ -286,3 +286,8 @@ verify_jwt = true
 
 [functions.catalogo-pdf]
 verify_jwt = true
+
+# ContaGlass › Traer facturas › «Proponer cuentas con IA»: JWT de usuario + «Editar» en ContaGlass (lo comprueba ella con
+# exigirPermiso). Solo propone y lo guarda en conta_propuestas_cuentas. Secreto ANTHROPIC_API_KEY. Ver conta-cuentas-ia/propuestas.ts.
+[functions.conta-cuentas-ia]
+verify_jwt = true

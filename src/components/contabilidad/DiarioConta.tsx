@@ -1,25 +1,23 @@
 import { useEffect, useState } from "react";
 import { ArrowDownToLine, Plus } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Campo, Selector } from "@/components/proyectos/comunes";
+import { Selector } from "@/components/proyectos/comunes";
 import { CajaBusqueda, Etiqueta, Paginacion, useRetrasado } from "@/components/ventas/comunes";
-import { useAsientos, useTraspasarVentas } from "@/hooks/useContabilidad";
-import { fechasTrimestre, trimestreDe } from "@/lib/contabilidad/calculos";
-import { ORIGEN_ASIENTO, TIPOS_ASIENTO, type AsientoConta, type ResultadoTraspaso, type ResumenConta } from "@/lib/contabilidad/tipos";
-import { euros, fechaCorta, hoy } from "@/lib/ventas/calculos";
+import { useAsientos } from "@/hooks/useContabilidad";
+import { TraerFacturas } from "./TraerFacturas";
+import { ORIGEN_ASIENTO, TIPOS_ASIENTO, type AsientoConta, type ResumenConta } from "@/lib/contabilidad/tipos";
+import { euros, fechaCorta } from "@/lib/ventas/calculos";
 
 const etiquetas = (a: AsientoConta) => (
   <>
-    {a.origen !== "manual" && <Etiqueta tono={a.origen === "factuglass" ? "azul" : "gris"}>{ORIGEN_ASIENTO[a.origen]}</Etiqueta>}
+    {a.origen !== "manual" && <Etiqueta tono={a.origen === "factuglass" || a.origen === "facturas" ? "azul" : "gris"}>{ORIGEN_ASIENTO[a.origen]}</Etiqueta>}
     {a.tipo !== "normal" && <Etiqueta tono="ambar">{TIPOS_ASIENTO.find((t) => t.valor === a.tipo)?.etiqueta}</Etiqueta>}
   </>
 );
 
-/** El diario: los asientos del ejercicio, del más reciente al más antiguo. Buscar por concepto o por número; traer lo de FactuGlass. */
+/** El diario: los asientos del ejercicio, del más reciente al más antiguo. Buscar por concepto o por número; traer las facturas por contabilizar. */
 export function DiarioConta({ ejercicio, resumen, puedeEditar, onAbrir, onNuevo }: {
   ejercicio: number | null; resumen: ResumenConta | null | undefined; puedeEditar: boolean; onAbrir: (id: string) => void; onNuevo: () => void;
 }) {
@@ -44,11 +42,12 @@ export function DiarioConta({ ejercicio, resumen, puedeEditar, onAbrir, onNuevo 
           <option value="">Todos</option>
           <option value="manual">Hechos a mano</option>
           <option value="factuglass">De FactuGlass</option>
+          <option value="facturas">De facturas de proveedor</option>
           <option value="contasol">De ContaSOL</option>
         </Selector>
         <Input type="date" aria-label="Desde la fecha" className="w-auto" value={desde} onChange={(e) => setDesde(e.target.value)} />
         <Input type="date" aria-label="Hasta la fecha" className="w-auto" value={hasta} onChange={(e) => setHasta(e.target.value)} />
-        {puedeEditar && <Button variant="outline" onClick={() => setTraer(true)}><ArrowDownToLine />Traer de FactuGlass</Button>}
+        {puedeEditar && <Button variant="outline" onClick={() => setTraer(true)}><ArrowDownToLine />Traer facturas</Button>}
         {puedeEditar && <Button onClick={onNuevo}><Plus />Nuevo asiento</Button>}
       </div>
 
@@ -58,7 +57,7 @@ export function DiarioConta({ ejercicio, resumen, puedeEditar, onAbrir, onNuevo 
             resumen!.facturas_sin_traspasar > 0 ? (resumen!.facturas_sin_traspasar === 1 ? "1 factura emitida" : `${resumen!.facturas_sin_traspasar} facturas emitidas`) : null,
             resumen!.cobros_sin_traspasar > 0 ? (resumen!.cobros_sin_traspasar === 1 ? "1 cobro" : `${resumen!.cobros_sin_traspasar} cobros`) : null,
           ].filter(Boolean).join(" y ")} sin pasar a la contabilidad.
-          {puedeEditar && <> Pulsa «Traer de FactuGlass».</>}
+          {puedeEditar && <> Pulsa «Traer facturas».</>}
         </p>
       )}
       {!!descuadre && (
@@ -71,7 +70,7 @@ export function DiarioConta({ ejercicio, resumen, puedeEditar, onAbrir, onNuevo 
         : isLoading ? <p className="text-sm text-muted-foreground">Cargando…</p>
         : filas.length === 0 ? (
           <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-            {texto || origen || desde || hasta ? "Ningún asiento coincide." : "Todavía no hay asientos en este ejercicio. Puedes crearlos aquí, traer las facturas de FactuGlass o importar ContaSOL desde Ajustes."}
+            {texto || origen || desde || hasta ? "Ningún asiento coincide." : "Todavía no hay asientos en este ejercicio. Puedes crearlos aquí, traer las facturas (de proveedor o de FactuGlass) o importar ContaSOL desde Ajustes."}
           </p>
         ) : (
           <div className={isFetching ? "opacity-70 transition-opacity" : "transition-opacity"}>
@@ -110,76 +109,7 @@ export function DiarioConta({ ejercicio, resumen, puedeEditar, onAbrir, onNuevo 
           </div>
         )}
       <Paginacion pagina={pagina} total={data?.total ?? 0} onCambio={setPagina} />
-      {traer && <DialogoTraspaso ejercicio={ejercicio} onCerrar={() => setTraer(false)} />}
+      {traer && <TraerFacturas ejercicio={ejercicio} onCerrar={() => setTraer(false)} />}
     </div>
-  );
-}
-
-/**
- * «Traer de FactuGlass»: pasa a la contabilidad las facturas emitidas y los cobros de un rango de fechas que aún no
- * tengan asiento. Es lo que en ContaSOL se hace desde Diario › FACTUSOL › Facturas entre fechas.
- */
-function DialogoTraspaso({ ejercicio, onCerrar }: { ejercicio: number | null; onCerrar: () => void }) {
-  const traspasar = useTraspasarVentas();
-  const anio = ejercicio ?? Number(hoy().slice(0, 4));
-  const trimestre = anio === Number(hoy().slice(0, 4)) ? fechasTrimestre(anio, trimestreDe(hoy())) : { desde: `${anio}-01-01`, hasta: `${anio}-12-31` };
-  const [f, setF] = useState({ desde: trimestre.desde, hasta: trimestre.hasta, facturas: true, cobros: true, importadas: false });
-  const [resultado, setResultado] = useState<ResultadoTraspaso | null>(null);
-
-  async function traer() {
-    if (!f.desde || !f.hasta || f.hasta < f.desde) return toast.error("Pon desde qué fecha y hasta cuál.");
-    if (!f.facturas && !f.cobros) return toast.error("Marca las facturas, los cobros o las dos cosas.");
-    try {
-      setResultado(await traspasar.mutateAsync(f));
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  }
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onCerrar()}>
-      <DialogContent className="max-h-[92dvh] max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Traer de FactuGlass</DialogTitle>
-          <DialogDescription>
-            Cada factura emitida pasa como un asiento (cliente, ventas, IVA, recargo y retención) con su registro en el libro de IVA repercutido, y cada cobro como otro
-            (caja o banco contra el cliente). Lo que ya está pasado no se repite. Las cuentas se eligen en Ajustes.
-          </DialogDescription>
-        </DialogHeader>
-        {resultado ? (
-          <div className="space-y-2 text-sm" role="status">
-            <p className="font-medium">
-              {resultado.facturas === 0 && resultado.cobros === 0 ? "No había nada nuevo que pasar en esas fechas."
-                : `Hecho: ${resultado.facturas === 1 ? "1 factura" : `${resultado.facturas} facturas`} y ${resultado.cobros === 1 ? "1 cobro" : `${resultado.cobros} cobros`} pasados a la contabilidad.`}
-            </p>
-            {resultado.omitidos.length > 0 && (
-              <div className="text-destructive">
-                <p>{resultado.omitidos.length === 1 ? "1 documento no se ha podido pasar:" : `${resultado.omitidos.length} documentos no se han podido pasar:`}</p>
-                <ul className="mt-1 max-h-40 list-disc space-y-0.5 overflow-y-auto pl-5">
-                  {resultado.omitidos.slice(0, 50).map((o, i) => <li key={i}>{o.tipo === "cobro" ? "Cobro de la factura" : "Factura"} {o.documento}: {o.motivo.replace(/^[a-z_]+: /, "")}</li>)}
-                </ul>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Campo id="tr-desde" etiqueta="Desde"><Input id="tr-desde" type="date" value={f.desde} onChange={(e) => setF({ ...f, desde: e.target.value })} /></Campo>
-            <Campo id="tr-hasta" etiqueta="Hasta"><Input id="tr-hasta" type="date" value={f.hasta} onChange={(e) => setF({ ...f, hasta: e.target.value })} /></Campo>
-            <div className="space-y-2 text-sm sm:col-span-2">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={f.facturas} onChange={(e) => setF({ ...f, facturas: e.target.checked })} />Facturas emitidas</label>
-              <label className="flex items-center gap-2"><input type="checkbox" checked={f.cobros} onChange={(e) => setF({ ...f, cobros: e.target.checked })} />Cobros de esas facturas</label>
-              <label className="flex items-start gap-2">
-                <input type="checkbox" className="mt-1" checked={f.importadas} onChange={(e) => setF({ ...f, importadas: e.target.checked })} />
-                <span>También lo importado de Factusol<span className="block text-xs text-muted-foreground">Normalmente no: esas facturas ya se pasaron a ContaSOL en su día. Márcalo solo si no vas a importar ese periodo de ContaSOL.</span></span>
-              </label>
-            </div>
-          </div>
-        )}
-        <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={onCerrar}>{resultado ? "Cerrar" : "Cancelar"}</Button>
-          {!resultado && <Button onClick={traer} disabled={traspasar.isPending}><ArrowDownToLine />{traspasar.isPending ? "Pasando…" : "Traer"}</Button>}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

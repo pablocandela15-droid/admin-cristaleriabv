@@ -22,6 +22,7 @@ import {
   type IdCategoria,
   type PrecioDeOpciones,
 } from "@/lib/web/tarifasEditor";
+import { ALTO_TABLA_CON_CABECERA_FIJA, CABECERA_FIJA } from "@/components/ui/table";
 
 const prefijoSufijo = (p: PrecioDeOpciones) =>
   p.tipo === "factor" ? { prefijo: "×" } : p.tipo === "eurosM2" ? { sufijo: "€/m²" } : { sufijo: "€" };
@@ -60,9 +61,9 @@ export function TablaOpciones({ cat, campo, estado, onCambiar, puedeEditar }: Ta
         {precio ? explicacionPrecio(precio) : "Estas opciones no cambian el precio: son para que sepáis qué quiere el cliente."}
         {precio?.soloValores && " Las opciones nuevas de este campo no tienen precio automático (se valoran en la visita)."}
       </p>
-      <div className="overflow-x-auto">
+      <div className={`overflow-auto ${ALTO_TABLA_CON_CABECERA_FIJA}`}>
         <table className="w-full min-w-[560px] text-sm">
-          <thead>
+          <thead className={CABECERA_FIJA}>
             <tr className="text-left text-xs text-muted-foreground">
               <th className="w-16 py-1 font-medium">Orden</th>
               <th className="py-1 font-medium">Nombre</th>

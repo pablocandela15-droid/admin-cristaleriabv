@@ -8,6 +8,7 @@ import { fechaCorta, formatearEur, formatearPorcentaje } from "@/lib/servicios";
 import { cn } from "@/lib/utils";
 import { Bloque } from "./Bloque";
 import { formatearCambio } from "./TipoCambio";
+import { ALTO_TABLA_CON_CABECERA_FIJA, CABECERA_FIJA } from "@/components/ui/table";
 
 const entero = (n: number) => n.toLocaleString("es-ES");
 
@@ -151,10 +152,10 @@ export function IaPorFuncion({ eurPorUsd, hoy: hoyProp }: Props) {
                     </li>
                   ))}
                 </ul>
-                <div className="hidden min-w-0 overflow-x-auto rounded-md border md:block">
+                <div className={`hidden min-w-0 overflow-auto rounded-md border md:block ${ALTO_TABLA_CON_CABECERA_FIJA}`}>
                   <table className="w-full min-w-[46rem] text-sm">
                     <caption className="sr-only">Gasto de IA por acción en {mesTexto}</caption>
-                    <thead className="bg-muted/50 text-xs text-muted-foreground">
+                    <thead className={`${CABECERA_FIJA} text-xs text-muted-foreground`}>
                       <tr>
                         <th scope="col" className="px-3 py-2 text-left font-medium">Acción</th>
                         <th scope="col" className="px-3 py-2 text-right font-medium">Veces este mes</th>

@@ -55,3 +55,23 @@ describe("PDF de venta: código de cliente", () => {
     expect(await textoDe(null)).not.toMatch(/digo de cliente/);
   });
 });
+
+describe("PDF de venta: logotipo y datos de la empresa", () => {
+  const config = { razon_social: "Cristalería Baix Vinalopó S.L.", nif: "B12345678", direccion: "Calle del Vidrio 1", cp: "03330", poblacion: "Crevillent", provincia: "Alicante", telefono: "965000000", registro_mercantil: "RM Alicante T. 1 F. 2" } as ConfigVentas;
+  const texto = async (conMembrete?: boolean) => {
+    escrito.length = 0;
+    await crearPdfDocumento({ documento: { ...documento, tipo: "presupuesto" } as DocumentoVenta, lineas: [], config, conMembrete });
+    return escrito.join("\n");
+  };
+  it("por defecto no salen", async () => {
+    const t = await texto();
+    expect(t).not.toMatch(/B12345678|Calle del Vidrio|Baix Vinalop/);
+  });
+  it("con membrete salen arriba y en el pie", async () => {
+    const t = await texto(true);
+    expect(t).toMatch(/NIF B12345678/);
+    expect(t).toMatch(/Calle del Vidrio 1/);
+    expect(t).toMatch(/03330 Crevillent \(Alicante\)/);
+    expect(t).toMatch(/Cristalería Baix Vinalopó S\.L\. · NIF B12345678 · RM Alicante/);
+  });
+});
