@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { leerTablasMdb } from "@/lib/ventas/leerMdb";
 import type { TablasFactusol } from "@/lib/ventas/factusol";
 import {
-  ampliarDigitosContasol, COLUMNAS_CONTASOL, convertirContasol, ejercicioContasol, empresaContasolPrincipal, ficheroContasol, ficherosContasol, RESULTADO_CONTASOL_VACIO,
+  ampliarDigitosContasol, COLUMNAS_CONTASOL, convertirContasol, ejercicioContasol, esEmpresaContaGlass, ficheroContasol, ficherosContasol, ficherosEmpresaContaGlass, RESULTADO_CONTASOL_VACIO,
   colasContasol, sumarResultadoContasol, type DatosContasol,
 } from "../contasol";
 
@@ -36,10 +36,20 @@ describe("ficheros de ContaSOL", () => {
     expect([...porEmpresa.keys()]).toEqual(["001", "002", "50"]);
     expect(porEmpresa.get("002")).toEqual([{ empresa: "002", ejercicio: 2020, indice: 2 }, { empresa: "002", ejercicio: 2021, indice: 1 }]);
     expect(porEmpresa.get("50")!.map((f) => f.ejercicio)).toEqual([2018, 2020, 2021]);
-    // Empate en el último año (2021): gana la que tiene más ejercicios.
-    expect(empresaContasolPrincipal(porEmpresa)).toBe("50");
-    expect(empresaContasolPrincipal(ficherosContasol(["Datos/0012019.MDB", "Datos/0022022.MDB"]))).toBe("002");
-    expect(empresaContasolPrincipal(new Map())).toBeNull();
+  });
+  it("ContaGlass solo trae la empresa 50 (50-CBV), con todos sus ejercicios", () => {
+    expect(esEmpresaContaGlass("50")).toBe(true);
+    expect(esEmpresaContaGlass("050")).toBe(true);
+    expect(esEmpresaContaGlass("002")).toBe(false);
+    expect(esEmpresaContaGlass("001")).toBe(false);
+    expect(esEmpresaContaGlass("5")).toBe(false);
+    // Aunque la 002 tenga el ejercicio más reciente, se traen los de la 50, sin repetir año.
+    const porEmpresa = ficherosContasol([
+      "Datos/0022026.MDB", "Datos/0022025.MDB", "Datos/50_2024.MDB", "Datos/50_2018.MDB", "Datos/0502024.MDB", "Datos/0502025.MDB", "Datos/0012019.MDB",
+    ]);
+    expect(ficherosEmpresaContaGlass(porEmpresa).map((f) => f.ejercicio)).toEqual([2018, 2024, 2025]);
+    expect(ficherosEmpresaContaGlass(ficherosContasol(["Datos/0012019.MDB", "Datos/0022022.MDB"]))).toEqual([]);
+    expect(ficherosEmpresaContaGlass(new Map())).toEqual([]);
   });
   it("el ejercicio sale del nombre del fichero y, si se llama de otra forma, de la empresa", () => {
     expect(ejercicioContasol(tablas)).toBe(2021);

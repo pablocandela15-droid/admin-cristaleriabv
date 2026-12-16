@@ -95,15 +95,26 @@ export function ficherosContasol(rutas: string[]): Map<string, FicheroEjercicioC
   return new Map([...porEmpresa.entries()].sort(([a], [b]) => a.localeCompare(b)));
 }
 
-/** La empresa con el ejercicio más reciente (la que se sigue usando); con empate, la que tiene más ejercicios. */
-export function empresaContasolPrincipal(porEmpresa: Map<string, FicheroEjercicioContasol[]>): string | null {
-  let mejor: string | null = null;
-  let marca = [-1, -1];
-  for (const [codigo, lista] of porEmpresa) {
-    const m = [lista[lista.length - 1]?.ejercicio ?? 0, lista.length];
-    if (m[0] > marca[0] || (m[0] === marca[0] && m[1] > marca[1])) { mejor = codigo; marca = m; }
-  }
-  return mejor;
+/**
+ * ContaGlass lleva la contabilidad de Cristalería BV, que en ContaSOL es la empresa 50 («50-CBV»): de una carpeta de
+ * ContaSOL se traen todos sus ejercicios y las demás empresas (001, 002…) no se leen. Pedido por Pablo el 16/12/2026.
+ */
+export const EMPRESA_CONTASOL = "50";
+export const NOMBRE_EMPRESA_CONTASOL = "50-CBV";
+
+/** Si un código de empresa de ContaSOL es la 50, se escriba «50» o «050». */
+export function esEmpresaContaGlass(codigo: string): boolean {
+  const c = codigo.trim().toUpperCase();
+  return c === EMPRESA_CONTASOL || (/^\d+$/.test(c) && Number(c) === Number(EMPRESA_CONTASOL));
+}
+
+/** Los ejercicios de la empresa 50 que hay en la carpeta (vacío si no está). */
+export function ficherosEmpresaContaGlass(porEmpresa: Map<string, FicheroEjercicioContasol[]>): FicheroEjercicioContasol[] {
+  const todos = [...porEmpresa.entries()].filter(([codigo]) => esEmpresaContaGlass(codigo)).flatMap(([, lista]) => lista);
+  // Por si la misma carpeta trae «50_2021.MDB» y «0502021.MDB»: uno por año.
+  const porAnio = new Map<number, FicheroEjercicioContasol>();
+  for (const f of todos) if (!porAnio.has(f.ejercicio)) porAnio.set(f.ejercicio, f);
+  return [...porAnio.values()].sort((a, b) => a.ejercicio - b.ejercicio);
 }
 
 /** Ejercicio del fichero: el de su nombre y, si se llama de otra forma, el que dice la empresa (F_EMP.EJEEMP). */

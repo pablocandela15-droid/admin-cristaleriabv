@@ -6,7 +6,7 @@ import { importarLoteContasol, useRefrescarConta } from "@/hooks/useContabilidad
 import { avisarActividadVentas } from "@/lib/candadoVentas";
 import { enviarPorTandas } from "@/lib/importarPorTandas";
 import {
-  COLUMNAS_CONTASOL, RESULTADO_CONTASOL_VACIO, ampliarDigitosContasol, colasContasol, convertirContasol, ejercicioContasol, empresaContasolPrincipal, ficherosContasol, sumarResultadoContasol,
+  COLUMNAS_CONTASOL, RESULTADO_CONTASOL_VACIO, ampliarDigitosContasol, colasContasol, convertirContasol, ejercicioContasol, esEmpresaContaGlass, ficheroContasol, ficherosContasol, ficherosEmpresaContaGlass, NOMBRE_EMPRESA_CONTASOL, sumarResultadoContasol,
   type DatosContasol, type ResultadoContasol,
 } from "@/lib/contabilidad/contasol";
 import { leerTablasMdb } from "@/lib/ventas/leerMdb";
@@ -17,10 +17,11 @@ import { leerTablasMdb } from "@/lib/ventas/leerMdb";
 // (ni la carpeta ni los .MDB se suben a ningún sitio) y al panel viajan los datos ya convertidos, por tandas que se
 // ajustan solas a lo que tarde el servidor y se repiten si una se corta (src/lib/importarPorTandas.ts).
 // Se puede repetir: lo que ya llegó de ContaSOL se actualiza y lo hecho en el panel no se pisa.
+// Solo se trae la empresa 50 («50-CBV», la de Cristalería BV), con todos sus ejercicios; las demás no se leen.
 // ---------------------------------------------------------------------------
 
 interface Leido { fichero: string; datos: DatosContasol }
-interface Carpeta { nombre: string; total: number; empresas: { codigo: string; ficheros: File[] }[]; elegida: string }
+interface Carpeta { nombre: string; total: number; ficheros: number; otras: string[] }
 type Fase = { tipo: "reposo" } | { tipo: "leyendo"; fichero: string } | { tipo: "enviando"; hecho: number; total: number; etiqueta: string; aviso?: string }
   | { tipo: "hecho"; resultado: ResultadoContasol };
 
@@ -38,28 +39,25 @@ export function ImportarContasol({ puedeEditar }: { puedeEditar: boolean }) {
   const [fase, setFase] = useState<Fase>({ tipo: "reposo" });
   const ocupado = fase.tipo === "leyendo" || fase.tipo === "enviando";
 
-  /** Carpeta de ContaSOL entera: de todo lo que trae, solo se leen los ficheros de ejercicio de una empresa. */
+  /** Carpeta de ContaSOL entera: de todo lo que trae, solo se leen los ficheros de ejercicio de la empresa 50. */
   async function elegirCarpeta(lista: FileList | null) {
     const todos = Array.from(lista ?? []);
     if (entradaCarpeta.current) entradaCarpeta.current.value = "";
     if (!todos.length) return;
     const porEmpresa = ficherosContasol(todos.map(rutaDe));
-    const elegida = empresaContasolPrincipal(porEmpresa);
+    const ficheros = ficherosEmpresaContaGlass(porEmpresa);
+    const otras = [...porEmpresa.keys()].filter((c) => !esEmpresaContaGlass(c));
     const nombre = rutaDe(todos[0]).split("/")[0] || "la carpeta";
-    if (!elegida) {
+    if (!ficheros.length) {
       setCarpeta(null);
-      setFallos([`En «${nombre}» no hay ficheros de ejercicio de ContaSOL (los que se llaman como 0022021.MDB o 50_2021.MDB, dentro de la carpeta Datos). Elige la carpeta de ContaSOL o una copia suya.`]);
+      setLeidos([]);
+      setFallos([porEmpresa.size
+        ? `En «${nombre}» no está la empresa ${NOMBRE_EMPRESA_CONTASOL} (sus ficheros se llaman 50_2021.MDB, 50_2022.MDB…). Solo hay ${otras.length === 1 ? "la empresa" : "las empresas"} ${otras.join(", ")}, que ContaGlass no trae.`
+        : `En «${nombre}» no hay ficheros de ejercicio de ContaSOL (los que se llaman como 50_2021.MDB, dentro de la carpeta Datos). Elige la carpeta de ContaSOL o una copia suya.`]);
       return;
     }
-    const empresas = [...porEmpresa.entries()].map(([codigo, fs]) => ({ codigo, ficheros: fs.map((f) => todos[f.indice]) }));
-    setCarpeta({ nombre, total: todos.length, empresas, elegida });
-    await leer(empresas.find((e) => e.codigo === elegida)!.ficheros, true);
-  }
-
-  async function cambiarEmpresa(codigo: string) {
-    if (!carpeta) return;
-    setCarpeta({ ...carpeta, elegida: codigo });
-    await leer(carpeta.empresas.find((e) => e.codigo === codigo)?.ficheros ?? [], true);
+    setCarpeta({ nombre, total: todos.length, ficheros: ficheros.length, otras });
+    await leer(ficheros.map((f) => todos[f.indice]), true);
   }
 
   async function elegir(lista: FileList | null) {
@@ -72,6 +70,11 @@ export function ImportarContasol({ puedeEditar }: { puedeEditar: boolean }) {
     const nuevos: Leido[] = [];
     const errores: string[] = [];
     for (const f of ficheros) {
+      const empresa = ficheroContasol(f.name)?.empresa;
+      if (empresa && !esEmpresaContaGlass(empresa)) {
+        errores.push(`${f.name}: es de la empresa ${empresa}. ContaGlass solo trae la ${NOMBRE_EMPRESA_CONTASOL} (ficheros 50_AAAA.MDB).`);
+        continue;
+      }
       setFase({ tipo: "leyendo", fichero: f.name });
       try {
         const tablas = await leerTablasMdb(await f.arrayBuffer(), COLUMNAS_CONTASOL);
@@ -126,13 +129,13 @@ export function ImportarContasol({ puedeEditar }: { puedeEditar: boolean }) {
         <h3 className="font-medium">Importar de ContaSOL</h3>
         <p className="text-sm text-muted-foreground">
           Elige la carpeta de ContaSOL entera o una copia suya (por ejemplo <code>PABLO-CONTASOL</code>): el panel busca dentro los ficheros de cada año
-          (<code>Datos\0022021.MDB</code>, <code>50_2021.MDB</code>…) y no hace caso del resto. También puedes elegir solo esos ficheros.
+          de la empresa {NOMBRE_EMPRESA_CONTASOL} (<code>Datos\50_2021.MDB</code>, <code>50_2022.MDB</code>…), todos los ejercicios, y no hace caso del resto ni de las demás empresas. También puedes elegir solo esos ficheros.
           Se leen en este ordenador, sin subir la carpeta a ningún sitio, y de ellos se traen el plan de cuentas con los datos de clientes y proveedores, los asientos y los libros de IVA.
           ContaSOL no se toca. Puedes repetir la importación para traer lo nuevo: no duplica nada.
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
           Al elegir la carpeta, el navegador pregunta si quieres «subir» todos sus ficheros: di que sí. Solo es el permiso para leerla; al panel se envían los datos, no los ficheros.
-          Elegir una carpeta funciona en un ordenador (Chrome, Edge o Firefox), no en el móvil. Trae solo una empresa: ContaGlass lleva una contabilidad.
+          Elegir una carpeta funciona en un ordenador (Chrome, Edge o Firefox), no en el móvil. Trae solo la empresa {NOMBRE_EMPRESA_CONTASOL}: es la contabilidad que lleva ContaGlass.
         </p>
       </div>
 
@@ -154,16 +157,12 @@ export function ImportarContasol({ puedeEditar }: { puedeEditar: boolean }) {
       {carpeta && fase.tipo !== "hecho" && (
         <div className="space-y-1 text-sm" role="status">
           <p>
-            En «{carpeta.nombre}» hay {miles(carpeta.total)} ficheros. Se usan {carpeta.empresas.find((e) => e.codigo === carpeta.elegida)?.ficheros.length ?? 0}:
-            los de los ejercicios de la empresa {carpeta.elegida}. El resto no se lee.
+            En «{carpeta.nombre}» hay {miles(carpeta.total)} ficheros. Se usan {carpeta.ficheros}: {carpeta.ficheros === 1 ? "el ejercicio" : "los ejercicios"} de la empresa {NOMBRE_EMPRESA_CONTASOL}. El resto no se lee.
           </p>
-          {carpeta.empresas.length > 1 && (
-            <label className="flex flex-wrap items-center gap-2 text-muted-foreground">
-              En la carpeta hay contabilidades de {carpeta.empresas.length} empresas. Traer la:
-              <select className="h-11 rounded-md border bg-background px-2 text-base text-foreground sm:h-9 sm:text-sm" value={carpeta.elegida} disabled={ocupado} onChange={(e) => cambiarEmpresa(e.target.value)}>
-                {carpeta.empresas.map((e) => <option key={e.codigo} value={e.codigo}>{e.codigo} ({e.ficheros.length === 1 ? "1 ejercicio" : `${e.ficheros.length} ejercicios`})</option>)}
-              </select>
-            </label>
+          {carpeta.otras.length > 0 && (
+            <p className="text-muted-foreground">
+              {carpeta.otras.length === 1 ? "La empresa" : "Las empresas"} {carpeta.otras.join(", ")} de la carpeta no se {carpeta.otras.length === 1 ? "trae" : "traen"}.
+            </p>
           )}
         </div>
       )}
