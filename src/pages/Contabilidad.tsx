@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { BookOpen, BookText, ListTree, Percent, Scale, Settings2 } from "lucide-react";
+import { BookOpen, BookText, FileBarChart, ListTree, Percent, Settings2 } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { CandadoVentas } from "@/components/candado/CandadoVentas";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -10,7 +10,7 @@ import { EtiquetaSoloLectura } from "@/components/panel/EtiquetaSoloLectura";
 import { DiarioConta } from "@/components/contabilidad/DiarioConta";
 import { CuentasConta } from "@/components/contabilidad/CuentasConta";
 import { MayorConta } from "@/components/contabilidad/MayorConta";
-import { BalanceConta } from "@/components/contabilidad/BalanceConta";
+import { INFORMES_CONTA, InformesConta, type InformeConta } from "@/components/contabilidad/InformesConta";
 import { IvaConta } from "@/components/contabilidad/IvaConta";
 import { AjustesConta } from "@/components/contabilidad/AjustesConta";
 import { EditorAsiento } from "@/components/contabilidad/EditorAsiento";
@@ -21,13 +21,14 @@ import { CONFIG_CONTA_POR_DEFECTO } from "@/lib/contabilidad/tipos";
 
 // ---------------------------------------------------------------------------
 // ContaGlass (/contabilidad): la contabilidad del panel, lo que antes se hacía en ContaSOL. Pestañas: «Diario» (los
-// asientos; «Traer de FactuGlass» pasa las facturas emitidas y sus cobros), «Plan de cuentas», «Mayor», «Sumas y
-// saldos», «IVA» (libros de facturas emitidas y recibidas) y «Ajustes» (enlace con FactuGlass, ejercicios e importar
+// asientos; «Traer de FactuGlass» pasa las facturas emitidas y sus cobros), «Plan de cuentas», «Mayor», «Informes»
+// (diario y extracto de movimientos, sumas y saldos, saldos mensuales, asientos descuadrados, pérdidas y ganancias y
+// balance de situación, como en ContaSOL; `?informe=<clave>`), «IVA» (libros de facturas emitidas y recibidas) y «Ajustes» (enlace con FactuGlass, ejercicios e importar
 // de ContaSOL). Sección de permisos «contabilidad»: «Ver» consulta; «Editar» cambia. `?asiento=<uuid>` abre ese
 // asiento. Estructura de ContaSOL y decisiones: docs/CONTAGLASS-CONTASOL.md.
 // ---------------------------------------------------------------------------
 
-const PESTANAS = ["diario", "cuentas", "mayor", "balance", "iva", "ajustes"] as const;
+const PESTANAS = ["diario", "cuentas", "mayor", "informes", "iva", "ajustes"] as const;
 type Pestana = (typeof PESTANAS)[number];
 
 /** La página solo se monta (y solo pide datos) con el candado de «Ventas» abierto: `CandadoVentas`. */
@@ -41,7 +42,11 @@ export default function Contabilidad() {
 
 function ContabilidadAbierto() {
   const [params, setParams] = useSearchParams();
-  const pedida = params.get("pestana") as Pestana | null;
+  // «balance» era la pestaña de sumas y saldos: ahora es un informe más.
+  const pedidaUrl = params.get("pestana");
+  const pedida = (pedidaUrl === "balance" ? "informes" : pedidaUrl) as Pestana | null;
+  const informeUrl = params.get("informe") ?? (pedidaUrl === "balance" ? "sumas" : null);
+  const [informe, setInforme] = useState<InformeConta>(INFORMES_CONTA.some((i) => i.valor === informeUrl) ? (informeUrl as InformeConta) : "sumas");
   const [pestana, setPestana] = useState<Pestana>(pedida && PESTANAS.includes(pedida) ? pedida : "diario");
   useEffect(() => {
     if (pedida && PESTANAS.includes(pedida)) setPestana(pedida);
@@ -89,7 +94,7 @@ function ContabilidadAbierto() {
                 },
                 { valor: "cuentas", etiqueta: "Plan de cuentas", icono: <ListTree /> },
                 { valor: "mayor", etiqueta: "Mayor", icono: <BookOpen /> },
-                { valor: "balance", etiqueta: "Sumas y saldos", icono: <Scale /> },
+                { valor: "informes", etiqueta: "Informes", icono: <FileBarChart /> },
                 { valor: "iva", etiqueta: "IVA", icono: <Percent /> },
                 { valor: "ajustes", etiqueta: "Ajustes", icono: <Settings2 /> },
               ]}
@@ -110,8 +115,8 @@ function ContabilidadAbierto() {
             <TabsContent value="mayor" className="mt-0">
               <MayorConta ejercicio={ejercicio} digitos={config.digitos} cuenta={cuentaMayor} onCuenta={setCuentaMayor} puedeEditar={puedeEditar} onAbrirAsiento={abrir} />
             </TabsContent>
-            <TabsContent value="balance" className="mt-0">
-              <BalanceConta ejercicio={ejercicio} digitos={config.digitos} onVerMayor={verMayor} />
+            <TabsContent value="informes" className="mt-0">
+              <InformesConta informe={informe} onInforme={setInforme} ejercicio={ejercicio} digitos={config.digitos} onVerMayor={verMayor} onAbrirAsiento={abrir} />
             </TabsContent>
             <TabsContent value="iva" className="mt-0">
               <IvaConta ejercicio={ejercicio} onAbrirAsiento={abrir} />
