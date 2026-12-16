@@ -183,7 +183,7 @@ export function EditorAsiento({ id, config, ejercicios, puedeEditar, onCerrar }:
           <DialogDescription asChild>
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               {asiento ? <span>{fechaCorta(asiento.fecha)}{asiento.diario !== 1 ? ` · diario ${asiento.diario}` : ""}</span> : <span>El número lo pone ContaGlass al guardar.</span>}
-              {asiento && asiento.origen !== "manual" && <Etiqueta tono={asiento.origen === "factuglass" ? "azul" : "gris"}>{ORIGEN_ASIENTO[asiento.origen]}</Etiqueta>}
+              {asiento && asiento.origen !== "manual" && <Etiqueta tono={asiento.origen === "factuglass" || asiento.origen === "facturas" ? "azul" : "gris"}>{ORIGEN_ASIENTO[asiento.origen]}</Etiqueta>}
               {asiento?.ventas_documento_id && <Link className="underline underline-offset-2" to={`/ventas?pestana=facturas&id=${asiento.ventas_documento_id}`}>Ver la factura en FactuGlass</Link>}
               {cerrado && <Etiqueta tono="ambar">Ejercicio cerrado: solo se consulta</Etiqueta>}
             </div>
