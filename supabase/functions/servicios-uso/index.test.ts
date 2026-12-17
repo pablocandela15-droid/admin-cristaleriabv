@@ -209,11 +209,27 @@ beforeEach(() => {
 });
 
 describe("autorización", () => {
-  it.each([undefined, BASE_ENV.SUPABASE_ANON_KEY, "sb_publishable_x", BASE_ENV.SUPABASE_SERVICE_ROLE_KEY, "jwt-falso"])("token %s → 401 sin leer nada", async (token) => {
+  it.each([undefined, BASE_ENV.SUPABASE_ANON_KEY, "sb_publishable_x", "jwt-falso"])("token %s → 401 sin leer nada", async (token) => {
     const { h, llamadas } = manejador({ env: SECRETOS });
     expect((await llamar(h, token)).status).toBe(401);
     expect(llamadas).toEqual([]);
     expect(estado.insertadas).toEqual([]);
+  });
+  it("la clave de servicio del proyecto (panel de OficiosOsIA, Control de gasto) entra como un super admin", async () => {
+    const { h } = manejador({ env: SECRETOS });
+    const r = await llamar(h, BASE_ENV.SUPABASE_SERVICE_ROLE_KEY);
+    expect(r.status).toBe(200);
+    expect(r.cuerpo.lecturas.length).toBeGreaterThan(0);
+    expect(r.texto).not.toContain(BASE_ENV.SUPABASE_SERVICE_ROLE_KEY);
+  });
+  it("una clave sb_secret_ entra solo si Auth admin de este proyecto la acepta", async () => {
+    const secreta = "sb_secret_abcdefghijklmnopqrstuvwxyz";
+    const auth = `${new URL(BASE_ENV.SUPABASE_URL).host}/auth/v1/admin/users`;
+    const buena = manejador({ env: SECRETOS, rutas: rutasCompletas({ [auth]: () => resp({ users: [] }) }) });
+    expect((await llamar(buena.h, secreta)).status).toBe(200);
+    const mala = manejador({ env: SECRETOS, rutas: rutasCompletas({ [auth]: () => resp({ message: "Invalid API key" }, 401) }) });
+    expect((await llamar(mala.h, secreta)).status).toBe(401);
+    expect(estado.insertadas.length).toBeGreaterThan(0); // solo de la primera
   });
   it.each(["jwt-staff", "jwt-admin"])("%s (no super admin) → 403 sin leer nada", async (token) => {
     const { h, llamadas } = manejador({ env: SECRETOS });
