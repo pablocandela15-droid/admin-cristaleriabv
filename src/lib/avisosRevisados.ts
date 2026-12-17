@@ -1,8 +1,11 @@
 // Marcar avisos como revisados (11/11/2026).
 import { supabase } from "@/integrations/supabase/client";
 
-/** Tipos de aviso que ya no se crean ni se enseñan (vacío: si alguno se retira, se añade aquí). */
-export const TIPOS_AVISO_RETIRADOS: readonly string[] = [];
+/**
+ * Tipos de aviso que ya no se enseñan. «Petición urgente» (17/12/2026): los tickets los atiende
+ * OficiosOsIA desde su panel (Clientes › Tickets), así que el aviso ya no va al Super Admin.
+ */
+export const TIPOS_AVISO_RETIRADOS: readonly string[] = ["peticion_urgente"];
 export const avisoRetirado = (tipo: string | null | undefined): boolean => !!tipo && TIPOS_AVISO_RETIRADOS.includes(tipo);
 
 /**

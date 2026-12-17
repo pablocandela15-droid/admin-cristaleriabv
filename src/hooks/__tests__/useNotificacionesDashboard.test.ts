@@ -33,7 +33,7 @@ import { crearDobleCanales, type DobleCanales } from "./dobleCanalRealtime";
 
 const makeNotif = (overrides = {}) => ({
   id: "notif-1",
-  tipo: "peticion_urgente",
+  tipo: "sistema",
   titulo: "Petición urgente",
   mensaje: "Juan García necesita ayuda",
   referencia_id: "pet-1",

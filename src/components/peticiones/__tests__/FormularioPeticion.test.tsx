@@ -91,7 +91,7 @@ describe("FormularioPeticion", () => {
     fireEvent.change(titulo(), { target: { value: "  No puedo cambiar mi contraseña  " } });
     fireEvent.click(screen.getByRole("radio", { name: "Urgente" }));
     expect(screen.getByRole("radio", { name: "Urgente" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByText(/le llega un aviso al responsable/)).toBeInTheDocument();
+    expect(screen.getByText(/le llega un aviso al equipo de OficiosOsIA/)).toBeInTheDocument();
     fireEvent.change(descripcion(), { target: { value: "Al guardar la contraseña nueva sale un error." } });
     enviar();
     await waitFor(() => expect(h.crear).toHaveBeenCalledTimes(1));

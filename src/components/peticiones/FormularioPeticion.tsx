@@ -128,7 +128,7 @@ export function FormularioPeticion({ ruta, onEnviada }: Props) {
             );
           })}
         </div>
-        {ayudaPrioridad && <p className="text-sm text-muted-foreground">{ayudaPrioridad}{prioridad === "urgente" ? " (le llega un aviso al responsable)." : "."}</p>}
+        {ayudaPrioridad && <p className="text-sm text-muted-foreground">{ayudaPrioridad}{prioridad === "urgente" ? " (le llega un aviso al equipo de OficiosOsIA)." : "."}</p>}
       </fieldset>
 
       <div className="space-y-2">

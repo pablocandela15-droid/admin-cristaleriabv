@@ -8,7 +8,6 @@ import {
   Server,
   FileBarChart2,
   FileSearch,
-  Ticket,
   Activity,
   Share2,
   Receipt,
@@ -55,8 +54,7 @@ const gruposMenuSuperAdmin: { etiqueta: string; items: ItemMenu[] }[] = [
       { title: "Auditoría", url: "/super-admin/auditoria", icon: ScrollText },
       // Informes: todos los informes del panel en un sitio (src/lib/informes/registro.ts).
       { title: "Informes", url: "/super-admin/informes", icon: FileBarChart2 },
-      // Tickets: las peticiones de los usuarios del panel, analizadas por la IA.
-      { title: "Tickets", url: "/super-admin/tickets", icon: Ticket },
+      // Tickets: desde el 17/12/2026 los atiende OficiosOsIA desde su panel (Clientes › Tickets).
     ],
   },
   {
