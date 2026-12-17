@@ -1,7 +1,8 @@
 // ============================================================================
 //  servicios-uso · consumo de los servicios contratados (Super Admin › Servicios)
 // ----------------------------------------------------------------------------
-//  Quién: SOLO un super admin (exigirSuperAdmin → is_super_admin). Ser admin no
+//  Quién: SOLO un super admin (exigirSuperAdmin → is_super_admin) o el panel de OficiosOsIA con la
+//  clave de servicio del proyecto (esClaveDeServicio). Ser admin no
 //  basta. verify_jwt = true en config.toml (prefiltro), autorización aquí.
 //
 //  Qué hace: para cada proveedor EN USO (`activo`) de `servicios_contratados`
@@ -40,6 +41,7 @@
 //  (/v1/billing/charges) y lo compara con los 20 US$ de uso incluidos.
 // ============================================================================
 import { exigirSuperAdmin, respuestaJson, type FabricaCliente } from "../_shared/autorizacion.ts";
+import { esClaveDeServicio } from "../_shared/clave-servicio.ts";
 import { ClienteDrive, ErrorDrive, URL_DRIVE } from "../_shared/google-drive.ts";
 
 export const CORS = {
@@ -1494,8 +1496,12 @@ export function crearManejador(deps: DependenciasServicios): (req: Request) => P
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (req.method !== "GET" && req.method !== "POST") return json({ error: "metodo_no_permitido" }, 405);
 
-    const autorizado = await exigirSuperAdmin(req, { crearCliente: deps.crearCliente, env, corsHeaders: CORS });
-    if (!autorizado.ok) return autorizado.response;
+    // El panel de OficiosOsIA (Clientes › Control de gasto) llama con la clave de servicio de este
+    // proyecto, que ya da acceso total a la base: se acepta igual que a un super admin.
+    if (!(await esClaveDeServicio(req, { env, fetch: deps.fetch }))) {
+      const autorizado = await exigirSuperAdmin(req, { crearCliente: deps.crearCliente, env, corsHeaders: CORS });
+      if (!autorizado.ok) return autorizado.response;
+    }
 
     const { forzar, solo } = await opcionesDe(req);
     const admin = deps.crearCliente(env("SUPABASE_URL") ?? "", env("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
