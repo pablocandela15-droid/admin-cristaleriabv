@@ -119,19 +119,13 @@ describe("Avisos", () => {
     expect(h.llamadas).not.toContainEqual({ op: "eq", args: ["leida", false] });
   });
 
-  it("sin tipos retirados no filtra por tipo (los pide todos)", async () => {
+  it("no pide los tipos retirados: la petición urgente la atiende OficiosOsIA (17/12/2026)", async () => {
     h.filas = [aviso(1)];
     montar();
     await screen.findByText("Aviso 1");
-    expect(h.llamadas.some((l) => l.op === "not" || l.op === "in")).toBe(false);
+    expect(h.llamadas).toContainEqual({ op: "not", args: ["tipo", "in", "(peticion_urgente)"] });
   });
 
-  it("al abrir un aviso con origen navega a él: una petición urgente, a su ticket", async () => {
-    h.filas = [aviso(1, { tipo: "peticion_urgente", referencia_tipo: "peticion", referencia_id: "p-7" })];
-    montar();
-    fireEvent.click(await screen.findByRole("button", { name: "Aviso 1 (abrir)" }));
-    expect(await screen.findByTestId("ruta")).toHaveTextContent("/super-admin/tickets?ticket=p-7");
-  });
 
   it("un aviso con enlace propio del panel (datos.enlace) lleva a él; sin origen, no navega", async () => {
     h.filas = [aviso(1, { datos: { enlace: "/usuarios" } }), aviso(2)];

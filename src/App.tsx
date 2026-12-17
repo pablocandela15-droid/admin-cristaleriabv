@@ -35,7 +35,6 @@ const SuperAdminUsuarios = lazy(() => import("./pages/SuperAdminUsuarios"));
 const SuperAdminAuditoria = lazy(() => import("./pages/SuperAdminAuditoria"));
 const SuperAdminServicios = lazy(() => import("./pages/SuperAdminServicios"));
 const SuperAdminInformes = lazy(() => import("./pages/SuperAdminInformes"));
-const SuperAdminTickets = lazy(() => import("./pages/SuperAdminTickets"));
 const SuperAdminLogs = lazy(() => import("./pages/SuperAdminLogs"));
 // Tráfico web y RRSS son del Super Admin desde el 30/11/2026 (antes, secciones del Admin Panel).
 const TraficoWeb = lazy(() => import("./pages/TraficoWeb"));
@@ -188,8 +187,8 @@ const App = () => (
                   <Route path="/super-admin/auditoria" element={paginaSuperAdmin(<SuperAdminAuditoria />)} />
                   <Route path="/super-admin/servicios" element={paginaSuperAdmin(<SuperAdminServicios />)} />
                   <Route path="/super-admin/informes" element={paginaSuperAdmin(<SuperAdminInformes />)} />
-                  {/* Tickets: las peticiones de los usuarios con el análisis de la IA. */}
-                  <Route path="/super-admin/tickets" element={paginaSuperAdmin(<SuperAdminTickets />)} />
+                  {/* Tickets (17/12/2026): los atiende OficiosOsIA desde su panel; la ruta vieja lleva al Control del Panel. */}
+                  <Route path="/super-admin/tickets" element={<Navigate to="/super-admin" replace />} />
                   {/* Logs de la web: actividad, errores agrupados en incidencias (tickets en Linear) y estadísticas. */}
                   <Route path="/super-admin/logs" element={paginaSuperAdmin(<SuperAdminLogs />)} />
                   {/* Visitas de la web (Vercel Web Analytics) y comportamiento de los visitantes. */}
