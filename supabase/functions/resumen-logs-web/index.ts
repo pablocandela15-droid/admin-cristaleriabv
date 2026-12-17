@@ -14,7 +14,7 @@
 
 import { createClient as createClientBase } from "https://esm.sh/@supabase/supabase-js@2";
 import { clienteConAuditoria, conAuditoriaDePeticion } from "../_shared/audit-client.ts";
-import { exigirPermiso } from "../_shared/autorizacion.ts";
+import { esServiceRole, exigirPermiso } from "../_shared/autorizacion.ts";
 import { crearLlamadaIa } from "../_shared/logs-web/openai.ts";
 import { cifrasParaIa, interpretarResumen, mensajesResumen, type Comportamiento } from "./resumen.ts";
 
@@ -33,7 +33,8 @@ Deno.serve(conAuditoriaDePeticion("resumen-logs-web", createClientBase, async (r
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return json({ ok: false, error: "metodo_no_permitido" }, 405);
   // has_section_permission da true al super admin: basta con pedir «Ver» en Tráfico web.
-  const sa = await exigirPermiso(req, "trafico_web", "view", { crearCliente: createClient, corsHeaders: cors });
+  // El panel de OficiosOsIA (Clientes › Logs) llama con la clave service_role: sin usuario (creado_por null).
+  const sa = esServiceRole(req) ? { ok: true as const, userId: null } : await exigirPermiso(req, "trafico_web", "view", { crearCliente: createClient, corsHeaders: cors });
   if (!sa.ok) return sa.response;
 
   const cuerpo = await req.json().catch(() => ({}));
