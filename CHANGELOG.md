@@ -2,6 +2,15 @@
 
 Publicaciones en producción de admin-cristaleriabv. Cada entrada la escribe `scripts/release.mjs` al preparar la release y recoge solo los cambios incluidos en ella. La numeración empieza en 1.0.0.
 
+## [1.55.0] - 2026-12-22
+
+Objetivo: Tickets, logs y consumo de servicios se gestionan desde OficiosOsIA
+
+### Añadido
+- Tickets: los tickets los atiende OficiosOsIA desde su panel ([a4df539](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/a4df539f460c9c9c3f11fff6e96128077502d4a2))
+- Logs: el panel de OficiosOsIA puede procesar, probar Linear y pedir el resumen con IA ([ee69390](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/ee69390d773dd3496bc99137c23f529a4a34688c))
+- Servicios: el panel de OficiosOsIA puede actualizar el consumo de los servicios ([22a7951](https://github.com/pablocandela15-droid/admin-cristaleriabv/commit/22a79517f9f76c22e958fb86cc2cee8422959719))
+
 ## [1.54.0] - 2026-12-16
 
 Objetivo: ContaGlass: informes contables como ContaSOL, «Traer facturas» con cuentas por IA y solo la empresa 50-CBV; tablas con títulos fijos y logo opcional en el PDF de presupuestos
